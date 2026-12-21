@@ -1,0 +1,294 @@
+import Foundation
+import Observation
+import ProjectKit
+
+/// One open project, as the views see it: the engine's state, copied onto
+/// the main actor each time it changes.
+@MainActor
+@Observable
+public final class ProjectHandle: Identifiable {
+    public let id: String
+    public private(set) var state: ProjectState
+    /// Conversations with a turn running or queued.
+    public fileprivate(set) var busy: Set<String> = []
+    public private(set) var activities: [String: RuntimeActivity] = [:]
+
+    let engine: ProjectEngine
+    var bridge: ToolBridgeServer?
+    private var listener: Task<Void, Never>?
+
+    init(state: ProjectState, engine: ProjectEngine) {
+        self.id = state.id
+        self.state = state
+        self.engine = engine
+    }
+
+    func listen() {
+        listener?.cancel()
+        let engine = self.engine
+        listener = Task { [weak self] in
+            let events = await engine.events()
+            for await _ in events {
+                guard let self else { return }
+                await self.refresh()
+            }
+        }
+    }
+
+    func refresh() async {
+        state = await engine.state
+        busy = await engine.busy()
+        activities = await engine.activities()
+    }
+
+    func close() {
+        listener?.cancel()
+        bridge?.stop()
+    }
+
+    public var name: String { state.settings.name }
+
+    public func conversation(_ id: String) -> Conversation? { state.conversation(id) }
+
+    public func threadState(_ id: String) -> ThreadState {
+        state.conversation(id)?.state(running: busy.contains(id)) ?? .idle
+    }
+
+    /// Threads grouped as the Overview shows them, most recent first.
+    public var groups: [(state: ThreadState, threads: [Conversation])] {
+        let grouped = Dictionary(grouping: state.threads) { threadState($0.id) }
+        return ThreadState.allCases.compactMap { group in
+            guard let threads = grouped[group], !threads.isEmpty else { return nil }
+            return (group, threads.sorted { $0.lastActivity > $1.lastActivity })
+        }
+    }
+
+    /// How many threads wait on the person, for the sidebar dot.
+    public var waitingCount: Int {
+        state.threads.filter { threadState($0.id) == .waitingOnYou }.count
+            + (state.coordinator.pendingDecision == nil ? 0 : 1)
+    }
+
+    public var usage: Usage {
+        state.threads.reduce(state.coordinator.usage) { $0 + $1.usage }
+    }
+}
+
+/// Every project, the model catalog, and the keys: what the window shows.
+@MainActor
+@Observable
+public final class ProjectsModel {
+    public private(set) var projects: [ProjectHandle] = []
+    public var selectedProjectID: String?
+    /// The thread open in the Overview pane, if any.
+    public var openThreadID: String?
+    public private(set) var catalog = ModelCatalog()
+    public private(set) var refreshingCatalog = false
+    public private(set) var installedRuntimes: Set<Runtime> = []
+    public var lastError: String?
+
+    public let credentials: KeychainCredentials
+    let library: ProjectLibrary
+    /// The Meshvy executable, which CLI agents start as `meshvy mcp`.
+    let executable: String
+    private var cliRuntimes: [Runtime: AgentRuntime] = [:]
+    private let isDemo: Bool
+
+    public init(
+        library: ProjectLibrary = .standard,
+        credentials: KeychainCredentials = KeychainCredentials(),
+        executable: String = Bundle.main.executablePath ?? CommandLine.arguments[0],
+        demo: Bool = false
+    ) {
+        self.library = library
+        self.credentials = credentials
+        self.executable = executable
+        self.isDemo = demo
+    }
+
+    public var selected: ProjectHandle? {
+        projects.first { $0.id == selectedProjectID } ?? projects.first
+    }
+
+    // MARK: Loading
+
+    /// Loads saved projects, carrying over 0.13's workspaces the first time.
+    public func load() {
+        installedRuntimes = Set(CLIRuntimes.installed(mcp: MCPLaunch(executable: executable, socket: "")).keys)
+        var states = library.load()
+        if states.isEmpty {
+            let (coordinator, thread) = defaultModels()
+            let support = library.directory.deletingLastPathComponent()
+            states = library.migrateWorkspaces(
+                from: support.appendingPathComponent("workspaces.json"), coordinator: coordinator, thread: thread)
+        }
+        for state in states { open(state) }
+        selectedProjectID = selectedProjectID ?? projects.first?.id
+        refreshCatalog()
+    }
+
+    /// Shows projects that are not saved or run: for screenshots and previews.
+    public func loadDemo(_ states: [ProjectState], busy: [String: Set<String>] = [:]) {
+        installedRuntimes = [.claudeCode, .codex, .antigravity]
+        for state in states {
+            let engine = ProjectEngine(state: state, runtimes: StandardRuntimes(credentials: credentials), memory: library.memory(state.id))
+            let handle = ProjectHandle(state: state, engine: engine)
+            handle.busy = busy[state.id] ?? []
+            projects.append(handle)
+        }
+        selectedProjectID = projects.first?.id
+    }
+
+    private func open(_ state: ProjectState) {
+        let socket = ToolBridge.socketPath(project: state.id)
+        let mcp = MCPLaunch(executable: executable, socket: socket)
+        let runtimes = StandardRuntimes(credentials: credentials, cli: CLIRuntimes.installed(mcp: mcp))
+        let engine = ProjectEngine(
+            state: state,
+            runtimes: runtimes,
+            memory: library.memory(state.id),
+            folders: WorktreeFolders(root: WorktreeFolders.root(forProject: state.id)),
+            store: library.store(state.id)
+        )
+        let handle = ProjectHandle(state: state, engine: engine)
+        do {
+            handle.bridge = try engine.startBridge(at: socket)
+        } catch {
+            lastError = "The project tools for CLI agents could not start: \(error)"
+        }
+        handle.listen()
+        projects.append(handle)
+    }
+
+    public func refreshCatalog() {
+        guard !refreshingCatalog, !isDemo else { return }
+        refreshingCatalog = true
+        let fetcher = CatalogFetcher(credentials: credentials)
+        let current = catalog
+        Task {
+            let updated = await fetcher.refresh(current)
+            self.catalog = updated
+            self.refreshingCatalog = false
+        }
+    }
+
+    // MARK: Models
+
+    /// Whether a model can run here: its CLI is installed, or its key is set.
+    public func isAvailable(_ choice: ModelChoice) -> Bool {
+        switch choice.runtime {
+        case .api: return choice.provider == .local || credentials.apiKey(for: choice.provider) != nil
+        default: return installedRuntimes.contains(choice.runtime)
+        }
+    }
+
+    /// Claude Code when it is installed, else the first API with a key.
+    public func defaultModels() -> (ModelChoice, ModelChoice) {
+        let claude = ModelChoice(runtime: .claudeCode, provider: .anthropic, model: "claude-opus-5-5")
+        if installedRuntimes.contains(.claudeCode) || installedRuntimes.isEmpty && credentials.apiKey(for: .anthropic) == nil {
+            return (claude, ModelChoice(runtime: .claudeCode, provider: .anthropic, model: "claude-sonnet-5-5"))
+        }
+        if installedRuntimes.contains(.codex) {
+            return (.init(runtime: .codex, provider: .openai, model: "gpt-6.3-astra"), .init(runtime: .codex, provider: .openai, model: "gpt-6.2-sol"))
+        }
+        if credentials.apiKey(for: .anthropic) != nil {
+            return (.api(.anthropic, "claude-opus-5-5"), .api(.anthropic, "claude-sonnet-5-5"))
+        }
+        return (claude, claude)
+    }
+
+    /// Bumped when a key changes, so views that show key status redraw.
+    public private(set) var keysChanged = 0
+
+    public func setKey(_ key: String?, for provider: Provider) {
+        credentials.setKey(key, for: provider)
+        keysChanged += 1
+        refreshCatalog()
+    }
+
+    // MARK: Projects
+
+    @discardableResult
+    public func createProject(_ settings: ProjectSettings) -> String {
+        let state = ProjectState(settings: settings)
+        do {
+            try library.save(state)
+        } catch {
+            lastError = "Could not save the project: \(error)"
+        }
+        open(state)
+        selectedProjectID = state.id
+        openThreadID = nil
+        return state.id
+    }
+
+    public func deleteProject(_ id: String) {
+        guard let index = projects.firstIndex(where: { $0.id == id }) else { return }
+        projects[index].close()
+        projects.remove(at: index)
+        try? library.delete(id)
+        if selectedProjectID == id { selectedProjectID = projects.first?.id }
+        openThreadID = nil
+    }
+
+    public func update(_ settings: ProjectSettings, in project: ProjectHandle) {
+        Task {
+            await project.engine.update(settings: settings)
+            await project.refresh()
+        }
+    }
+
+    /// Opens the next thread waiting on the person, across every project.
+    public func openNextWaiting() {
+        for project in projects {
+            if let thread = project.state.threads.first(where: { project.threadState($0.id) == .waitingOnYou }),
+               !(project.id == selected?.id && openThreadID == thread.id) {
+                selectedProjectID = project.id
+                openThreadID = thread.id
+                return
+            }
+        }
+    }
+
+    // MARK: Conversations
+
+    public func send(_ text: String, in project: ProjectHandle, to conversation: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        Task {
+            await project.engine.personSays(trimmed, in: conversation)
+            await project.refresh()
+        }
+    }
+
+    public func answer(_ message: ChatMessage, option: Int, in project: ProjectHandle, conversation: String) {
+        Task {
+            await project.engine.answer(decision: message.id, in: conversation, option: option)
+            await project.refresh()
+        }
+    }
+
+    public func stop(_ conversation: String, in project: ProjectHandle) {
+        Task { await project.engine.stop(conversation) }
+    }
+
+    public func setModel(_ model: ModelChoice, for conversation: String, in project: ProjectHandle) {
+        Task {
+            if conversation == Conversation.coordinatorID {
+                var settings = project.state.settings
+                settings.coordinatorModel = model
+                await project.engine.update(settings: settings)
+            } else {
+                await project.engine.setModel(model, for: conversation)
+            }
+            await project.refresh()
+        }
+    }
+
+    public func setResolved(_ thread: String, _ resolved: Bool, in project: ProjectHandle) {
+        Task {
+            await project.engine.setResolved(thread, resolved)
+            await project.refresh()
+        }
+    }
+}

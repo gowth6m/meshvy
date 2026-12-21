@@ -19,6 +19,8 @@ APP_SUPPORT="$HOME/Library/Application Support/Meshvy"
 ROOT="$HOME/.meshvy"
 WORKSPACES="$APP_SUPPORT/workspaces.json"
 KEYCHAIN_SERVICE="dev.gowtham.meshvy"
+# Model API keys saved in Settings, one item per provider.
+MODEL_KEYS_SERVICE="Meshvy model keys"
 
 DRY=0; FORCE=0; KEEP_WORKTREES=0; ASSUME_YES=0; DEV_BUILD=""
 for arg in "$@"; do
@@ -60,7 +62,7 @@ say "Meshvy uninstall"
 [ -n "${DEV_BUILD:-}" ] && note "dev build:        ${DEV_BUILD} (left alone)"
 [ -d "$APP_SUPPORT" ] && note "settings:         $APP_SUPPORT" || note "settings:         none"
 [ -d "$ROOT" ] && note "workspaces:       $ROOT" || note "workspaces:       none"
-note "keychain:         $KEYCHAIN_SERVICE (API key, if you saved one)"
+note "keychain:         $KEYCHAIN_SERVICE and \"$MODEL_KEYS_SERVICE\" (API keys, if you saved any)"
 echo
 
 if [ "$DRY" = "0" ] && [ "$ASSUME_YES" = "0" ]; then
@@ -90,20 +92,33 @@ fi
 # --- 4. Hand the worktrees back ---------------------------------------------
 if [ "$KEEP_WORKTREES" = "1" ]; then
   say "keeping worktrees ($ROOT left in place)"
-elif [ -f "$WORKSPACES" ]; then
+elif [ -f "$WORKSPACES" ] || [ -d "$ROOT/projects" ]; then
   say "returning worktrees to their repositories"
-  # origin<TAB>worktree, one per line, straight from Meshvy's own record.
-  PAIRS="$(python3 - "$WORKSPACES" <<'PY'
-import json, sys
+  # origin<TAB>worktree, one per line: the 0.13 workspaces from Meshvy's own
+  # record, and each project thread's worktree under ~/.meshvy/projects,
+  # whose origin its .git file names.
+  PAIRS="$(python3 - "$WORKSPACES" "$ROOT/projects" <<'PY'
+import json, os, sys
 try:
     doc = json.load(open(sys.argv[1]))
 except Exception:
-    sys.exit(0)
+    doc = {}
 for workspace in doc.get("workspaces", []):
     for repo in workspace.get("repos", []):
         origin, tree = repo.get("originPath"), repo.get("worktreePath")
         if origin and tree:
             print("%s\t%s" % (origin, tree))
+for folder, dirs, files in os.walk(sys.argv[2]):
+    if ".git" not in files:
+        continue
+    dirs[:] = []
+    try:
+        line = open(os.path.join(folder, ".git")).read().strip()
+    except Exception:
+        continue
+    marker = "/.git/worktrees/"
+    if line.startswith("gitdir:") and marker in line:
+        print("%s\t%s" % (line[len("gitdir:"):].strip().split(marker)[0], folder))
 PY
 )"
   if [ -z "$PAIRS" ]; then
@@ -159,6 +174,9 @@ if [ "$KEEP_WORKTREES" = "0" ] && [ -d "$ROOT" ]; then
     # take out any workspace that is not in workspaces.json — one created by an
     # older version, or left behind when settings were reset — and those are
     # real git worktrees that must be handed back, not deleted.
+    # Thread worktrees sit a few folders down; once they are handed back,
+    # the folders that held them are empty.
+    [ -d "$ROOT/projects" ] && run "find '$ROOT/projects' -depth -type d -empty -delete 2>/dev/null || true"
     LEFTOVER="$(find "$ROOT" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | wc -l | tr -d ' ')"
     if [ "$LEFTOVER" = "0" ]; then
       say "removing $ROOT"
@@ -181,6 +199,9 @@ fi
 
 say "removing the keychain entry"
 run "security delete-generic-password -s '$KEYCHAIN_SERVICE' >/dev/null 2>&1 || true"
+for _ in 1 2 3 4 5 6; do
+  run "security delete-generic-password -s '$MODEL_KEYS_SERVICE' >/dev/null 2>&1 || true"
+done
 
 if [ -n "$APP" ] && [ -d "$APP" ]; then
   say "removing $APP"

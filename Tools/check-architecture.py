@@ -3,7 +3,7 @@
 
 SwiftPM already stops a module using anything it has not declared, and it
 already rejects cycles. What it does not know is *direction*: nothing in the
-manifest stops someone adding `AppShell` to MeshvyCore's dependencies, and by
+manifest stops someone adding `ProjectsUI` to MeshvyCore's dependencies, and by
 the time that is noticed the Foundation tier has a view in it.
 
 Run from the repository root:
@@ -20,30 +20,20 @@ import sys
 # Lower may not depend on higher. Equal rank only where ALLOWED_PEERS says so.
 TIERS = {
     0: ["MeshvyCore"],
-    1: ["MeshvyModels"],
-    2: ["ProcessKit", "FileSystemKit"],
-    3: ["PersistenceKit", "GitKit", "TerminalKit", "DesignSystem"],
-    4: ["AgentKit", "SessionKit", "BrowserKit", "WorkspaceKit", "UpdateKit"],
-    5: ["AppState"],
-    6: ["AgentsUI", "CanvasUI", "InspectorUI", "WorkspacesUI"],
-    7: ["AppShell"],
-    8: ["Meshvy"],
+    1: ["ProcessKit", "DesignSystem"],
+    2: ["UpdateKit", "ProjectKit"],
+    3: ["ProjectsUI"],
+    4: ["Meshvy"],
 }
 RANK = {name: rank for rank, names in TIERS.items() for name in names}
 
 # Same-tier edges that are deliberate. Each one needs a reason, and the reason
 # is what a reviewer checks when a new entry shows up here.
-ALLOWED_PEERS = {
-    ("AgentKit", "BrowserKit"):
-        "the agent command line advertises the browser's MCP tools",
-    ("CanvasUI", "AgentsUI"):
-        "node cards show the agent status badges",
-}
+ALLOWED_PEERS = {}
 
 # Modules that may contain SwiftUI/AppKit views. Anything else importing one of
 # these means business logic has reached for the UI.
-UI_MODULES = {"DesignSystem", "AgentsUI", "CanvasUI", "InspectorUI",
-              "WorkspacesUI", "AppShell", "Meshvy"}
+UI_MODULES = {"DesignSystem", "ProjectsUI", "Meshvy"}
 
 
 def dependencies(target):

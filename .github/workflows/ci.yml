@@ -61,20 +61,20 @@ jobs:
           set -o pipefail
           BIN="$(swift build -c release --show-bin-path)/Meshvy"
 
-          # Decodes a board written by a version that predates the `browsers`
-          # field. Self-contained: it builds its own fixture.
-          "$BIN" --formattest
+          # Starts the binary as `Meshvy mcp`, the way Claude Code, Codex
+          # and Antigravity do, and checks a tool call crosses the socket to
+          # the app and comes back.
+          "$BIN" --mcptest
 
-          # Parses a real `git diff`. It needs something to diff and refuses a
-          # clean tree, so give it one change and take it back afterwards —
-          # otherwise this step passes by doing nothing.
-          printf '\n<!-- ci difftest scratch -->\n' >> README.md
-          "$BIN" --difftest "$PWD"
-          git checkout -- README.md
+          # Draws the window on the demo project, so a reviewer can see what
+          # a change looks like without building it.
+          "$BIN" --snapshot "$RUNNER_TEMP/project.png"
+          "$BIN" --snapshot "$RUNNER_TEMP/thread.png" --thread t-audit
 
-          # Not run here:
-          #   --perftest   needs a real ~/.claude transcript store, and exits 1
-          #                without one
-          #   --hooktest   drives the real `claude` CLI
-          #   --selftest   same, and it creates worktrees
-          # Those three are a pre-release check on a developer machine.
+      - name: Upload the snapshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: ${{ runner.temp }}/*.png
+          if-no-files-found: ignore

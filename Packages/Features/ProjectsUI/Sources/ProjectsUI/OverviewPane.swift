@@ -1,0 +1,225 @@
+import AppKit
+import DesignSystem
+import ProjectKit
+import SwiftUI
+
+/// Beside the project chat: every thread grouped by what it wants from you,
+/// or the one thread you opened.
+struct OverviewPane: View {
+    var model: ProjectsModel
+    var project: ProjectHandle
+
+    var body: some View {
+        if let id = model.openThreadID, project.conversation(id) != nil {
+            ThreadView(model: model, project: project, threadID: id)
+        } else {
+            ThreadList(model: model, project: project)
+        }
+    }
+}
+
+private struct ThreadList: View {
+    var model: ProjectsModel
+    var project: ProjectHandle
+    @State private var showResolved = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Threads").font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Text("\(project.state.threads.filter { $0.resolvedAt == nil }.count) open")
+                    .font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 44)
+            Divider().overlay(Theme.hairline)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if project.state.threads.isEmpty {
+                        Text("Threads the coordinator starts show up here, grouped by whether they need you.")
+                            .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(project.groups, id: \.state) { group in
+                        if group.state != .resolved || showResolved {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(group.state.title.uppercased())
+                                    .font(Theme.ui(10, .semibold)).foregroundStyle(Theme.textTertiary)
+                                    .padding(.bottom, 2)
+                                ForEach(group.threads) { thread in
+                                    ThreadRow(model: model, project: project, thread: thread)
+                                }
+                            }
+                        }
+                    }
+                    if project.state.threads.contains(where: { $0.resolvedAt != nil }) {
+                        Button(showResolved ? "Hide resolved" : "Show resolved") { showResolved.toggle() }
+                            .buttonStyle(.link)
+                            .font(Theme.ui(11))
+                    }
+                }
+                .padding(16)
+            }
+            UsageFooter(project: project)
+        }
+        .background(Theme.chrome)
+    }
+}
+
+private struct ThreadRow: View {
+    var model: ProjectsModel
+    var project: ProjectHandle
+    var thread: Conversation
+
+    var body: some View {
+        Button {
+            model.openThreadID = thread.id
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 7) {
+                    StateDot(state: project.threadState(thread.id))
+                    Text(thread.title).font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    Spacer()
+                    Text(thread.lastActivity.shortTime).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
+                }
+                HStack(spacing: 6) {
+                    ModelBadge(model: thread.model, compact: true)
+                    if let last = thread.messages.last(where: { $0.author.kind != .person }) {
+                        Text(last.text).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    }
+                }
+            }
+            .padding(9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(thread.resolvedAt == nil ? "Resolve" : "Reopen") {
+                model.setResolved(thread.id, thread.resolvedAt == nil, in: project)
+            }
+            if let folder = thread.folder {
+                Button("Copy Folder Path") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(folder, forType: .string)
+                }
+            }
+        }
+    }
+}
+
+private struct UsageFooter: View {
+    var project: ProjectHandle
+
+    var body: some View {
+        let usage = project.usage
+        HStack {
+            Image(systemName: "gauge.with.dots.needle.33percent")
+            Text("\(Self.tokens(usage.inputTokens)) in · \(Self.tokens(usage.outputTokens)) out")
+            Spacer()
+        }
+        .font(Theme.ui(10.5))
+        .foregroundStyle(Theme.textTertiary)
+        .padding(.horizontal, 16)
+        .frame(height: 30)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+    }
+
+    static func tokens(_ count: Int) -> String {
+        if count >= 1_000_000 { return String(format: "%.1fM", Double(count) / 1_000_000) }
+        if count >= 1000 { return String(format: "%.1fk", Double(count) / 1000) }
+        return "\(count)"
+    }
+}
+
+/// One thread: its header, checklist and chat.
+struct ThreadView: View {
+    var model: ProjectsModel
+    var project: ProjectHandle
+    var threadID: String
+
+    var body: some View {
+        if let thread = project.conversation(threadID) {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Button {
+                        model.openThreadID = nil
+                    } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("All threads")
+                    StateDot(state: project.threadState(threadID))
+                    Text(thread.title).font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    Spacer()
+                    ModelMenu(model: model, current: thread.model) { choice in
+                        model.setModel(choice, for: threadID, in: project)
+                    }
+                    Menu {
+                        Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread") {
+                            model.setResolved(threadID, thread.resolvedAt == nil, in: project)
+                        }
+                        if let folder = thread.folder {
+                            Button("Reveal Folder in Finder") {
+                                NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: folder)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .background(Theme.chrome)
+                Divider().overlay(Theme.hairline)
+
+                if let checklist = thread.checklist {
+                    ChecklistView(text: checklist)
+                        .padding(.horizontal, 14)
+                        .padding(.top, 10)
+                }
+                ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
+            }
+        }
+    }
+}
+
+/// The ✓ ✱ ○ checklist a thread keeps.
+struct ChecklistView: View {
+    var text: String
+
+    var body: some View {
+        let lines = text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        Panel(padding: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                    let mark = line.first.map(String.init) ?? ""
+                    if index == 0 && !["✓", "✱", "○"].contains(mark) {
+                        Text(line).font(Theme.ui(12, .semibold)).foregroundStyle(Theme.textPrimary).padding(.bottom, 2)
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(mark).font(Theme.ui(11, .bold)).foregroundStyle(Self.color(mark)).frame(width: 12)
+                            Text(String(line.dropFirst()).trimmingCharacters(in: .whitespaces))
+                                .font(Theme.ui(11.5))
+                                .foregroundStyle(mark == "✓" ? Theme.textTertiary : Theme.textSecondary)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    static func color(_ mark: String) -> Color {
+        switch mark {
+        case "✓": return Theme.clean
+        case "✱": return Theme.busy
+        default: return Theme.textTertiary
+        }
+    }
+}

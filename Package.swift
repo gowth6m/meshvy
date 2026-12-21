@@ -55,129 +55,65 @@ let package = Package(
     products: [
         .executable(name: "Meshvy", targets: ["Meshvy"])
     ],
-    dependencies: [
-        // PTY-backed terminal emulator for the canvas terminal nodes.
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", from: "1.2.0")
-    ],
     targets: [
 
         // MARK: - Foundation
         // Pure values and vocabulary. No platform access, no UI, no state.
 
         .meshvy("MeshvyCore", tier: "Foundation"),
-        .meshvy("MeshvyModels", tier: "Foundation", deps: ["MeshvyCore"]),
 
         // MARK: - Platform
         // One subsystem of the machine each. They know nothing about features.
 
         .meshvy("ProcessKit", tier: "Platform"),
-        .meshvy("FileSystemKit", tier: "Platform"),
-        .meshvy("PersistenceKit", tier: "Platform", deps: ["MeshvyCore", "MeshvyModels"]),
-        .meshvy("GitKit", tier: "Platform", deps: ["MeshvyModels", "ProcessKit"]),
 
         // MARK: - Design system
-        // Shared visual vocabulary. Depends on no feature and no state, so a
-        // view here can be previewed without booting the app.
+        // Shared visual vocabulary: the palette, type, the mark, sheet chrome.
+        // Depends on no feature, so a view here previews without the app.
 
-        // Knows the domain vocabulary (a `Pill` shows a `SessionStatus`) but no
-        // feature and no state. MeshvyModels is pure values, so this is safe.
-        .meshvy("DesignSystem", deps: ["MeshvyCore", "MeshvyModels"]),
-
-        // Owns the PTY sessions and nothing that draws. `TerminalSurface`, the
-        // view that puts one on the canvas, lives in CanvasUI — keeping it here
-        // put a SwiftUI view underneath the application state.
-        .meshvy(
-            "TerminalKit", tier: "Platform",
-            deps: ["MeshvyModels", .product(name: "SwiftTerm", package: "SwiftTerm")]
-        ),
+        .meshvy("DesignSystem"),
 
         // MARK: - Capabilities
         // What Meshvy can do, with no opinion about how it looks.
 
-        // AgentKit -> BrowserKit, and not the other way: the agent command line
-        // advertises the browser's MCP tools. The reverse edge used to exist too
-        // (BrowserBridge reached for AgentBridge's paths) and was a cycle; those
-        // paths now live on `Workspace`, which owns the directory.
-        .meshvy("AgentKit", tier: "Features",
-                deps: ["MeshvyCore", "MeshvyModels", "ProcessKit", "FileSystemKit",
-                       "BrowserKit"]),
-        .meshvy("SessionKit", tier: "Features",
-                deps: ["MeshvyCore", "MeshvyModels", "FileSystemKit", "PersistenceKit"]),
-        .meshvy("BrowserKit", tier: "Features",
-                deps: ["MeshvyCore", "MeshvyModels"]),
-        .meshvy("WorkspaceKit", tier: "Features",
-                deps: ["MeshvyModels", "ProcessKit", "GitKit"]),
         .meshvy("UpdateKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
 
-        // MARK: - Application state
-        // The board, and everything the views read. Deliberately has no
-        // dependency on any UI module: that is the edge that lets the feature
-        // UIs below be separate modules at all.
-
-        .meshvy("AppState", deps: [
-            "MeshvyCore", "MeshvyModels", "ProcessKit", "FileSystemKit", "PersistenceKit",
-            "GitKit", "TerminalKit", "AgentKit", "SessionKit", "BrowserKit",
-            "WorkspaceKit", "UpdateKit",
-        ]),
+        // A project: one coordinator and its threads, each on any model. No
+        // UI and no AppKit, so the whole engine is tested on Linux too.
+        // See Docs/Architecture/0009-projects-on-any-model.md.
+        .meshvy("ProjectKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
 
         // MARK: - Feature UI
-        // One screen area each. Siblings do not import each other; anything two
-        // of them need belongs in DesignSystem.
+        // The window: projects, the coordinator's chat, the Overview of
+        // threads, the model picker, settings.
 
-        .meshvy("AgentsUI", tier: "Features",
-                deps: ["AppState", "DesignSystem", "MeshvyModels", "AgentKit"]),
-        .meshvy("CanvasUI", tier: "Features",
-                deps: ["AppState", "DesignSystem", "MeshvyCore", "MeshvyModels", "TerminalKit",
-                       "BrowserKit", "AgentKit", "AgentsUI"]),
-        .meshvy("InspectorUI", tier: "Features",
-                deps: ["AppState", "DesignSystem", "MeshvyModels", "AgentKit", "SessionKit"]),
-        .meshvy("WorkspacesUI", tier: "Features",
-                deps: ["AppState", "DesignSystem", "MeshvyModels"]),
-
-        // MARK: - Shell
-        // Window, sidebar, palette, status bar: the frame the features sit in.
-
-        .meshvy("AppShell", deps: [
-            "AppState", "DesignSystem", "MeshvyModels", "MeshvyCore",
-            "CanvasUI", "InspectorUI", "AgentsUI", "WorkspacesUI",
-            "AgentKit", "TerminalKit", "UpdateKit",
-        ]),
+        .meshvy("ProjectsUI", tier: "Features",
+                deps: ["ProjectKit", "DesignSystem", "UpdateKit"]),
 
         // MARK: - App
-        // Entry point, menus, and the --snapshot/--selftest harnesses that
-        // Scripts/make-shots.sh drives against the shipped binary.
+        // Entry point, menus, `Meshvy mcp`, and the --mcptest/--snapshot
+        // harnesses that CI and Scripts/make-shots.sh drive.
 
         .executableTarget(
             name: "Meshvy",
-            dependencies: [
-                "AppShell", "AppState", "DesignSystem", "MeshvyCore", "MeshvyModels",
-                "CanvasUI", "InspectorUI", "AgentsUI", "WorkspacesUI",
-                "AgentKit", "SessionKit", "BrowserKit", "WorkspaceKit",
-                "TerminalKit", "GitKit", "PersistenceKit", "ProcessKit", "UpdateKit",
-            ],
+            dependencies: ["ProjectsUI", "ProjectKit", "DesignSystem", "UpdateKit"],
             path: "Apps/macOS/Sources/Meshvy",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
 
         // MARK: - Tests
-        // One suite per module, so a change to MeshvyCore does not run the
-        // canvas tests. Only modules with something worth asserting have one.
+        // One suite per module that has something worth asserting.
 
         .meshvyTests("MeshvyCore", tier: "Foundation"),
-        .meshvyTests("MeshvyModels", tier: "Foundation", deps: ["MeshvyCore"]),
-        .meshvyTests("FileSystemKit", tier: "Platform"),
-        .meshvyTests("PersistenceKit", tier: "Platform", deps: ["MeshvyCore", "MeshvyModels"]),
         .meshvyTests("ProcessKit", tier: "Platform"),
-        .meshvyTests("AgentKit", tier: "Features", deps: ["MeshvyCore", "MeshvyModels"]),
-        .meshvyTests("SessionKit", tier: "Features", deps: ["MeshvyCore", "MeshvyModels"]),
-        .meshvyTests("GitKit", tier: "Platform", deps: ["MeshvyModels", "ProcessKit"]),
+        .meshvyTests("ProjectKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
     ]
 )
 
 // MARK: - Manifest helpers
 //
 // Every module is laid out the same way, so the path and the language mode are
-// derived rather than repeated 19 times. Repetition in a manifest is where
+// derived rather than repeated for each one. Repetition in a manifest is where
 // drift starts: one target left on a different language mode is invisible in
 // review and shows up as a build that only fails in CI.
 
