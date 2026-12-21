@@ -22,8 +22,12 @@ It follows the design of projects in Claude Code:
 - **Memory**, **instructions** and a **goal** belong to the project, and every
   turn starts from them, whichever model runs it.
 
-`./Scripts/make-shots.sh` draws the window on a demo project; CI attaches the
-same two pictures to every build.
+![A project: the coordinator's chat, and its threads grouped by what they need](Docs/project.png)
+
+![A thread asking a question, with its checklist](Docs/thread.png)
+
+Both pictures are the app drawing itself on a demo project
+(`./Scripts/make-shots.sh`); CI attaches the same two to every build.
 
 ## Install
 
