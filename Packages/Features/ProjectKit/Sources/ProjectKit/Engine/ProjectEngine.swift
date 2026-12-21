@@ -3,12 +3,12 @@ import Foundation
 /// Gives a new thread its folder. The default shares the project's first
 /// folder; the app supplies one that cuts a git worktree per thread.
 public protocol ThreadFolderProvider: Sendable {
-    func folder(forThread id: String, title: String, settings: ProjectSettings) throws -> String?
+    func folder(forThread id: String, title: String, settings: ProjectSettings) async throws -> String?
 }
 
 public struct SharedFolder: ThreadFolderProvider {
     public init() {}
-    public func folder(forThread id: String, title: String, settings: ProjectSettings) throws -> String? {
+    public func folder(forThread id: String, title: String, settings: ProjectSettings) async throws -> String? {
         settings.folders.first
     }
 }
@@ -329,7 +329,7 @@ public actor ProjectEngine {
                 return try readThread(input)
 
             case "start_thread" where conversation.isCoordinator:
-                return try startThread(input)
+                return try await startThread(input)
 
             case "message_thread" where conversation.isCoordinator:
                 return try messageThread(input)
@@ -446,7 +446,7 @@ public actor ProjectEngine {
         return ToolOutput(out)
     }
 
-    private func startThread(_ input: JSONValue) throws -> ToolOutput {
+    private func startThread(_ input: JSONValue) async throws -> ToolOutput {
         let title: String = try input.required("title")
         let task: String = try input.required("task")
         var model = state.settings.threadModel
@@ -461,7 +461,7 @@ public actor ProjectEngine {
         _ = try runtimes.runtime(for: model)
 
         let id = Identifier.make("t")
-        let folder = try folders.folder(forThread: id, title: title, settings: state.settings)
+        let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
         state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder))
 

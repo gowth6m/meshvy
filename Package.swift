@@ -176,7 +176,7 @@ let package = Package(
         .meshvyTests("AgentKit", tier: "Features", deps: ["MeshvyCore", "MeshvyModels"]),
         .meshvyTests("SessionKit", tier: "Features", deps: ["MeshvyCore", "MeshvyModels"]),
         .meshvyTests("GitKit", tier: "Platform", deps: ["MeshvyModels", "ProcessKit"]),
-        .meshvyTests("ProjectKit", tier: "Features", deps: ["MeshvyCore"]),
+        .meshvyTests("ProjectKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
     ]
 )
 

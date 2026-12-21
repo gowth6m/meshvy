@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import ProjectKit
+import ProcessKit
 
 @Suite("Project engine")
 struct EngineTests {
@@ -204,5 +205,55 @@ struct EngineTests {
         let loaded = try store.load()
         #expect(loaded == (await engine.state))
         #expect(loaded.coordinator.messages.count == 2)
+    }
+}
+
+@Suite("Project library and worktrees")
+struct LibraryTests {
+    @Test("workspaces become projects once, with their repositories as folders")
+    func migration() throws {
+        let base = temporaryFolder()
+        let repo = temporaryFolder()
+        let file = URL(fileURLWithPath: base + "/workspaces.json")
+        try Data("""
+        {"version":1,"workspaces":[
+          {"name":"Payments","root":"/nowhere","notes":"Use main.","repos":[{"name":"api","originPath":"\(repo)","worktreePath":"/x"}]},
+          {"name":"Old","archivedAt":700000000,"repos":[]}
+        ]}
+        """.utf8).write(to: file)
+        let library = ProjectLibrary(directory: URL(fileURLWithPath: base + "/Projects"))
+        let model = ModelChoice(spec: "claude-code:claude-opus-5-5")!
+
+        let projects = library.migrateWorkspaces(from: file, coordinator: model, thread: model)
+        #expect(projects.map(\.settings.name) == ["Payments"])
+        #expect(projects.first?.settings.folders == [repo])
+        #expect(projects.first?.settings.instructions == "Use main.")
+        #expect(library.load().map(\.id) == projects.map(\.id))
+        #expect(library.migrateWorkspaces(from: file, coordinator: model, thread: model).isEmpty)
+    }
+
+    @Test("branch names are readable and unique per thread")
+    func branch() {
+        #expect(WorktreeFolders.branch(title: "Fix Safari export button!", id: "t_k3j9x2ab") == "meshvy/fix-safari-export-button-k3j9")
+        #expect(WorktreeFolders.branch(title: "???", id: "t_abcd") == "meshvy/thread-abcd")
+    }
+
+    @Test("a thread in a git project gets its own worktree on its own branch")
+    func worktree() async throws {
+        let repo = temporaryFolder()
+        for arguments in [["init", "-q", "-b", "main"], ["-c", "user.email=a@b", "-c", "user.name=a", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "start"]] {
+            #expect(await Shell.runAsync(Shell.gitPath, ["-C", repo] + arguments, cwd: nil).ok)
+        }
+        let plain = temporaryFolder()
+        let provider = WorktreeFolders(root: temporaryFolder() + "/threads")
+        let model = ModelChoice(spec: "claude:x")!
+
+        let single = try await provider.folder(forThread: "t_1111", title: "Fix it", settings: ProjectSettings(name: "P", folders: [repo], coordinatorModel: model, threadModel: model))
+        let path = try #require(single)
+        let head = await Shell.runAsync(Shell.gitPath, ["-C", path, "branch", "--show-current"], cwd: nil)
+        #expect(head.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "meshvy/fix-it-1111")
+
+        let none = try await provider.folder(forThread: "t_2222", title: "Docs", settings: ProjectSettings(name: "P", folders: [plain], coordinatorModel: model, threadModel: model))
+        #expect(none == plain)
     }
 }
