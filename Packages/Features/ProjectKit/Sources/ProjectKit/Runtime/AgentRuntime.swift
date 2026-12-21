@@ -14,6 +14,9 @@ public struct TurnContext: Sendable {
     public var sessionID: String?
     /// Where the turn works.
     public var folder: String?
+    /// The conversation, so a CLI's project tools reach the right one.
+    public var conversationID: String
+    public var allowCommands: Bool
 
     public init(
         system: String,
@@ -22,7 +25,9 @@ public struct TurnContext: Sendable {
         tools: [ToolSpec],
         model: ModelChoice,
         sessionID: String? = nil,
-        folder: String? = nil
+        folder: String? = nil,
+        conversationID: String = Conversation.coordinatorID,
+        allowCommands: Bool = true
     ) {
         self.system = system
         self.history = history
@@ -31,7 +36,11 @@ public struct TurnContext: Sendable {
         self.model = model
         self.sessionID = sessionID
         self.folder = folder
+        self.conversationID = conversationID
+        self.allowCommands = allowCommands
     }
+
+    public var isCoordinator: Bool { conversationID == Conversation.coordinatorID }
 }
 
 /// The answer to a tool call.

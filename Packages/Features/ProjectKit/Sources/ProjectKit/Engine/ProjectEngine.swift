@@ -99,6 +99,19 @@ public actor ProjectEngine {
         await withCheckedContinuation { idleWaiters.append($0) }
     }
 
+    // MARK: - The tool bridge
+
+    /// Starts serving the project tools to CLI agents on a Unix socket. Keep
+    /// the returned server for as long as the project is open.
+    public nonisolated func startBridge(at path: String) throws -> ToolBridgeServer {
+        let server = ToolBridgeServer(path: path) { [weak self] request in
+            guard let self else { return .error("The project is closed.") }
+            return await self.handleTool(request.name, request.input, from: request.conversation)
+        }
+        try server.start()
+        return server
+    }
+
     // MARK: - The person
 
     /// The person writes in the project chat or in a thread.
@@ -189,7 +202,9 @@ public actor ProjectEngine {
                 tools: tools(for: conversation, runtime: runtime),
                 model: conversation.model,
                 sessionID: conversation.runtimeSessionID,
-                folder: conversation.folder
+                folder: conversation.folder,
+                conversationID: id,
+                allowCommands: state.settings.allowCommands
             )
             let result = try await runtime.runTurn(
                 context,
