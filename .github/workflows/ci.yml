@@ -61,20 +61,7 @@ jobs:
           set -o pipefail
           BIN="$(swift build -c release --show-bin-path)/Meshvy"
 
-          # Decodes a board written by a version that predates the `browsers`
-          # field. Self-contained: it builds its own fixture.
-          "$BIN" --formattest
-
-          # Parses a real `git diff`. It needs something to diff and refuses a
-          # clean tree, so give it one change and take it back afterwards —
-          # otherwise this step passes by doing nothing.
-          printf '\n<!-- ci difftest scratch -->\n' >> README.md
-          "$BIN" --difftest "$PWD"
-          git checkout -- README.md
-
-          # Not run here:
-          #   --perftest   needs a real ~/.claude transcript store, and exits 1
-          #                without one
-          #   --hooktest   drives the real `claude` CLI
-          #   --selftest   same, and it creates worktrees
-          # Those three are a pre-release check on a developer machine.
+          # Starts the binary as `Meshvy mcp`, the way Claude Code, Codex
+          # and Antigravity do, and checks a tool call crosses the socket to
+          # the app and comes back.
+          "$BIN" --mcptest

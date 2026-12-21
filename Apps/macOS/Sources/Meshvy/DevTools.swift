@@ -1,0 +1,125 @@
+import AppKit
+import ProjectKit
+import ProjectsUI
+import SwiftUI
+
+/// Harnesses run against the shipped binary, by CI and `Scripts/make-shots.sh`.
+/// Each prints "<NAME> OK" and exits 0, or says what broke and exits 1.
+///
+///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
+///     Meshvy --snapshot out.png [--thread ID] the window, on the demo project
+@MainActor
+enum DevTools {
+    static var isRunning: Bool {
+        let arguments = CommandLine.arguments
+        return arguments.contains("--mcptest") || arguments.contains("--snapshot")
+    }
+
+    /// Runs the harness the arguments ask for; false when they ask for none.
+    static func run(arguments: [String]) -> Bool {
+        if arguments.contains("--mcptest") {
+            MCPTest.run()
+            return true
+        }
+        if let path = value("--snapshot", in: arguments) {
+            Snapshot.run(to: path, thread: value("--thread", in: arguments))
+            return true
+        }
+        return false
+    }
+
+    static func value(_ flag: String, in arguments: [String]) -> String? {
+        guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+    }
+
+    static func fail(_ message: String) -> Never {
+        print("FAILED: \(message)")
+        exit(1)
+    }
+}
+
+/// Starts this binary as `mcp`, the way Claude Code or Codex would, and
+/// checks a tool call travels through the socket to the app and back.
+enum MCPTest {
+    static func run() {
+        let socket = FileManager.default.temporaryDirectory
+            .appendingPathComponent("meshvy-mcptest-\(ProcessInfo.processInfo.processIdentifier).sock").path
+        let server = ToolBridgeServer(path: socket) { request in
+            ToolOutput("echo \(request.conversation) \(request.name) \(request.input["text"]?.string ?? "")")
+        }
+        do {
+            try server.start()
+        } catch {
+            DevTools.fail("bridge did not start: \(error)")
+        }
+
+        DispatchQueue.global().async {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
+            process.arguments = MCPServer.arguments(socket: socket, conversation: "t-test", coordinator: false)
+            let input = Pipe()
+            let output = Pipe()
+            process.standardInput = input
+            process.standardOutput = output
+            do {
+                try process.run()
+            } catch {
+                DevTools.fail("could not start mcp: \(error)")
+            }
+            let lines = [
+                #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#,
+                #"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+                #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+                #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"post_message","arguments":{"text":"hello","update_type":"result"}}}"#,
+            ]
+            input.fileHandleForWriting.write(Data((lines.joined(separator: "\n") + "\n").utf8))
+            try? input.fileHandleForWriting.close()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            server.stop()
+
+            let text = String(decoding: data, as: UTF8.self)
+            let replies = text.split(separator: "\n")
+            guard replies.count == 3 else { DevTools.fail("expected 3 replies, got \(replies.count):\n\(text)") }
+            guard replies[1].contains("\"post_message\""), replies[1].contains("\"update_checklist\"") else {
+                DevTools.fail("tools/list is missing thread tools:\n\(replies[1])")
+            }
+            guard replies[2].contains("echo t-test post_message hello") else {
+                DevTools.fail("the call did not reach the app:\n\(replies[2])")
+            }
+            print("MCPTEST OK")
+            exit(0)
+        }
+    }
+}
+
+/// Draws the window on the demo project and saves it as a PNG.
+@MainActor
+enum Snapshot {
+    static func run(to path: String, thread: String?) {
+        let model = AppModel.projects
+        model.loadDemo(Demo.projects(), busy: Demo.busy)
+        model.openThreadID = thread
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            MainActor.assumeIsolated { capture(to: path) }
+        }
+    }
+
+    private static func capture(to path: String) {
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
+              let view = window.contentView?.superview ?? window.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            DevTools.fail("no window to capture")
+        }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let png = rep.representation(using: .png, properties: [:]) else { DevTools.fail("could not encode the PNG") }
+        do {
+            try png.write(to: URL(fileURLWithPath: path))
+        } catch {
+            DevTools.fail("could not write \(path): \(error)")
+        }
+        print("SNAPSHOT OK \(path)")
+        exit(0)
+    }
+}

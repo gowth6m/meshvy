@@ -38,7 +38,7 @@ public actor ProjectEngine {
     private var running: [String: Task<Void, Never>] = [:]
     /// Conversations that already answered the person this turn.
     private var replied: Set<String> = []
-    private var activities: [String: RuntimeActivity] = [:]
+    private var currentActivity: [String: RuntimeActivity] = [:]
     private var observers: [UUID: AsyncStream<EngineEvent>.Continuation] = [:]
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
@@ -78,7 +78,14 @@ public actor ProjectEngine {
 
     public func isRunning(_ id: String) -> Bool { running[id] != nil }
 
-    public func activity(_ id: String) -> RuntimeActivity? { activities[id] }
+    /// Conversations with a turn running or waiting to run.
+    public func busy() -> Set<String> {
+        Set(running.keys).union(pending.filter { !$0.value.isEmpty }.keys)
+    }
+
+    public func activities() -> [String: RuntimeActivity] { currentActivity }
+
+    public func activity(_ id: String) -> RuntimeActivity? { currentActivity[id] }
 
     public func threadState(_ id: String) -> ThreadState? {
         state.conversation(id)?.state(running: running[id] != nil || pending[id]?.isEmpty == false)
@@ -147,6 +154,14 @@ public actor ProjectEngine {
     public func stop(_ id: String) {
         pending[id] = nil
         running[id]?.cancel()
+    }
+
+    /// The person resolves or reopens a thread from its menu.
+    public func setResolved(_ id: String, _ resolved: Bool) {
+        let now = clock()
+        state.update(id) { $0.resolvedAt = resolved ? now : nil }
+        save()
+        changed(id)
     }
 
     public func update(settings: ProjectSettings) {
@@ -238,7 +253,7 @@ public actor ProjectEngine {
 
     private func finish(_ id: String) {
         running[id] = nil
-        activities[id] = nil
+        currentActivity[id] = nil
         emit(.activity(id, nil))
         save()
         changed(id)
@@ -253,7 +268,7 @@ public actor ProjectEngine {
 
     private func setActivity(_ id: String, _ activity: RuntimeActivity) {
         guard running[id] != nil else { return }
-        activities[id] = activity
+        currentActivity[id] = activity
         emit(.activity(id, activity))
     }
 
