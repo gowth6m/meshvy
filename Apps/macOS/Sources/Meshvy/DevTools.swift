@@ -33,7 +33,7 @@ enum DevTools {
         return arguments[index + 1]
     }
 
-    static func fail(_ message: String) -> Never {
+    nonisolated static func fail(_ message: String) -> Never {
         print("FAILED: \(message)")
         exit(1)
     }

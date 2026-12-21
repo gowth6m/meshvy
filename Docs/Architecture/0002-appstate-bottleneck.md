@@ -1,6 +1,6 @@
 # 2. AppState is a known bottleneck, and the next thing to split
 
-Accepted · 2026-10-13
+Superseded by [ADR 9](0009-projects-on-any-model.md) · 2026-12-21. The board, AppState, AgentKit and BrowserKit this describes were removed in 1.0; kept for the history.
 
 ## Context
 

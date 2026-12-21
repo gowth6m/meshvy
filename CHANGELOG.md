@@ -2,15 +2,39 @@
 
 ## [Unreleased]
 
-- **The engine for projects on any model.** A new `ProjectKit` module runs a
-  project the way Claude Code's projects do (a coordinator that starts
-  threads, threads that report back, decision cards, checklists, shared
-  instructions and memory), where the coordinator and each thread can run on
-  any model: Claude, OpenAI, Gemini, anything on OpenRouter, or a local model.
-  It merges every provider's model list into one catalog and runs models
-  through their APIs with its own agent loop. Not in the app yet: the chat UI
-  and the Claude Code, Codex and Antigravity runtimes come next. See
-  [ADR 9](Docs/Architecture/0009-projects-on-any-model.md).
+## [1.0.0] - 2026-12-21
+
+Meshvy is now Claude-style projects on any model. The board is gone.
+
+- **Projects, with a coordinator and threads.** You talk to a coordinator in
+  the project chat. It answers quick questions itself and starts a thread for
+  each piece of work. Threads report back, ask you questions on decision cards
+  with a recommended option, and keep a checklist you can watch. The Overview
+  groups them as *Waiting on you*, *Ready for review*, *Working*, *Idle* and
+  *Resolved*. Each project has a goal, instructions and a memory that every
+  turn starts from.
+- **Any model, per conversation.** The coordinator and each thread can run on
+  a different model. You pick from every model Meshvy can reach: Claude Code,
+  Codex and Antigravity through their own signed-in CLIs, or Anthropic, OpenAI,
+  Google, OpenRouter (hundreds of models) and local OpenAI-compatible servers
+  through their APIs. A project lists the models the coordinator may choose
+  for a thread by itself, and you can switch any thread's model at any time.
+- **One set of project tools for every model.** CLI agents reach them through
+  `Meshvy mcp`, an MCP server built into the app binary; API models get them
+  directly.
+- **A worktree per thread.** Each thread works in its own git worktree of the
+  project's folders, on a `meshvy/…` branch, so threads never share a
+  checkout.
+- **Your 0.13 workspaces become projects** the first time 1.0 starts, with
+  their repositories as folders and their notes as instructions.
+- **Removed:** the canvas, terminals, the browser, the command palette, and
+  the modules behind them. Meshvy no longer depends on SwiftTerm.
+- **Settings** keep API keys in your login keychain, set the local server's
+  address, and show which agent CLIs were found.
+- **The uninstaller** also hands back thread worktrees under
+  `~/.meshvy/projects`, and removes saved model keys.
+
+See [ADR 9](Docs/Architecture/0009-projects-on-any-model.md).
 
 ## [0.13.1] - 2026-10-30
 

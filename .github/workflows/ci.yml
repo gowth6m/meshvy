@@ -65,3 +65,16 @@ jobs:
           # and Antigravity do, and checks a tool call crosses the socket to
           # the app and comes back.
           "$BIN" --mcptest
+
+          # Draws the window on the demo project, so a reviewer can see what
+          # a change looks like without building it.
+          "$BIN" --snapshot "$RUNNER_TEMP/project.png"
+          "$BIN" --snapshot "$RUNNER_TEMP/thread.png" --thread t-audit
+
+      - name: Upload the snapshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: ${{ runner.temp }}/*.png
+          if-no-files-found: ignore

@@ -47,7 +47,8 @@ thread and a Claude coordinator cooperate without knowing about each other.
   Gemini API, with Meshvy's own file and shell tools confined to the thread's
   folder.
 
-This change ships the API runtime; the CLI runtimes and `meshvy mcp` follow.
+The API runtime came first; the CLI runtimes and `Meshvy mcp` followed in
+the same pull request.
 
 **The catalog is every provider's own list.** OpenRouter's needs no key and
 says which models take tools (427 of 484 on 2026-12-21), so the catalog can
@@ -72,5 +73,13 @@ unanswered decision, the last update type, a failure, and `resolvedAt`.
   tool call instead; a permission prompt needs the chat UI and comes with it.
 - **The engine is testable without a Mac or a network.** Scripted clients
   drive the full coordinator-thread round trip in the test suite.
-- **What was AgentKit-specific stays for now.** The board, terminals and
-  `AgentKit` keep working until the chat UI replaces them, then go.
+- **The board is gone.** Once the chat UI (`ProjectsUI`) was in, the canvas,
+  terminals, browser, `AppState`, `AppShell` and the twelve modules behind
+  them were removed, along with the SwiftTerm dependency. A 0.13 workspace is
+  carried over once, as a project whose folders are its repositories
+  (`ProjectLibrary.migrateWorkspaces`); its old worktrees are left where they
+  are, and the uninstaller still hands them back.
+- **Each thread gets a worktree.** `WorktreeFolders` cuts one per thread on a
+  `meshvy/<title>-<id>` branch under `~/.meshvy/projects/<project>/threads`,
+  one subfolder per repository when the project has several. Two threads
+  editing the same repository never share a checkout.
