@@ -99,6 +99,7 @@ Packages/
     BrowserKit/              a page an agent can drive
     WorkspaceKit/            cutting worktrees for a workspace
     UpdateKit/               finding and installing a new Meshvy
+    ProjectKit/              a coordinator and threads on any model
     AgentsUI/ CanvasUI/ InspectorUI/ WorkspacesUI/
   DesignSystem/              theme, zoom, shared chrome
   AppState/                  the board, and everything the views read
@@ -122,7 +123,7 @@ MeshvyCore
   └─ MeshvyModels
        └─ ProcessKit · FileSystemKit
             └─ PersistenceKit · GitKit · TerminalKit · DesignSystem
-                 └─ AgentKit · SessionKit · BrowserKit · WorkspaceKit · UpdateKit
+                 └─ AgentKit · SessionKit · BrowserKit · WorkspaceKit · UpdateKit · ProjectKit
                       └─ AppState
                            └─ AgentsUI · CanvasUI · InspectorUI · WorkspacesUI
                                 └─ AppShell

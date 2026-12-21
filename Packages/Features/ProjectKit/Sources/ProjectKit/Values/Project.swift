@@ -1,0 +1,368 @@
+import Foundation
+import MeshvyCore
+
+/// Standing settings of a project: what every coordinator and thread turn
+/// starts from.
+public struct ProjectSettings: Codable, Hashable, Sendable {
+    public var name: String
+    /// One line the coordinator works toward.
+    public var goal: String
+    /// Rules every turn is given, like Claude projects' instructions.
+    public var instructions: String
+    /// Folders the project works in, usually repository checkouts.
+    public var folders: [String]
+    public var coordinatorModel: ModelChoice
+    /// What a new thread runs on unless a task asks for something else.
+    public var threadModel: ModelChoice
+    /// Models the coordinator may pick for a thread by itself. Empty means
+    /// only `threadModel` unless the person names one.
+    public var allowedThreadModels: [ModelChoice]
+    /// Most threads that may run a turn at the same time.
+    public var maxRunningThreads: Int
+    /// Whether API threads may run shell commands in their folder.
+    public var allowCommands: Bool
+
+    public init(
+        name: String,
+        goal: String = "",
+        instructions: String = "",
+        folders: [String] = [],
+        coordinatorModel: ModelChoice,
+        threadModel: ModelChoice,
+        allowedThreadModels: [ModelChoice] = [],
+        maxRunningThreads: Int = 4,
+        allowCommands: Bool = true
+    ) {
+        self.name = name
+        self.goal = goal
+        self.instructions = instructions
+        self.folders = folders
+        self.coordinatorModel = coordinatorModel
+        self.threadModel = threadModel
+        self.allowedThreadModels = allowedThreadModels
+        self.maxRunningThreads = maxRunningThreads
+        self.allowCommands = allowCommands
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name, goal, instructions, folders, coordinatorModel, threadModel
+        case allowedThreadModels, maxRunningThreads, allowCommands
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let fallback = ModelChoice(runtime: .claudeCode, provider: .anthropic, model: "claude-opus-5-5")
+        name = c.value(.name, or: "Project")
+        goal = c.value(.goal, or: "")
+        instructions = c.value(.instructions, or: "")
+        folders = c.value(.folders, or: [])
+        coordinatorModel = c.value(.coordinatorModel, or: fallback)
+        threadModel = c.value(.threadModel, or: coordinatorModel)
+        allowedThreadModels = c.value(.allowedThreadModels, or: [])
+        maxRunningThreads = c.value(.maxRunningThreads, or: 4)
+        allowCommands = c.value(.allowCommands, or: true)
+    }
+}
+
+/// Who wrote a message.
+public struct Author: Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        /// The person using Meshvy.
+        case person
+        case coordinator
+        case thread
+        /// Meshvy itself: errors, notices.
+        case system
+    }
+
+    public var kind: Kind
+    /// The thread, when `kind` is `.thread`.
+    public var threadID: String?
+    /// The model that wrote it, for agents.
+    public var model: ModelChoice?
+
+    public init(kind: Kind, threadID: String? = nil, model: ModelChoice? = nil) {
+        self.kind = kind
+        self.threadID = threadID
+        self.model = model
+    }
+
+    public static let person = Author(kind: .person)
+    public static let system = Author(kind: .system)
+}
+
+/// What kind of update an agent message is, as in Claude projects. It is what
+/// decides where a thread sits in the Overview.
+public enum UpdateType: String, Codable, Hashable, Sendable, CaseIterable {
+    /// Work is still going.
+    case progress
+    /// The work finished or failed.
+    case result
+    /// Done, waiting only for the person's go-ahead.
+    case ready
+    /// Can't go on until the person answers.
+    case needsYou = "needs_you"
+}
+
+/// A multiple-choice question for the person, with one option recommended.
+public struct Decision: Codable, Hashable, Sendable {
+    public struct Option: Codable, Hashable, Sendable {
+        public var label: String
+        public var consequence: String
+        public init(label: String, consequence: String) {
+            self.label = label
+            self.consequence = consequence
+        }
+    }
+
+    public var question: String
+    public var options: [Option]
+    public var recommended: Int
+    public var reason: String?
+    /// The option the person picked, once they have.
+    public var chosen: Int?
+
+    public init(question: String, options: [Option], recommended: Int, reason: String? = nil, chosen: Int? = nil) {
+        self.question = question
+        self.options = options
+        self.recommended = recommended
+        self.reason = reason
+        self.chosen = chosen
+    }
+}
+
+/// One entry in a conversation as the person sees it.
+public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        case text
+        case decision
+        /// "Started thread …", shown as a chip in the project chat.
+        case threadStarted
+        /// A note between agents, shown small: coordinator to thread, or
+        /// thread to coordinator.
+        case relay
+        case error
+    }
+
+    public var id: String
+    public var at: Date
+    public var author: Author
+    public var kind: Kind
+    public var text: String
+    public var update: UpdateType?
+    public var decision: Decision?
+    /// For `.threadStarted` and `.relay`: the thread it is about.
+    public var threadID: String?
+
+    public init(
+        id: String = Identifier.make("m"),
+        at: Date = Date(),
+        author: Author,
+        kind: Kind = .text,
+        text: String,
+        update: UpdateType? = nil,
+        decision: Decision? = nil,
+        threadID: String? = nil
+    ) {
+        self.id = id
+        self.at = at
+        self.author = author
+        self.kind = kind
+        self.text = text
+        self.update = update
+        self.decision = decision
+        self.threadID = threadID
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, at, author, kind, text, update, decision, threadID
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.value(.id, or: Identifier.make("m"))
+        at = c.value(.at, or: Date(timeIntervalSince1970: 0))
+        author = c.value(.author, or: .system)
+        kind = c.value(.kind, or: .text)
+        text = c.value(.text, or: "")
+        update = c.optional(UpdateType.self, .update)
+        decision = c.optional(Decision.self, .decision)
+        threadID = c.optional(String.self, .threadID)
+    }
+}
+
+/// Where a thread stands, derived and never stored. Mirrors the groups of the
+/// Overview pane in Claude projects.
+public enum ThreadState: String, Codable, Hashable, Sendable, CaseIterable {
+    /// Asked a question, posted `needs_you`, or failed.
+    case waitingOnYou
+    /// Finished and waiting for the person's go-ahead.
+    case ready
+    case working
+    case idle
+    case resolved
+
+    public var title: String {
+        switch self {
+        case .waitingOnYou: return "Waiting on you"
+        case .ready: return "Ready for review"
+        case .working: return "Working"
+        case .idle: return "Idle"
+        case .resolved: return "Resolved"
+        }
+    }
+}
+
+/// The coordinator or one thread: a chat the person sees, plus what the model
+/// has seen so far.
+public struct Conversation: Codable, Hashable, Identifiable, Sendable {
+    public static let coordinatorID = "coordinator"
+
+    public var id: String
+    public var title: String
+    public var model: ModelChoice
+    public var createdAt: Date
+    public var messages: [ChatMessage]
+    /// The model-facing history for the API runtime. CLI runtimes keep their
+    /// own and leave this empty.
+    public var transcript: [LLMMessage]
+    /// A CLI runtime's session id, so the next turn resumes it.
+    public var runtimeSessionID: String?
+    /// The progress checklist, as the agent last wrote it.
+    public var checklist: String?
+    /// The folder this conversation works in. Threads get their own.
+    public var folder: String?
+    public var resolvedAt: Date?
+    /// The last turn ended in an error.
+    public var failed: Bool
+    public var usage: Usage
+
+    public init(
+        id: String,
+        title: String,
+        model: ModelChoice,
+        createdAt: Date = Date(),
+        messages: [ChatMessage] = [],
+        transcript: [LLMMessage] = [],
+        runtimeSessionID: String? = nil,
+        checklist: String? = nil,
+        folder: String? = nil,
+        resolvedAt: Date? = nil,
+        failed: Bool = false,
+        usage: Usage = Usage()
+    ) {
+        self.id = id
+        self.title = title
+        self.model = model
+        self.createdAt = createdAt
+        self.messages = messages
+        self.transcript = transcript
+        self.runtimeSessionID = runtimeSessionID
+        self.checklist = checklist
+        self.folder = folder
+        self.resolvedAt = resolvedAt
+        self.failed = failed
+        self.usage = usage
+    }
+
+    public var isCoordinator: Bool { id == Conversation.coordinatorID }
+
+    /// The open question the person has not answered, if any.
+    public var pendingDecision: ChatMessage? {
+        messages.last { $0.kind == .decision && $0.decision?.chosen == nil }
+    }
+
+    /// The last update type an agent gave.
+    public var lastUpdate: UpdateType? {
+        messages.last { $0.author.kind != .person && $0.update != nil }?.update
+    }
+
+    public var lastActivity: Date { messages.last?.at ?? createdAt }
+
+    /// Where this thread stands, given whether a turn is running now.
+    public func state(running: Bool) -> ThreadState {
+        if resolvedAt != nil { return .resolved }
+        if running { return .working }
+        if failed || pendingDecision != nil { return .waitingOnYou }
+        switch lastUpdate {
+        case .needsYou: return .waitingOnYou
+        case .ready: return .ready
+        default: return .idle
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, model, createdAt, messages, transcript, runtimeSessionID
+        case checklist, folder, resolvedAt, failed, usage
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.value(.id, or: Identifier.make("t"))
+        title = c.value(.title, or: "Thread")
+        model = try c.decode(ModelChoice.self, forKey: .model)
+        createdAt = c.value(.createdAt, or: Date(timeIntervalSince1970: 0))
+        messages = c.value(.messages, or: [])
+        transcript = c.value(.transcript, or: [])
+        runtimeSessionID = c.optional(String.self, .runtimeSessionID)
+        checklist = c.optional(String.self, .checklist)
+        folder = c.optional(String.self, .folder)
+        resolvedAt = c.optional(Date.self, .resolvedAt)
+        failed = c.value(.failed, or: false)
+        usage = c.value(.usage, or: Usage())
+    }
+}
+
+/// Everything about one project that is saved.
+public struct ProjectState: Codable, Hashable, Sendable {
+    public var id: String
+    public var settings: ProjectSettings
+    public var coordinator: Conversation
+    public var threads: [Conversation]
+
+    public init(id: String = Identifier.make("p"), settings: ProjectSettings, threads: [Conversation] = []) {
+        self.id = id
+        self.settings = settings
+        self.coordinator = Conversation(
+            id: Conversation.coordinatorID,
+            title: settings.name,
+            model: settings.coordinatorModel,
+            folder: settings.folders.first
+        )
+        self.threads = threads
+    }
+
+    public func conversation(_ id: String) -> Conversation? {
+        id == Conversation.coordinatorID ? coordinator : threads.first { $0.id == id }
+    }
+
+    /// Applies `change` to the conversation with `id`, if there is one.
+    public mutating func update(_ id: String, _ change: (inout Conversation) -> Void) {
+        if id == Conversation.coordinatorID {
+            change(&coordinator)
+        } else if let index = threads.firstIndex(where: { $0.id == id }) {
+            change(&threads[index])
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, settings, coordinator, threads }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.value(.id, or: Identifier.make("p"))
+        settings = try c.decode(ProjectSettings.self, forKey: .settings)
+        coordinator = try c.decode(Conversation.self, forKey: .coordinator)
+        threads = c.value(.threads, or: [])
+    }
+}
+
+/// Short random ids: `t_k3j9x2`.
+public enum Identifier {
+    private static let alphabet = Array("abcdefghijkmnpqrstuvwxyz23456789")
+
+    public static func make(_ prefix: String, length: Int = 8) -> String {
+        var generator = SystemRandomNumberGenerator()
+        let body = String((0..<length).map { _ in alphabet.randomElement(using: &generator)! })
+        return "\(prefix)_\(body)"
+    }
+}

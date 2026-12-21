@@ -1,0 +1,164 @@
+import Foundation
+
+/// The tools every coordinator and thread uses to reach the person and each
+/// other, whatever model runs it. They mirror the tools Claude has inside a
+/// Claude project. API runtimes call them directly; CLI runtimes reach them
+/// through `meshvy mcp`.
+public enum ProjectTools {
+    public enum Role: Sendable { case coordinator, thread }
+
+    public static func specs(for role: Role) -> [ToolSpec] {
+        var specs: [ToolSpec] = [
+            ToolSpec(
+                name: "post_message",
+                description: "Say something to the person. This is the only way they see you. Lead with the result or the ask.",
+                inputSchema: Schema.object([
+                    "text": Schema.string("The message, in Markdown."),
+                    "update_type": Schema.string(
+                        "progress while work goes on; result when it finished or failed; ready when it only waits for the person's go-ahead; needs_you when you can't go on without them.",
+                        enum: UpdateType.allCases.map(\.rawValue)),
+                ], required: ["text", "update_type"])
+            ),
+            ToolSpec(
+                name: "request_decision",
+                description: "Put one multiple-choice question to the person, with 2 to 4 options and one recommended. Use it when a choice changes their goal or can't be undone. Keep working on the recommended option meanwhile unless it can't be undone.",
+                inputSchema: Schema.object([
+                    "question": Schema.string("The question, about twelve words."),
+                    "options": Schema.array("2 to 4 options.", items: Schema.object([
+                        "label": Schema.string("Short option name."),
+                        "consequence": Schema.string("One sentence on what happens if chosen."),
+                    ], required: ["label", "consequence"])),
+                    "recommended": Schema.integer("Index of the recommended option, from 0."),
+                    "reason": Schema.string("Why you recommend it, one sentence."),
+                ], required: ["question", "options", "recommended"])
+            ),
+            ToolSpec(
+                name: "no_reply_needed",
+                description: "End a turn that needs no message, such as a note that changes nothing.",
+                inputSchema: Schema.object([:])
+            ),
+            ToolSpec(
+                name: "memory_list",
+                description: "List the project's memory files.",
+                inputSchema: Schema.object([:])
+            ),
+            ToolSpec(
+                name: "memory_read",
+                description: "Read a project memory file.",
+                inputSchema: Schema.object(["path": Schema.string("File name, such as decisions.md.")], required: ["path"])
+            ),
+            ToolSpec(
+                name: "memory_write",
+                description: "Create or replace a project memory file. Save facts a later thread would otherwise have to ask the person again. One file per subject; keep MEMORY.md an index of one-line pointers.",
+                inputSchema: Schema.object([
+                    "path": Schema.string("File name, such as decisions.md."),
+                    "content": Schema.string("The whole file."),
+                ], required: ["path", "content"])
+            ),
+            ToolSpec(
+                name: "list_threads",
+                description: "List the project's threads with their id, title, state and model.",
+                inputSchema: Schema.object([:])
+            ),
+            ToolSpec(
+                name: "read_thread",
+                description: "Read the latest messages of a thread.",
+                inputSchema: Schema.object([
+                    "thread_id": Schema.string("The thread's id."),
+                    "limit": Schema.integer("How many messages, newest last. Default 20."),
+                ], required: ["thread_id"])
+            ),
+        ]
+
+        switch role {
+        case .coordinator:
+            specs += [
+                ToolSpec(
+                    name: "start_thread",
+                    description: "Start a thread for one piece of work. It runs in parallel in its own folder and reports back to you.",
+                    inputSchema: Schema.object([
+                        "title": Schema.string("Three to six words, leading with the verb of the goal, such as Fix Safari export button."),
+                        "task": Schema.string("A complete brief: the goal, what you already know, where to look, and what done looks like. The thread sees nothing else of this chat."),
+                        "model": Schema.string("Optional model for this thread, as a spec from the allowed list in your brief, such as codex:gpt-6.2-sol. Leave out to use the project default."),
+                    ], required: ["title", "task"])
+                ),
+                ToolSpec(
+                    name: "message_thread",
+                    description: "Send a follow-up or answer to a thread. A resolved thread is reopened.",
+                    inputSchema: Schema.object([
+                        "thread_id": Schema.string("The thread's id."),
+                        "text": Schema.string("The message."),
+                    ], required: ["thread_id", "text"])
+                ),
+            ]
+        case .thread:
+            specs += [
+                ToolSpec(
+                    name: "update_checklist",
+                    description: "Show your progress as a checklist. Each call replaces it. A short header, a blank line, then one step per line starting with ✓ (done), ✱ (in progress) or ○ (not started).",
+                    inputSchema: Schema.object(["text": Schema.string("The whole checklist.")], required: ["text"])
+                ),
+                ToolSpec(
+                    name: "rename_thread",
+                    description: "Set this thread's title: three to six words, leading with the verb of the goal.",
+                    inputSchema: Schema.object(["title": Schema.string("The new title.")], required: ["title"])
+                ),
+                ToolSpec(
+                    name: "resolve_thread",
+                    description: "Mark this thread resolved once nothing is left for you or the person to do, or reopen it.",
+                    inputSchema: Schema.object(["resolved": Schema.boolean("true resolves, false reopens.")], required: ["resolved"])
+                ),
+                ToolSpec(
+                    name: "message_coordinator",
+                    description: "Message the coordinator, for example to ask for a separate thread. The person does not see it.",
+                    inputSchema: Schema.object(["text": Schema.string("The message.")], required: ["text"])
+                ),
+            ]
+        }
+        return specs
+    }
+
+    /// Tools that end the turn's obligation to answer the person.
+    static let replies: Set<String> = ["post_message", "request_decision", "no_reply_needed"]
+}
+
+/// The project's memory: Markdown files in one folder, with `MEMORY.md` as
+/// the index every turn is shown.
+public struct MemoryStore: Sendable {
+    public var folder: String
+
+    public init(folder: String) {
+        self.folder = folder
+    }
+
+    public static let index = "MEMORY.md"
+
+    func url(_ name: String) throws -> URL {
+        let clean = (name as NSString).lastPathComponent
+        guard !clean.isEmpty, clean != ".", clean != "..", clean == name else {
+            throw ToolInputError("Memory files are plain names, such as decisions.md.")
+        }
+        return URL(fileURLWithPath: folder).appendingPathComponent(clean)
+    }
+
+    public func list() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
+    }
+
+    public func read(_ name: String) throws -> String {
+        guard let data = FileManager.default.contents(atPath: try url(name).path) else {
+            throw ToolInputError("No memory file \(name).")
+        }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    public func write(_ name: String, _ content: String) throws {
+        let url = try url(name)
+        guard content.utf8.count <= 16_384 else { throw ToolInputError("Keep a memory file under 16 KB.") }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try Data(content.utf8).write(to: url)
+    }
+
+    /// The index, if there is one.
+    public var indexText: String? { try? read(Self.index) }
+}

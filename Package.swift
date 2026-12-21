@@ -109,6 +109,11 @@ let package = Package(
                 deps: ["MeshvyModels", "ProcessKit", "GitKit"]),
         .meshvy("UpdateKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
 
+        // A project: one coordinator and its threads, each on any model. No
+        // UI and no AppKit, so the whole engine is tested on Linux too.
+        // See Docs/Architecture/0009-projects-on-any-model.md.
+        .meshvy("ProjectKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
+
         // MARK: - Application state
         // The board, and everything the views read. Deliberately has no
         // dependency on any UI module: that is the edge that lets the feature
@@ -171,6 +176,7 @@ let package = Package(
         .meshvyTests("AgentKit", tier: "Features", deps: ["MeshvyCore", "MeshvyModels"]),
         .meshvyTests("SessionKit", tier: "Features", deps: ["MeshvyCore", "MeshvyModels"]),
         .meshvyTests("GitKit", tier: "Platform", deps: ["MeshvyModels", "ProcessKit"]),
+        .meshvyTests("ProjectKit", tier: "Features", deps: ["MeshvyCore"]),
     ]
 )
 

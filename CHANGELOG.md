@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- **The engine for projects on any model.** A new `ProjectKit` module runs a
+  project the way Claude Code's projects do (a coordinator that starts
+  threads, threads that report back, decision cards, checklists, shared
+  instructions and memory), where the coordinator and each thread can run on
+  any model: Claude, OpenAI, Gemini, anything on OpenRouter, or a local model.
+  It merges every provider's model list into one catalog and runs models
+  through their APIs with its own agent loop. Not in the app yet: the chat UI
+  and the Claude Code, Codex and Antigravity runtimes come next. See
+  [ADR 9](Docs/Architecture/0009-projects-on-any-model.md).
+
 ## [0.13.1] - 2026-10-30
 
 - **Moving, resizing and selecting on the board are dependable again.**

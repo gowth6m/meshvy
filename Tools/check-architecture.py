@@ -23,7 +23,7 @@ TIERS = {
     1: ["MeshvyModels"],
     2: ["ProcessKit", "FileSystemKit"],
     3: ["PersistenceKit", "GitKit", "TerminalKit", "DesignSystem"],
-    4: ["AgentKit", "SessionKit", "BrowserKit", "WorkspaceKit", "UpdateKit"],
+    4: ["AgentKit", "SessionKit", "BrowserKit", "WorkspaceKit", "UpdateKit", "ProjectKit"],
     5: ["AppState"],
     6: ["AgentsUI", "CanvasUI", "InspectorUI", "WorkspacesUI"],
     7: ["AppShell"],

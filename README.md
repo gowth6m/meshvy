@@ -443,6 +443,7 @@ Packages/
     BrowserKit/              WebKit sessions and the browser_* MCP server
     WorkspaceKit/            cutting and tearing down worktrees
     UpdateKit/               the updater
+    ProjectKit/              projects on any model: coordinator, threads, catalog
     AgentsUI/                badges, status strips, per-node agent settings
     CanvasUI/                the canvas and a view per node kind
     InspectorUI/             transcript, changes, diffs, files
