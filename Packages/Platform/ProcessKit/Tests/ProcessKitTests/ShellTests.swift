@@ -61,3 +61,48 @@ struct ShellTests {
         #expect(FileManager.default.isExecutableFile(atPath: Shell.gitPath))
     }
 }
+
+@Suite("Shell.runAsync")
+struct ShellAsyncTests {
+    @Test("captures both streams and the status")
+    func output() async {
+        let result = await Shell.runAsync("/bin/sh", ["-c", "echo out; echo err >&2; exit 4"], cwd: nil)
+        #expect(result.status == 4)
+        #expect(result.stdout == "out\n")
+        #expect(result.stderr == "err\n")
+        #expect(!result.timedOut)
+    }
+
+    @Test("stdin is empty, so a command that reads it ends")
+    func stdin() async {
+        let result = await Shell.runAsync("/bin/cat", [], cwd: nil, timeout: 10)
+        #expect(result.ok)
+        #expect(!result.timedOut)
+    }
+
+    @Test("a command past its timeout is stopped")
+    func timeout() async {
+        let result = await Shell.runAsync("/bin/sh", ["-c", "sleep 30"], cwd: nil, timeout: 0.5)
+        #expect(result.timedOut)
+        #expect(!result.ok)
+    }
+
+    @Test("many at once finish, with no thread blocked waiting for them")
+    func concurrent() async {
+        let results = await withTaskGroup(of: Shell.Result.self) { group in
+            for index in 0..<32 {
+                group.addTask { await Shell.runAsync("/bin/sh", ["-c", "echo \(index)"], cwd: nil) }
+            }
+            return await group.reduce(into: []) { $0.append($1) }
+        }
+        #expect(results.count == 32)
+        #expect(results.allSatisfy { $0.ok })
+    }
+
+    @Test("a missing executable fails instead of hanging")
+    func missing() async {
+        let result = await Shell.runAsync("/no/such/binary", [], cwd: nil)
+        #expect(result.status == -1)
+        #expect(!result.ok)
+    }
+}

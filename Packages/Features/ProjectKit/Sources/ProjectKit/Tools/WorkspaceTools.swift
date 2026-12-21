@@ -186,9 +186,7 @@ public struct WorkspaceTools: Sendable {
         let base = try resolve(input["path"]?.string)
         let excludes = Self.skipped.map { "--exclude-dir=\($0)" }
         let root = self.root
-        let result = await Task.detached {
-            Shell.run("/usr/bin/env", ["grep", "-rnIE", "--max-count=50"] + excludes + ["-e", pattern, base], cwd: root, timeout: 30)
-        }.value
+        let result = await Shell.runAsync("/usr/bin/env", ["grep", "-rnIE", "--max-count=50"] + excludes + ["-e", pattern, base], cwd: root, timeout: 30)
         if result.status == 1 { return ToolOutput("No matches.") }
         guard result.status == 0 else { return .error(result.stderr.isEmpty ? "grep failed" : result.stderr) }
         let lines = result.lines.map { $0.hasPrefix(root + "/") ? String($0.dropFirst(root.count + 1)) : $0 }
@@ -202,10 +200,7 @@ public struct WorkspaceTools: Sendable {
         guard allowCommands else { throw ToolInputError("Commands are turned off for this project.") }
         let command: String = try input.required("command")
         let timeout = TimeInterval(min(600, max(1, input["timeout_seconds"]?.int ?? 120)))
-        let root = self.root
-        let result = await Task.detached {
-            Shell.run("/bin/sh", ["-c", command], cwd: root, timeout: timeout)
-        }.value
+        let result = await Shell.runAsync("/bin/sh", ["-c", command], cwd: root, timeout: timeout)
         var out = ""
         if !result.stdout.isEmpty { out += Self.clip(result.stdout) }
         if !result.stderr.isEmpty { out += (out.isEmpty ? "" : "\n") + "stderr:\n" + Self.clip(result.stderr) }
