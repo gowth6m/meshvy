@@ -102,11 +102,16 @@ public struct ModelCatalog: Hashable, Sendable {
             cli(.antigravity, "gemini-4", "Gemini 4"),
             cli(.antigravity, "gemini-3.8-flash", "Gemini 3.8 Flash"),
             cli(.antigravity, "gemini-3.1-pro", "Gemini 3.1 Pro"),
+            // xAI's own list, docs.x.ai, checked 2026-12-22.
+            cli(.grokBuild, "grok-4.7", "Grok 4.7", 500_000),
+            cli(.grokBuild, "grok-4.3", "Grok 4.3", 1_000_000),
             CatalogModel(choice: .api(.anthropic, "claude-opus-5-5"), name: "Claude Opus 5.5", contextLength: 1_000_000),
             CatalogModel(choice: .api(.anthropic, "claude-sonnet-5-5"), name: "Claude Sonnet 5.5", contextLength: 1_000_000),
             CatalogModel(choice: .api(.anthropic, "claude-haiku-5-5"), name: "Claude Haiku 5.5", contextLength: 200_000),
             CatalogModel(choice: .api(.openai, "gpt-6.2-sol"), name: "GPT-6.2 Sol"),
             CatalogModel(choice: .api(.google, "gemini-3.1-pro"), name: "Gemini 3.1 Pro"),
+            CatalogModel(choice: .api(.xai, "grok-4.7"), name: "Grok 4.7", contextLength: 500_000, inputPrice: 2, outputPrice: 6),
+            CatalogModel(choice: .api(.xai, "grok-4.3"), name: "Grok 4.3", contextLength: 1_000_000, inputPrice: 1.25, outputPrice: 2.5),
         ]
     }()
 }
@@ -136,7 +141,8 @@ extension ModelCatalog {
     }
 
     /// OpenAI's `GET /v1/models` lists ids only, including embedding, audio
-    /// and image models, so chat models are picked out by name.
+    /// and image models, so chat models are picked out by name. xAI's list
+    /// has the same shape, with image and voice models beside Grok.
     public static func parseOpenAI(_ json: JSONValue, provider: Provider = .openai) -> [CatalogModel] {
         let excluded = ["embedding", "tts", "whisper", "dall-e", "image", "audio", "realtime",
                         "moderation", "transcribe", "search", "davinci", "babbage", "sora"]
@@ -147,6 +153,9 @@ extension ModelCatalog {
                 let chat = lower.hasPrefix("gpt-") || lower.hasPrefix("o") && lower.dropFirst().first?.isNumber == true
                     || lower.hasPrefix("codex") || lower.hasPrefix("chatgpt")
                 guard chat, !excluded.contains(where: lower.contains) else { return nil }
+            }
+            if provider == .xai {
+                guard lower.hasPrefix("grok"), !["imagine", "voice", "image", "vision"].contains(where: lower.contains) else { return nil }
             }
             return CatalogModel(choice: .api(provider, id), name: id)
         }.sorted { $0.choice.model > $1.choice.model }
@@ -191,7 +200,7 @@ public protocol CredentialSource: Sendable {
 }
 
 /// Keys from the environment: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
-/// `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`, and
+/// `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `XAI_API_KEY`, `OPENROUTER_API_KEY`, and
 /// `MESHVY_LOCAL_URL` for a local server.
 public struct EnvironmentCredentials: CredentialSource {
     public var environment: [String: String]
@@ -206,6 +215,7 @@ public struct EnvironmentCredentials: CredentialSource {
         case .anthropic: names = ["ANTHROPIC_API_KEY"]
         case .openai: names = ["OPENAI_API_KEY"]
         case .google: names = ["GEMINI_API_KEY", "GOOGLE_API_KEY"]
+        case .xai: names = ["XAI_API_KEY"]
         case .openrouter: names = ["OPENROUTER_API_KEY"]
         case .local: names = ["MESHVY_LOCAL_API_KEY"]
         }
@@ -270,6 +280,11 @@ public struct CatalogFetcher: Sendable {
                     URL(string: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000")!,
                     headers: ["x-goog-api-key": key])
                 return .success(ModelCatalog.parseGemini(json))
+            case .xai:
+                guard let key = credentials.apiKey(for: .xai) else { return nil }
+                let json = try await transport.getJSON(
+                    URL(string: "https://api.x.ai/v1/models")!, headers: ["Authorization": "Bearer \(key)"])
+                return .success(ModelCatalog.parseOpenAI(json, provider: .xai))
             case .local:
                 // A local server is optional; its absence is not a failure.
                 guard let json = try? await transport.getJSON(credentials.localServerURL.appendingPathComponent("models")) else {

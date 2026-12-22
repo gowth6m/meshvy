@@ -16,5 +16,6 @@ for theme in dark light; do
   "$APP" --snapshot "$ROOT/Docs/project-$theme.png" -meshvy.theme "$theme"
   "$APP" --snapshot "$ROOT/Docs/thread-$theme.png" --thread t-audit -meshvy.theme "$theme"
   "$APP" --snapshot "$ROOT/Docs/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
+  "$APP" --snapshot-settings "$ROOT/Docs/settings-$theme.png" -meshvy.theme "$theme"
 done
-echo "done: Docs/project-*.png, Docs/thread-*.png"
+echo "done: Docs/project-*.png, Docs/thread-*.png, Docs/settings-*.png"

@@ -26,6 +26,11 @@ public struct OpenAICompatibleClient: LLMClient {
         Self(apiKey: apiKey, baseURL: URL(string: "https://openrouter.ai/api/v1")!, flavor: .openrouter, transport: transport)
     }
 
+    /// xAI's API speaks Chat Completions at its own address.
+    public static func xAI(apiKey: String, transport: HTTPTransport = URLSessionTransport()) -> Self {
+        Self(apiKey: apiKey, baseURL: URL(string: "https://api.x.ai/v1")!, flavor: .xai, transport: transport)
+    }
+
     /// Ollama's default address. LM Studio listens on port 1234 instead.
     public static let defaultLocalURL = URL(string: "http://localhost:11434/v1")!
 
