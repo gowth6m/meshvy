@@ -11,10 +11,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$ROOT/dist/Meshvy.app/Contents/MacOS/Meshvy"
 [ -x "$APP" ] || { echo "build it first: ./Scripts/build-app.sh" >&2; exit 1; }
 
-echo "==> project"
-"$APP" --snapshot "$ROOT/Docs/project.png"
-echo "==> thread"
-"$APP" --snapshot "$ROOT/Docs/thread.png" --thread t-audit
-echo "==> settings"
-"$APP" --snapshot-settings "$ROOT/Docs/settings.png"
-echo "done: Docs/project.png, Docs/thread.png, Docs/settings.png"
+for theme in dark light; do
+  echo "==> $theme"
+  "$APP" --snapshot "$ROOT/Docs/project-$theme.png" -meshvy.theme "$theme"
+  "$APP" --snapshot "$ROOT/Docs/thread-$theme.png" --thread t-audit -meshvy.theme "$theme"
+  "$APP" --snapshot "$ROOT/Docs/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
+  "$APP" --snapshot-settings "$ROOT/Docs/settings-$theme.png" -meshvy.theme "$theme"
+done
+echo "done: Docs/project-*.png, Docs/thread-*.png, Docs/settings-*.png"

@@ -62,7 +62,16 @@ public enum Demo {
             title: "Speed up the cart API",
             model: gpt,
             createdAt: ago(9),
-            messages: [],
+            messages: [
+                ChatMessage(id: "m-api-1", at: ago(9), author: .person,
+                            text: "Here's a trace from production. GET /cart takes 1.8s for big baskets.",
+                            attachments: ["/Users/you/Desktop/cart-trace.json"]),
+                ChatMessage(at: ago(8), author: Author(kind: .thread, threadID: "t-api", model: gpt),
+                            text: "The trace shows one price lookup per item, 140 round trips for a big basket. I'm batching them into a single query now.",
+                            update: .progress),
+                ChatMessage(id: "m-api-queued", at: ago(1), author: .person,
+                            text: "Keep the old endpoint working for the mobile app."),
+            ],
             checklist: "Speed up the cart API\n\n✓ Profile GET /cart\n✱ Batch the price lookups\n○ Benchmark"
         )
         project.threads = [payments, audit, api]
@@ -91,4 +100,7 @@ public enum Demo {
 
     /// Conversations shown as running in the demo.
     public static let busy: [String: Set<String>] = ["p-demo": ["t-api"]]
+
+    /// Messages shown as waiting for the running turn to end.
+    public static let queued: [String: [String: Set<String>]] = ["p-demo": ["t-api": ["m-api-queued"]]]
 }

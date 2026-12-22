@@ -22,11 +22,11 @@ It follows the design of projects in Claude Code:
 - **Memory**, **instructions** and a **goal** belong to the project, and every
   turn starts from them, whichever model runs it.
 
-![A project: the coordinator's chat, and its threads grouped by what they need](Docs/project.png)
+![A project: the coordinator's chat, and its threads grouped by what they need](Docs/project-dark.png)
 
-![A thread asking a question, with its checklist](Docs/thread.png)
+![A thread asking a question, with its checklist](Docs/thread-light.png)
 
-Both pictures are the app drawing itself on a demo project
+Both pictures are the app drawing itself on a demo project, in the dark and light themes (Settings → Appearance)
 (`./Scripts/make-shots.sh`); CI attaches the same two to every build.
 
 ## Install

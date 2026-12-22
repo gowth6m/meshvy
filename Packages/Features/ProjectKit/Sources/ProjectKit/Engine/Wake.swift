@@ -24,14 +24,30 @@ public struct Wake: Hashable, Sendable {
     public var fromTitle: String?
     /// The person's own words, copied along, when a relay carries them.
     public var cited: [String]
+    /// For the person's messages: the chat message it came from, so a queued
+    /// message can be taken back before its turn starts.
+    public var messageID: String?
+    /// Files the person attached, as paths the model can read.
+    public var attachments: [String]
 
-    public init(kind: Kind, at: Date = Date(), text: String, from: Author? = nil, fromTitle: String? = nil, cited: [String] = []) {
+    public init(
+        kind: Kind,
+        at: Date = Date(),
+        text: String,
+        from: Author? = nil,
+        fromTitle: String? = nil,
+        cited: [String] = [],
+        messageID: String? = nil,
+        attachments: [String] = []
+    ) {
         self.kind = kind
         self.at = at
         self.text = text
         self.from = from
         self.fromTitle = fromTitle
         self.cited = cited
+        self.messageID = messageID
+        self.attachments = attachments
     }
 
     /// The wakes of one turn as the model's input. Tagged so the model can
@@ -43,7 +59,13 @@ public struct Wake: Hashable, Sendable {
             let time = formatter.string(from: wake.at)
             switch wake.kind {
             case .person:
-                return "<message from=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</message>"
+                var body = wake.text
+                if !wake.attachments.isEmpty {
+                    body += "\n\n<attachments note=\"files the person attached; read them with your file tools\">\n"
+                        + wake.attachments.map { "- \($0)" }.joined(separator: "\n")
+                        + "\n</attachments>"
+                }
+                return "<message from=\"person\" trust=\"principal\" time=\"\(time)\">\n\(body)\n</message>"
             case .decision:
                 return "<decision-answered from=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</decision-answered>"
             case .spawn:

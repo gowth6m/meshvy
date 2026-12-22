@@ -68,9 +68,12 @@ jobs:
 
           # Draws the window on the demo project, so a reviewer can see what
           # a change looks like without building it.
-          "$BIN" --snapshot "$RUNNER_TEMP/project.png"
-          "$BIN" --snapshot "$RUNNER_TEMP/thread.png" --thread t-audit
-          "$BIN" --snapshot-settings "$RUNNER_TEMP/settings.png"
+          for theme in dark light; do
+            "$BIN" --snapshot "$RUNNER_TEMP/project-$theme.png" -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/thread-$theme.png" --thread t-audit -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
+            "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$theme.png" -meshvy.theme "$theme"
+          done
 
       - name: Upload the snapshots
         if: always()

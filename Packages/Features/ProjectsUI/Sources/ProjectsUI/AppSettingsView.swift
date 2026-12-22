@@ -3,10 +3,11 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// Meshvy ▸ Settings: the accounts for each lab, other model keys, the local
-/// server, and the model list.
+/// Meshvy ▸ Settings: the theme, the accounts for each lab, other model keys,
+/// the local server, and the model list.
 public struct AppSettingsView: View {
     var model: ProjectsModel
+    @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
 
     public init(model: ProjectsModel) {
         self.model = model
@@ -15,6 +16,14 @@ public struct AppSettingsView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                section("Appearance", hint: nil) {
+                    Picker("Theme", selection: $theme) {
+                        ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+
                 section("Accounts", hint: "Connect a subscription through the lab's own app, or add an API key. Either one makes that lab's models available to the coordinator and threads.") {
                     ForEach(Array(AccountVendor.allCases.enumerated()), id: \.element) { index, vendor in
                         if index > 0 { Divider().overlay(Theme.hairline) }
@@ -48,7 +57,6 @@ public struct AppSettingsView: View {
         }
         .frame(width: 600, height: 720)
         .background(Theme.surfaceSunken)
-        .preferredColorScheme(.dark)
         .tint(Theme.accent)
         .onAppear { model.refreshAccounts() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

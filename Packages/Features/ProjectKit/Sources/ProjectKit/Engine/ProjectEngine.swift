@@ -38,6 +38,9 @@ public actor ProjectEngine {
     private var running: [String: Task<Void, Never>] = [:]
     /// Conversations that already answered the person this turn.
     private var replied: Set<String> = []
+    /// Where attached files are copied, so every runtime can read them and
+    /// they outlive the originals. Nil keeps the paths as given.
+    private let attachmentsFolder: String?
     private var currentActivity: [String: RuntimeActivity] = [:]
     private var observers: [UUID: AsyncStream<EngineEvent>.Continuation] = [:]
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
@@ -48,8 +51,10 @@ public actor ProjectEngine {
         memory: MemoryStore,
         folders: ThreadFolderProvider = SharedFolder(),
         store: ProjectStore? = nil,
+        attachments: String? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.attachmentsFolder = attachments
         self.state = state
         self.runtimes = runtimes
         self.memory = memory
@@ -121,17 +126,59 @@ public actor ProjectEngine {
 
     // MARK: - The person
 
-    /// The person writes in the project chat or in a thread.
-    public func personSays(_ text: String, in id: String = Conversation.coordinatorID) {
+    /// The person writes in the project chat or in a thread. While a turn is
+    /// running the message waits, shown as queued, and goes into the next
+    /// turn with anything else that arrived meanwhile, as in Claude.
+    public func personSays(_ text: String, attachments: [String] = [], in id: String = Conversation.coordinatorID) {
         guard state.conversation(id) != nil else { return }
         let now = clock()
+        let messageID = Identifier.make("m")
+        let files = keep(attachments, for: messageID)
         state.update(id) {
-            $0.messages.append(ChatMessage(at: now, author: .person, text: text))
+            $0.messages.append(ChatMessage(id: messageID, at: now, author: .person, text: text, attachments: files))
             $0.resolvedAt = nil
             $0.failed = false
         }
         changed(id)
-        deliver(Wake(kind: .person, at: now, text: text), to: id)
+        deliver(Wake(kind: .person, at: now, text: text, messageID: messageID, attachments: files), to: id)
+    }
+
+    /// The person's messages in each conversation still waiting for a turn.
+    public func queued() -> [String: Set<String>] {
+        pending.compactMapValues { wakes in
+            let ids = Set(wakes.compactMap(\.messageID))
+            return ids.isEmpty ? nil : ids
+        }
+    }
+
+    /// Takes back a queued message before its turn starts, so it can be
+    /// edited. Returns it, or nil once it has been picked up.
+    @discardableResult
+    public func withdraw(_ messageID: String, in id: String) -> ChatMessage? {
+        guard let index = pending[id]?.firstIndex(where: { $0.messageID == messageID }) else { return nil }
+        pending[id]?.remove(at: index)
+        if pending[id]?.isEmpty == true { pending[id] = nil }
+        let message = state.conversation(id)?.messages.first { $0.id == messageID }
+        state.update(id) { $0.messages.removeAll { $0.id == messageID } }
+        save()
+        changed(id)
+        return message
+    }
+
+    /// Copies attachments into the attachments folder, under the message.
+    private func keep(_ paths: [String], for messageID: String) -> [String] {
+        guard let folder = attachmentsFolder, !paths.isEmpty else { return paths }
+        let destination = (folder as NSString).appendingPathComponent(messageID)
+        try? FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
+        return paths.map { path in
+            let target = (destination as NSString).appendingPathComponent((path as NSString).lastPathComponent)
+            do {
+                try FileManager.default.copyItem(atPath: path, toPath: target)
+                return target
+            } catch {
+                return path
+            }
+        }
     }
 
     /// The person picks an option on a decision card.
@@ -150,10 +197,16 @@ public actor ProjectEngine {
         deliver(Wake(kind: .decision, at: clock(), text: "Chose \"\(label)\" on \"\(decision.question)\"."), to: id)
     }
 
-    /// Stops a running turn. Wakes that arrive later start a new one.
-    public func stop(_ id: String) {
+    /// Stops a running turn. The person's queued messages are taken back and
+    /// returned, so the app can put them back in the message box, as Claude
+    /// does; other waiting wakes are dropped. Wakes that arrive later start a
+    /// new turn.
+    @discardableResult
+    public func stop(_ id: String) -> [ChatMessage] {
+        let withdrawn = (pending[id] ?? []).compactMap(\.messageID).compactMap { withdraw($0, in: id) }
         pending[id] = nil
         running[id]?.cancel()
+        return withdrawn
     }
 
     /// The person resolves or reopens a thread from its menu.
@@ -287,26 +340,38 @@ public actor ProjectEngine {
 
     private func tools(for conversation: Conversation, runtime: AgentRuntime) -> [ToolSpec] {
         var specs = ProjectTools.specs(for: conversation.isCoordinator ? .coordinator : .thread)
-        if runtime.needsWorkspaceTools, let folder = conversation.folder {
-            let workspace = WorkspaceTools(root: folder, allowCommands: state.settings.allowCommands)
+        if runtime.needsWorkspaceTools, let workspace = workspace(for: conversation) {
             // The coordinator may look, to answer quick questions, but not
-            // change anything: changes belong to threads.
-            let readOnly: Set<String> = ["read_file", "list_files", "search"]
-            specs += workspace.specs().filter { !conversation.isCoordinator || readOnly.contains($0.name) }
+            // change anything: changes belong to threads. Without a folder,
+            // only the attachments can be read.
+            let readOnly: Set<String> = ["read_file", "list_files"]
+            let writable = conversation.folder != nil && !conversation.isCoordinator
+            specs += workspace.specs().filter { writable || readOnly.contains($0.name) || (conversation.folder != nil && $0.name == "search") }
         }
         return specs
     }
 
     // MARK: - Tools
 
+    /// File tools for a conversation: its folder, plus the attachments to
+    /// read. With no folder, the attachments folder alone.
+    private func workspace(for conversation: Conversation) -> WorkspaceTools? {
+        let readable = attachmentsFolder.map { [$0] } ?? []
+        guard let root = conversation.folder ?? attachmentsFolder else { return nil }
+        return WorkspaceTools(root: root, allowCommands: state.settings.allowCommands, readable: readable)
+    }
+
     func handleTool(_ name: String, _ input: JSONValue, from id: String) async -> ToolOutput {
         guard let conversation = state.conversation(id) else { return .error("This conversation is gone.") }
         if WorkspaceTools.names.contains(name) {
-            guard let folder = conversation.folder else { return .error("You have no folder.") }
+            guard let workspace = workspace(for: conversation) else { return .error("You have no folder.") }
+            if conversation.folder == nil && !["read_file", "list_files"].contains(name) {
+                return .error("You have no folder; you can only read attachments.")
+            }
             if conversation.isCoordinator && !["read_file", "list_files", "search"].contains(name) {
                 return .error("The coordinator can't change files. Start a thread for that.")
             }
-            return await WorkspaceTools(root: folder, allowCommands: state.settings.allowCommands).execute(name, input)
+            return await workspace.execute(name, input)
         }
 
         do {

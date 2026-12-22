@@ -41,10 +41,6 @@ struct ProjectView: View {
                 activity: project.activities[Conversation.coordinatorID],
                 running: project.busy.contains(Conversation.coordinatorID)
             )
-            Text("Coordinator").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
-            ModelMenu(model: model, current: project.state.coordinator.model) { choice in
-                model.setModel(choice, for: Conversation.coordinatorID, in: project)
-            }
             Button(action: openSettings) {
                 Image(systemName: "slider.horizontal.3")
             }

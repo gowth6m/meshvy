@@ -8,18 +8,28 @@ struct ModelMenu: View {
     var current: ModelChoice
     var onSelect: (ModelChoice) -> Void
     @State private var open = false
+    @State private var hovering = false
 
     var body: some View {
         Button {
             open.toggle()
         } label: {
-            HStack(spacing: 3) {
-                ModelBadge(model: current)
+            HStack(spacing: 5) {
+                Circle().fill(ModelBadge.tint(current)).frame(width: 7, height: 7)
+                Text(ModelBadge.name(current)).font(Theme.ui(12, .medium)).foregroundStyle(Theme.textSecondary)
+                if let via = ModelBadge.via(current) {
+                    Text(via).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                }
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.textTertiary)
             }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 7).fill(hovering || open ? Theme.fill : Color.clear))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Change the model")
+        .onHover { hovering = $0 }
+        .help("\(current.label): change the model")
         .popover(isPresented: $open, arrowEdge: .bottom) {
             ModelPicker(model: model, current: current) { choice in
                 open = false
