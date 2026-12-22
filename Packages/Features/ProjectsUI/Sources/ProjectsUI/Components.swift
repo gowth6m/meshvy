@@ -68,11 +68,11 @@ struct ModelBadge: View {
     /// One colour per lab, so a mixed project reads at a glance.
     static func tint(_ model: ModelChoice) -> Color {
         let id = model.model.lowercased()
-        if model.provider == .anthropic || id.contains("claude") { return Color(hex: Theme.NightOwl.orange) }
-        if model.provider == .openai || id.hasPrefix("gpt") || id.hasPrefix("openai/") { return Color(hex: Theme.NightOwl.green) }
-        if model.provider == .google || id.contains("gemini") { return Color(hex: Theme.NightOwl.blue) }
-        if model.provider == .local { return Color(hex: Theme.NightOwl.muted) }
-        return Color(hex: Theme.NightOwl.purple)
+        if model.provider == .anthropic || id.contains("claude") { return Theme.labAnthropic }
+        if model.provider == .openai || id.hasPrefix("gpt") || id.hasPrefix("openai/") { return Theme.labOpenAI }
+        if model.provider == .google || id.contains("gemini") { return Theme.labGoogle }
+        if model.provider == .local { return Theme.labLocal }
+        return Theme.labOther
     }
 }
 

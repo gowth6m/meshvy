@@ -78,7 +78,8 @@ struct MeshvyCommands: Commands {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+        let stored = UserDefaults.standard.string(forKey: AppTheme.defaultsKey).flatMap(AppTheme.init(rawValue:))
+        NSApp.appearance = (stored ?? .system).appearance
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
 

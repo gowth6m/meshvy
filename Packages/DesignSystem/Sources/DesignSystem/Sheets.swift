@@ -65,7 +65,6 @@ public struct SheetFrame<Content: View, Footer: View>: View {
         }
         .frame(width: 540)
         .background(Theme.surfaceSunken)
-        .preferredColorScheme(.dark)
         .tint(Theme.accent)
     }
 }

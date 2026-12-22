@@ -8,6 +8,9 @@ import SwiftUI
 ///
 ///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
 ///     Meshvy --snapshot out.png [--thread ID] the window, on the demo project
+///
+/// Add `-meshvy.theme light` or `dark` to pick the theme for one run: an
+/// argument of that form overrides the saved setting without changing it.
 @MainActor
 enum DevTools {
     static var isRunning: Bool {
