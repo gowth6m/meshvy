@@ -15,5 +15,6 @@ for theme in dark light; do
   echo "==> $theme"
   "$APP" --snapshot "$ROOT/Docs/project-$theme.png" -meshvy.theme "$theme"
   "$APP" --snapshot "$ROOT/Docs/thread-$theme.png" --thread t-audit -meshvy.theme "$theme"
+  "$APP" --snapshot "$ROOT/Docs/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
 done
 echo "done: Docs/project-*.png, Docs/thread-*.png"

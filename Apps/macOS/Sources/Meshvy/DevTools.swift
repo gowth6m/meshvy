@@ -102,7 +102,7 @@ enum MCPTest {
 enum Snapshot {
     static func run(to path: String, thread: String?) {
         let model = AppModel.projects
-        model.loadDemo(Demo.projects(), busy: Demo.busy)
+        model.loadDemo(Demo.projects(), busy: Demo.busy, queued: Demo.queued)
         model.openThreadID = thread
         // The window a person gets, not whatever fits the CI runner's screen.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {

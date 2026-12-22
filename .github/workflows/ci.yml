@@ -71,6 +71,7 @@ jobs:
           for theme in dark light; do
             "$BIN" --snapshot "$RUNNER_TEMP/project-$theme.png" -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/thread-$theme.png" --thread t-audit -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
           done
 
       - name: Upload the snapshots

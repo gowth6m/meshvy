@@ -19,6 +19,8 @@ public struct ProjectLibrary: Sendable {
     public func folder(_ id: String) -> URL { directory.appendingPathComponent(id, isDirectory: true) }
     public func store(_ id: String) -> ProjectStore { ProjectStore(url: folder(id).appendingPathComponent("project.json")) }
     public func memory(_ id: String) -> MemoryStore { MemoryStore(folder: folder(id).appendingPathComponent("memory").path) }
+    /// Where files the person attaches are kept, one folder per message.
+    public func attachments(_ id: String) -> String { folder(id).appendingPathComponent("attachments").path }
 
     /// Every project that loads, oldest first. One that doesn't is skipped
     /// rather than taking the rest with it.
