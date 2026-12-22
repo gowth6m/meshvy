@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- **Accounts in Settings.** Connect Claude, OpenAI, Gemini and Grok from one
+  place: sign in with your subscription through each lab's own app (Claude
+  Code, Codex, Antigravity, Grok Build), or add an API key, with a link to
+  where each key is made. Each card shows whether you are signed in and with
+  which plan, and Meshvy checks again when you come back from signing in.
+- **Grok.** Threads can run on Grok through the Grok Build CLI on a SuperGrok
+  or X Premium+ sign-in, or through xAI's API with a key.
+
 ## [1.0.0] - 2026-12-21
 
 Meshvy is now Claude-style projects on any model. The board is gone.

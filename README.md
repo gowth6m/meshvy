@@ -45,9 +45,15 @@ Or grab the `.dmg` from
 [Releases](https://github.com/gowth6m/meshvy/releases), open it, and drag
 Meshvy to Applications. Universal — Apple Silicon and Intel. **macOS 14+.**
 
-Then give it at least one way to run a model: a signed-in agent CLI
-([Claude Code](https://claude.com/claude-code), Codex or Antigravity), or an
-API key in **Meshvy → Settings**.
+Then connect at least one account in **Meshvy → Settings → Accounts**: sign
+in to Claude, OpenAI, Gemini or Grok through the lab's own CLI
+([Claude Code](https://claude.com/claude-code), Codex, Antigravity or Grok
+Build) with your subscription, or add an API key.
+
+Meshvy never handles a subscription sign-in itself. Anthropic, Google and xAI
+don't allow other apps to offer their sign-in, so Meshvy opens each CLI's own
+sign-in in Terminal, which finishes on the lab's page, and then runs that CLI
+unmodified.
 
 Releases are signed with a Developer ID and notarised by Apple, so a download
 opens without a warning. Check for yourself:
@@ -101,7 +107,8 @@ Meshvy runs a model one of two ways, and both get the same project tools
 | Claude Code | `claude -p --output-format stream-json` | the `claude` CLI, signed in |
 | Codex | `codex exec --json` | the `codex` CLI, signed in |
 | Antigravity | `agy -p --output-format stream-json` | the `agy` CLI, signed in |
-| API | Meshvy's own agent loop, with file, search and command tools | a key for Anthropic, OpenAI, Google or OpenRouter, or a local OpenAI-compatible server |
+| Grok Build | `grok -p --output-format streaming-json` | the `grok` CLI, signed in |
+| API | Meshvy's own agent loop, with file, search and command tools | a key for Anthropic, OpenAI, Google, xAI or OpenRouter, or a local OpenAI-compatible server |
 
 A CLI uses your own subscription and its own tools for editing and running
 code. It reaches the project tools through `Meshvy mcp`, a small MCP server

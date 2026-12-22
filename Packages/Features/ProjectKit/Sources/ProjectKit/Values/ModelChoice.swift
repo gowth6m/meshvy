@@ -9,6 +9,9 @@ public enum Runtime: String, Codable, CaseIterable, Hashable, Sendable {
     /// Google's Antigravity CLI (`agy`), which replaced Gemini CLI for
     /// individual accounts in June 2026.
     case antigravity
+    /// xAI's Grok Build CLI (`grok`), headless, on a SuperGrok or X Premium+
+    /// sign-in.
+    case grokBuild = "grok-build"
     /// Meshvy's own agent loop over a model API. Reaches every model in the
     /// catalog, and needs that provider's API key.
     case api
@@ -18,6 +21,7 @@ public enum Runtime: String, Codable, CaseIterable, Hashable, Sendable {
         case .claudeCode: return "Claude Code"
         case .codex: return "Codex"
         case .antigravity: return "Antigravity"
+        case .grokBuild: return "Grok Build"
         case .api: return "API"
         }
     }
@@ -28,6 +32,8 @@ public enum Provider: String, Codable, CaseIterable, Hashable, Sendable {
     case anthropic
     case openai
     case google
+    /// xAI's API, for Grok.
+    case xai
     /// One key, hundreds of models from every lab.
     case openrouter
     /// An OpenAI-compatible server on this Mac, such as Ollama or LM Studio.
@@ -38,6 +44,7 @@ public enum Provider: String, Codable, CaseIterable, Hashable, Sendable {
         case .anthropic: return "Anthropic"
         case .openai: return "OpenAI"
         case .google: return "Google"
+        case .xai: return "xAI"
         case .openrouter: return "OpenRouter"
         case .local: return "Local"
         }
@@ -49,6 +56,7 @@ public enum Provider: String, Codable, CaseIterable, Hashable, Sendable {
         case .claudeCode: return .anthropic
         case .codex: return .openai
         case .antigravity: return .google
+        case .grokBuild: return .xai
         case .api: return nil
         }
     }
@@ -87,6 +95,7 @@ public struct ModelChoice: Codable, Hashable, Sendable {
     ///     claude-code:claude-opus-5-5
     ///     codex:gpt-6.2-sol
     ///     antigravity:gemini-4
+    ///     grok-build:grok-4.7
     ///     openrouter:deepseek/deepseek-v4.1
     ///     anthropic:claude-sonnet-5-5
     public var spec: String {
@@ -96,7 +105,7 @@ public struct ModelChoice: Codable, Hashable, Sendable {
         }
     }
 
-    /// Parses `spec`. `agy` and `claude` are accepted as short names, and an
+    /// Parses `spec`. `agy`, `claude` and `grok` are accepted as short names, and an
     /// effort can follow after `@`: `codex:gpt-6.2-sol@high`.
     public init?(spec raw: String) {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -117,6 +126,8 @@ public struct ModelChoice: Codable, Hashable, Sendable {
             self.init(runtime: .codex, provider: .openai, model: model, effort: effort)
         case "antigravity", "agy":
             self.init(runtime: .antigravity, provider: .google, model: model, effort: effort)
+        case "grok-build", "grok", "grokbuild":
+            self.init(runtime: .grokBuild, provider: .xai, model: model, effort: effort)
         default:
             guard let provider = Provider(rawValue: head) else { return nil }
             self.init(runtime: .api, provider: provider, model: model, effort: effort)

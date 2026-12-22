@@ -15,4 +15,6 @@ echo "==> project"
 "$APP" --snapshot "$ROOT/Docs/project.png"
 echo "==> thread"
 "$APP" --snapshot "$ROOT/Docs/thread.png" --thread t-audit
-echo "done: Docs/project.png, Docs/thread.png"
+echo "==> settings"
+"$APP" --snapshot-settings "$ROOT/Docs/settings.png"
+echo "done: Docs/project.png, Docs/thread.png, Docs/settings.png"

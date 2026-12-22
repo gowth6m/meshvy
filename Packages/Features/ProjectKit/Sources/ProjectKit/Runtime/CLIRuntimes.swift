@@ -30,7 +30,7 @@ struct CLITurn {
     var finished = false
 }
 
-/// The shared shape of the three CLI runtimes: build argv, run it, read one
+/// The shared shape of the CLI runtimes: build argv, run it, read one
 /// JSON event per line.
 protocol CLIRuntime: AgentRuntime {
     var executable: String { get }
@@ -282,20 +282,135 @@ public struct AntigravityRuntime: CLIRuntime {
     }
 }
 
+// MARK: - Grok Build
+
+/// xAI's `grok -p --output-format streaming-json`, resumed with `--resume`.
+///
+/// The brief goes in with `--rules`. Grok Build has no flag for an MCP
+/// config, but reads `.grok/config.toml` from the folder up to the git root,
+/// so the project's server is written there, keeping the rest of the file.
+public struct GrokBuildRuntime: CLIRuntime {
+    public var executable: String
+    public var mcp: MCPLaunch
+    var displayName: String { "Grok Build" }
+
+    public init(executable: String, mcp: MCPLaunch) {
+        self.executable = executable
+        self.mcp = mcp
+    }
+
+    public func arguments(_ context: TurnContext) throws -> [String] {
+        if let folder = context.folder { try installConfig(in: folder, context: context) }
+        var arguments = [
+            "-p", context.input,
+            "--output-format", "streaming-json",
+            "-m", context.model.model,
+            "--rules", context.system,
+            "--no-auto-update",
+        ]
+        if let folder = context.folder { arguments += ["--cwd", folder] }
+        if context.allowCommands { arguments.append("--always-approve") }
+        if let session = context.sessionID { arguments += ["--resume", session] }
+        return arguments
+    }
+
+    func installConfig(in folder: String, context: TurnContext) throws {
+        let directory = (folder as NSString).appendingPathComponent(".grok")
+        let path = (directory as NSString).appendingPathComponent("config.toml")
+        let existing = FileManager.default.contents(atPath: path).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let updated = Self.config(existing, server: mcp.config(for: context)["mcpServers"]?["meshvy"] ?? [:])
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        try Data(updated.utf8).write(to: URL(fileURLWithPath: path))
+    }
+
+    /// `existing` with its `[mcp_servers.meshvy]` table replaced by `server`,
+    /// or the table added at the end. Everything else is kept as written.
+    static func config(_ existing: String, server: JSONValue) -> String {
+        let header = "[mcp_servers.meshvy]"
+        var kept: [String] = []
+        var inside = false
+        for line in existing.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("[") { inside = trimmed == header }
+            if !inside { kept.append(line) }
+        }
+        while kept.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { kept.removeLast() }
+        // A JSON string or array of strings is valid TOML.
+        let table = [
+            header,
+            "command = \(server["command"].map { $0.jsonText } ?? "\"\"")",
+            "args = \(server["args"].map { $0.jsonText } ?? "[]")",
+        ]
+        return ((kept.isEmpty ? [] : kept + [""]) + table).joined(separator: "\n") + "\n"
+    }
+
+    /// The stream is one JSON object per line with a `type`: `text` chunks,
+    /// `tool_call`, `usage`, `error`, and `end` last, carrying the session id.
+    /// Text is kept from the last tool call on, so the final answer is what
+    /// the turn ends with.
+    static func read(_ event: JSONValue, into turn: inout CLITurn, activity: (RuntimeActivity) -> Void) {
+        if let session = event["sessionId"]?.string ?? event["session_id"]?.string { turn.sessionID = session }
+        switch event["type"]?.string {
+        case "text":
+            turn.lastText += event["data"]?.string ?? event["text"]?.string ?? ""
+        case "thought":
+            activity(.thinking)
+        case "tool_call":
+            turn.lastText = ""
+            let data = event["data"] ?? event
+            let name = (data["title"]?.string ?? data["name"]?.string ?? data["kind"]?.string ?? "tool")
+                .replacingOccurrences(of: "meshvy__", with: "")
+            activity(.tool(name: name, summary: APIRuntime.summary(of: data["rawInput"] ?? data["input"] ?? [:])))
+        case "usage":
+            turn.usage = Self.usage(event["data"] ?? event) ?? turn.usage
+        case "error":
+            turn.error = event["message"]?.string ?? event["data"]?["message"]?.string ?? event["data"]?.string ?? "the turn failed"
+        case "end":
+            turn.finished = true
+            if let usage = event["usage"].flatMap(Self.usage) { turn.usage = usage }
+            if let stop = event["stopReason"]?.string, ["error", "refusal"].contains(stop), turn.error == nil {
+                turn.error = "the turn stopped: \(stop)"
+            }
+        default:
+            break
+        }
+    }
+
+    static func usage(_ value: JSONValue) -> Usage? {
+        let input = value["input_tokens"]?.int ?? value["inputTokens"]?.int ?? value["prompt_tokens"]?.int
+        let output = value["output_tokens"]?.int ?? value["outputTokens"]?.int ?? value["completion_tokens"]?.int
+        guard input != nil || output != nil else { return nil }
+        return Usage(inputTokens: input ?? 0, outputTokens: output ?? 0)
+    }
+}
+
 // MARK: - Finding the CLIs
 
 public enum CLIRuntimes {
+    /// Where a CLI runtime's command is on this Mac, if it is installed.
+    public static func locate(_ runtime: Runtime) -> String? {
+        let home = NSHomeDirectory()
+        switch runtime {
+        case .claudeCode: return ProcessStream.locate("claude", extra: [home + "/.claude/local/claude"])
+        case .codex: return ProcessStream.locate("codex")
+        case .antigravity: return ProcessStream.locate("agy")
+        case .grokBuild: return ProcessStream.locate("grok", extra: [home + "/.grok/bin/grok"])
+        case .api: return nil
+        }
+    }
+
     /// The runtimes whose CLI is installed on this Mac.
     public static func installed(mcp: MCPLaunch) -> [Runtime: AgentRuntime] {
         var found: [Runtime: AgentRuntime] = [:]
-        if let path = ProcessStream.locate("claude", extra: [NSHomeDirectory() + "/.claude/local/claude"]) {
-            found[.claudeCode] = ClaudeCodeRuntime(executable: path, mcp: mcp)
-        }
-        if let path = ProcessStream.locate("codex") {
-            found[.codex] = CodexRuntime(executable: path, mcp: mcp)
-        }
-        if let path = ProcessStream.locate("agy") {
-            found[.antigravity] = AntigravityRuntime(executable: path, mcp: mcp)
+        for runtime in Runtime.allCases {
+            guard let path = locate(runtime) else { continue }
+            switch runtime {
+            case .claudeCode: found[runtime] = ClaudeCodeRuntime(executable: path, mcp: mcp)
+            case .codex: found[runtime] = CodexRuntime(executable: path, mcp: mcp)
+            case .antigravity: found[runtime] = AntigravityRuntime(executable: path, mcp: mcp)
+            case .grokBuild: found[runtime] = GrokBuildRuntime(executable: path, mcp: mcp)
+            case .api: break
+            }
         }
         return found
     }

@@ -130,6 +130,8 @@ public final class ProjectsModel {
     /// Shows projects that are not saved or run: for screenshots and previews.
     public func loadDemo(_ states: [ProjectState], busy: [String: Set<String>] = [:]) {
         installedRuntimes = [.claudeCode, .codex, .antigravity]
+        accounts = [.claude: .signedIn("Claude Max · you@example.com"), .openai: .signedIn("ChatGPT account"),
+                    .gemini: .unknown, .grok: .notInstalled]
         for state in states {
             let engine = ProjectEngine(state: state, runtimes: StandardRuntimes(credentials: credentials), memory: library.memory(state.id))
             let handle = ProjectHandle(state: state, engine: engine)
@@ -142,7 +144,7 @@ public final class ProjectsModel {
     private func open(_ state: ProjectState) {
         let socket = ToolBridge.socketPath(project: state.id)
         let mcp = MCPLaunch(executable: executable, socket: socket)
-        let runtimes = StandardRuntimes(credentials: credentials, cli: CLIRuntimes.installed(mcp: mcp))
+        let runtimes = StandardRuntimes(credentials: credentials, cli: CLIRuntimes.installed(mcp: mcp), mcp: mcp)
         let engine = ProjectEngine(
             state: state,
             runtimes: runtimes,
@@ -195,6 +197,45 @@ public final class ProjectsModel {
             return (.api(.anthropic, "claude-opus-5-5"), .api(.anthropic, "claude-sonnet-5-5"))
         }
         return (claude, claude)
+    }
+
+    // MARK: Accounts
+
+    /// Where each lab's subscription sign-in stands, through its own CLI.
+    public private(set) var accounts: [AccountVendor: SignInState] = [:]
+
+    /// Looks for each CLI again and asks it whether it is signed in.
+    public func refreshAccounts() {
+        guard !isDemo else { return }
+        installedRuntimes = Set(Runtime.allCases.filter { CLIRuntimes.locate($0) != nil })
+        for vendor in AccountVendor.allCases {
+            let path = CLIRuntimes.locate(vendor.runtime)
+            if accounts[vendor] == nil { accounts[vendor] = .checking }
+            Task {
+                let state = await AccountStatus.check(vendor, executable: path)
+                self.accounts[vendor] = state
+            }
+        }
+    }
+
+    /// Opens the CLI's own sign-in in Terminal. It finishes on the lab's page
+    /// in the browser; Meshvy checks again when it is back in front.
+    public func signIn(_ vendor: AccountVendor) {
+        guard let path = CLIRuntimes.locate(vendor.runtime) else { return }
+        do {
+            try TerminalLauncher.run(path, vendor.signInArguments, title: "\(vendor.signInLabel)")
+        } catch {
+            lastError = "Could not open Terminal to sign in: \(error)"
+        }
+    }
+
+    public func signOut(_ vendor: AccountVendor) {
+        guard let path = CLIRuntimes.locate(vendor.runtime), let arguments = vendor.signOutArguments else { return }
+        accounts[vendor] = .checking
+        Task {
+            _ = try? await ProcessStream.run(path, arguments, cwd: nil) { _ in }
+            self.accounts[vendor] = await AccountStatus.check(vendor, executable: path)
+        }
     }
 
     /// Bumped when a key changes, so views that show key status redraw.

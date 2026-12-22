@@ -1,8 +1,10 @@
+import AppKit
 import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// Meshvy ▸ Settings: model keys, the local server, and which CLIs were found.
+/// Meshvy ▸ Settings: the accounts for each lab, other model keys, the local
+/// server, and the model list.
 public struct AppSettingsView: View {
     var model: ProjectsModel
 
@@ -13,24 +15,15 @@ public struct AppSettingsView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                section("Agent CLIs", hint: "Signed-in CLIs run threads with your own subscription. Meshvy gives each one the project tools through `meshvy mcp`.") {
-                    ForEach([Runtime.claudeCode, .codex, .antigravity], id: \.self) { runtime in
-                        HStack(spacing: 8) {
-                            Image(systemName: model.installedRuntimes.contains(runtime) ? "checkmark.circle.fill" : "circle.dashed")
-                                .foregroundStyle(model.installedRuntimes.contains(runtime) ? Theme.clean : Theme.textTertiary)
-                            Text(runtime.displayName).font(Theme.ui(12.5, .medium))
-                            Text(Self.command(runtime)).font(Theme.mono(11)).foregroundStyle(Theme.textTertiary)
-                            Spacer()
-                            Text(model.installedRuntimes.contains(runtime) ? "Found" : "Not installed")
-                                .font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
-                        }
+                section("Accounts", hint: "Connect a subscription through the lab's own app, or add an API key. Either one makes that lab's models available to the coordinator and threads.") {
+                    ForEach(Array(AccountVendor.allCases.enumerated()), id: \.element) { index, vendor in
+                        if index > 0 { Divider().overlay(Theme.hairline) }
+                        AccountCard(model: model, vendor: vendor)
                     }
                 }
 
-                section("API keys", hint: "Kept in your login keychain. A key set in the environment is used when none is saved here.") {
-                    ForEach([Provider.anthropic, .openai, .google, .openrouter], id: \.self) { provider in
-                        KeyRow(model: model, provider: provider)
-                    }
+                section("Other providers", hint: "One OpenRouter key reaches hundreds of models from every lab. Keys are kept in your login keychain; a key set in the environment is used when none is saved here.") {
+                    KeyRow(model: model, provider: .openrouter)
                 }
 
                 section("Local models", hint: "Any OpenAI-compatible server, such as Ollama or LM Studio.") {
@@ -53,10 +46,15 @@ public struct AppSettingsView: View {
             }
             .padding(22)
         }
-        .frame(width: 560, height: 560)
+        .frame(width: 600, height: 720)
         .background(Theme.surfaceSunken)
         .preferredColorScheme(.dark)
         .tint(Theme.accent)
+        .onAppear { model.refreshAccounts() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // Back from a sign-in in Terminal and the browser.
+            model.refreshAccounts()
+        }
     }
 
     private func section<Content: View>(_ title: String, hint: String?, @ViewBuilder content: () -> Content) -> some View {
@@ -70,14 +68,178 @@ public struct AppSettingsView: View {
             }
         }
     }
+}
 
-    static func command(_ runtime: Runtime) -> String {
-        switch runtime {
-        case .claudeCode: return "claude"
-        case .codex: return "codex"
-        case .antigravity: return "agy"
-        case .api: return ""
+/// One lab: its subscription sign-in through its CLI, and its API key.
+private struct AccountCard: View {
+    var model: ProjectsModel
+    var vendor: AccountVendor
+    @Environment(\.openURL) private var openURL
+
+    private var state: SignInState { model.accounts[vendor] ?? .checking }
+    private var hasKey: Bool {
+        _ = model.keysChanged
+        return model.credentials.apiKey(for: vendor.provider) != nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 9) {
+                VendorMark(vendor: vendor)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(vendor.displayName).font(Theme.ui(13.5, .semibold)).foregroundStyle(Theme.textPrimary)
+                    Text(summary).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                }
+                Spacer()
+                StatusPill(connected: state.isSignedIn || hasKey)
+            }
+
+            row(icon: "person.crop.circle", title: "Subscription") {
+                Text(subscriptionText).font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            } actions: {
+                subscriptionActions
+            }
+
+            row(icon: "key", title: "API key") {
+                EmptyView()
+            } actions: {
+                KeyField(model: model, provider: vendor.provider, keyURL: vendor.keyURL)
+            }
+
+            Text(vendor.policyNote).font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 33)
         }
+        .padding(.vertical, 2)
+    }
+
+    private var summary: String {
+        "\(vendor.runtime.displayName) for \(vendor.plans)"
+    }
+
+    private var subscriptionText: String {
+        switch state {
+        case .checking: return "Checking…"
+        case .notInstalled: return "\(vendor.runtime.displayName) isn't installed."
+        case .signedOut: return "\(vendor.runtime.displayName) is installed, not signed in."
+        case .signedIn(let detail): return detail.map { "Signed in · \($0)" } ?? "Signed in"
+        case .unknown: return "\(vendor.runtime.displayName) is installed. It checks its sign-in when a thread starts."
+        }
+    }
+
+    @ViewBuilder private var subscriptionActions: some View {
+        switch state {
+        case .checking:
+            ProgressView().controlSize(.small)
+        case .notInstalled:
+            Button("Install \(vendor.runtime.displayName)…") { openURL(vendor.installURL) }
+            Button("Check again") { model.refreshAccounts() }
+        case .signedOut, .unknown:
+            Button(vendor.signInLabel) { model.signIn(vendor) }
+                .buttonStyle(.borderedProminent)
+        case .signedIn:
+            if vendor.signOutArguments != nil {
+                Button("Sign out") { model.signOut(vendor) }
+            }
+        }
+    }
+
+    private func row<Detail: View, Actions: View>(
+        icon: String, title: String,
+        @ViewBuilder detail: () -> Detail,
+        @ViewBuilder actions: () -> Actions
+    ) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: icon).font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                .frame(width: 16).padding(.leading, 9)
+            Text(title).font(Theme.ui(12, .medium)).foregroundStyle(Theme.textSecondary)
+                .frame(width: 84, alignment: .leading)
+            detail()
+            Spacer(minLength: 8)
+            actions()
+        }
+        .controlSize(.small)
+    }
+}
+
+/// A round mark in the lab's colour, with its initial.
+private struct VendorMark: View {
+    var vendor: AccountVendor
+
+    var body: some View {
+        let tint = ModelBadge.tint(ModelChoice(runtime: vendor.runtime, provider: vendor.provider, model: ""))
+        Text(String(vendor.displayName.prefix(1)))
+            .font(Theme.ui(12, .bold))
+            .foregroundStyle(tint)
+            .frame(width: 24, height: 24)
+            .background(Circle().fill(tint.opacity(0.16)))
+            .overlay(Circle().stroke(tint.opacity(0.45), lineWidth: 0.5))
+    }
+}
+
+private struct StatusPill: View {
+    var connected: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(connected ? Theme.clean : Theme.textTertiary).frame(width: 6, height: 6)
+            Text(connected ? "Connected" : "Not connected").font(Theme.ui(10.5, .medium))
+        }
+        .foregroundStyle(connected ? Theme.textPrimary : Theme.textTertiary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(Theme.fillSubtle))
+        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+    }
+}
+
+/// A lab's API key: its status and buttons, or a field while editing.
+private struct KeyField: View {
+    var model: ProjectsModel
+    var provider: Provider
+    var keyURL: URL
+    @State private var draft = ""
+    @State private var editing = false
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if editing {
+                SecureField("Paste a \(provider.displayName) key", text: $draft).boxedField()
+                    .frame(width: 220)
+                    .onSubmit(save)
+                Button("Save", action: save)
+                Button("Cancel") { draft = ""; editing = false }
+            } else {
+                Text(status).font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
+                if !stored {
+                    Button("Get a key…") { openURL(keyURL) }
+                }
+                Button(stored ? "Change" : "Add key") { editing = true }
+                if stored {
+                    Button("Remove") { model.setKey(nil, for: provider) }
+                }
+            }
+        }
+    }
+
+    private var stored: Bool {
+        _ = model.keysChanged
+        return model.credentials.hasStoredKey(for: provider)
+    }
+
+    private var status: String {
+        _ = model.keysChanged
+        if stored { return "In the keychain" }
+        if model.credentials.apiKey(for: provider) != nil { return "From the environment" }
+        return "None"
+    }
+
+    private func save() {
+        model.setKey(draft, for: provider)
+        draft = ""
+        editing = false
     }
 }
 

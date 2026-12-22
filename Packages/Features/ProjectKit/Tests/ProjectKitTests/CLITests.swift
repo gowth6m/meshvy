@@ -107,6 +107,49 @@ struct CLITests {
         #expect(turn.error == "not signed in")
     }
 
+    @Test("Grok Build: headless with the brief as rules, the MCP server in the folder's config, resumed by session")
+    func grokArguments() throws {
+        let folder = temporaryFolder()
+        try FileManager.default.createDirectory(atPath: folder + "/.grok", withIntermediateDirectories: true)
+        try Data("[ui]\npermission_mode = \"ask\"\n\n[mcp_servers.meshvy]\ncommand = \"old\"\nargs = []\n\n[mcp_servers.mine]\ncommand = \"x\"\n".utf8)
+            .write(to: URL(fileURLWithPath: folder + "/.grok/config.toml"))
+        let runtime = GrokBuildRuntime(executable: "/bin/grok", mcp: mcp)
+        let arguments = try runtime.arguments(context(session: "s-9", model: ModelChoice(spec: "grok:grok-4.7")!, folder: folder))
+        #expect(arguments.starts(with: ["-p", "<message>hi</message>", "--output-format", "streaming-json", "-m", "grok-4.7", "--rules", "BRIEF"]))
+        #expect(arguments.contains("--always-approve"))
+        #expect(Array(arguments.suffix(2)) == ["--resume", "s-9"])
+
+        let config = String(decoding: try Data(contentsOf: URL(fileURLWithPath: folder + "/.grok/config.toml")), as: UTF8.self)
+        #expect(config.contains("permission_mode = \"ask\""))
+        #expect(config.contains("[mcp_servers.mine]"))
+        #expect(!config.contains("\"old\""))
+        #expect(config.components(separatedBy: "[mcp_servers.meshvy]").count == 2)
+        #expect(config.contains("command = \"\(mcp.executable)\""))
+        #expect(config.contains("\"--conversation\""))
+    }
+
+    @Test("Grok Build: text after the last tool call, the session id and usage from the end event, errors")
+    func grokEvents() {
+        var turn = CLITurn()
+        var tools: [String] = []
+        for line in [
+            #"{"type":"text","data":"Let me look. "}"#,
+            #"{"type":"tool_call","data":{"title":"meshvy__post_message","rawInput":{"text":"Started"}}}"#,
+            #"{"type":"text","data":"Here's "}"#,
+            #"{"type":"text","data":"a summary"}"#,
+            #"{"type":"end","stopReason":"end_turn","sessionId":"abc123","usage":{"input_tokens":10,"output_tokens":4}}"#,
+        ] {
+            GrokBuildRuntime.read(JSONValue.parse(line)!, into: &turn) { if case .tool(let name, _) = $0 { tools.append(name) } }
+        }
+        #expect(tools == ["post_message"])
+        #expect(turn.lastText == "Here's a summary")
+        #expect(turn.sessionID == "abc123")
+        #expect(turn.usage == Usage(inputTokens: 10, outputTokens: 4))
+        #expect(turn.finished)
+        GrokBuildRuntime.read(JSONValue.parse(#"{"type":"error","message":"not signed in"}"#)!, into: &turn) { _ in }
+        #expect(turn.error == "not signed in")
+    }
+
     @Test("a CLI turn runs the process and reads its stream")
     func runsTheProcess() async throws {
         let folder = temporaryFolder()

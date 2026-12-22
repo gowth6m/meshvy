@@ -32,6 +32,14 @@ struct CatalogTests {
         #expect(Set(ModelCatalog.parseOpenAI(json).map(\.choice.model)) == ["gpt-6.2-sol", "o5"])
     }
 
+    @Test("xAI's list keeps Grok's chat models, not image or voice")
+    func xai() throws {
+        let json = try #require(JSONValue.parse(#"{"data":[{"id":"grok-4.7"},{"id":"grok-imagine-image-2.0"},{"id":"grok-voice-3.0"},{"id":"grok-4.3"}]}"#))
+        let models = ModelCatalog.parseOpenAI(json, provider: .xai)
+        #expect(Set(models.map(\.choice.model)) == ["grok-4.7", "grok-4.3"])
+        #expect(models.allSatisfy { $0.choice.provider == .xai && $0.choice.runtime == .api })
+    }
+
     @Test("Anthropic's and Gemini's lists")
     func anthropicAndGemini() throws {
         let anthropic = try #require(JSONValue.parse(#"{"data":[{"id":"claude-opus-5-5","display_name":"Claude Opus 5.5"}]}"#))

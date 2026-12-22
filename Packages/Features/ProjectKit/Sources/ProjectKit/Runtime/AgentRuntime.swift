@@ -118,20 +118,25 @@ public struct StandardRuntimes: RuntimeFactory {
     public var transport: HTTPTransport
     /// CLI runtimes, keyed by runtime, supplied by the app.
     public var cli: [Runtime: AgentRuntime]
+    /// When set, a CLI installed after the project opened (say, from
+    /// Settings ▸ Accounts) is found on first use.
+    public var mcp: MCPLaunch?
 
     public init(
         credentials: CredentialSource,
         transport: HTTPTransport = URLSessionTransport(),
-        cli: [Runtime: AgentRuntime] = [:]
+        cli: [Runtime: AgentRuntime] = [:],
+        mcp: MCPLaunch? = nil
     ) {
         self.credentials = credentials
         self.transport = transport
         self.cli = cli
+        self.mcp = mcp
     }
 
     public func runtime(for choice: ModelChoice) throws -> AgentRuntime {
         guard choice.runtime == .api else {
-            guard let runtime = cli[choice.runtime] else {
+            guard let runtime = cli[choice.runtime] ?? mcp.flatMap({ CLIRuntimes.installed(mcp: $0)[choice.runtime] }) else {
                 throw RuntimeError.notAvailable("\(choice.runtime.displayName) is not set up on this Mac yet.")
             }
             return runtime
@@ -156,6 +161,9 @@ public struct StandardRuntimes: RuntimeFactory {
         case .google:
             guard let key else { throw LLMError.missingKey(provider) }
             return GeminiClient(apiKey: key, transport: transport)
+        case .xai:
+            guard let key else { throw LLMError.missingKey(provider) }
+            return OpenAICompatibleClient.xAI(apiKey: key, transport: transport)
         }
     }
 }

@@ -8,17 +8,22 @@ import SwiftUI
 ///
 ///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
 ///     Meshvy --snapshot out.png [--thread ID] the window, on the demo project
+///     Meshvy --snapshot-settings out.png      the Settings window, on the demo accounts
 @MainActor
 enum DevTools {
     static var isRunning: Bool {
         let arguments = CommandLine.arguments
-        return arguments.contains("--mcptest") || arguments.contains("--snapshot")
+        return arguments.contains("--mcptest") || arguments.contains("--snapshot") || arguments.contains("--snapshot-settings")
     }
 
     /// Runs the harness the arguments ask for; false when they ask for none.
     static func run(arguments: [String]) -> Bool {
         if arguments.contains("--mcptest") {
             MCPTest.run()
+            return true
+        }
+        if let path = value("--snapshot-settings", in: arguments) {
+            Snapshot.settings(to: path)
             return true
         }
         if let path = value("--snapshot", in: arguments) {
@@ -106,8 +111,25 @@ enum Snapshot {
         }
     }
 
-    private static func capture(to path: String) {
-        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
+    /// The Settings view in a window of its own, since the Settings scene
+    /// only opens from the menu.
+    static func settings(to path: String) {
+        let model = AppModel.projects
+        model.loadDemo(Demo.projects(), busy: Demo.busy)
+        NSApp.windows.forEach { $0.orderOut(nil) }
+        let host = NSHostingView(rootView: AppSettingsView(model: model))
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = "Settings"
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            MainActor.assumeIsolated { capture(to: path, window: window) }
+        }
+    }
+
+    private static func capture(to path: String, window chosen: NSWindow? = nil) {
+        guard let window = chosen ?? NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
               let view = window.contentView?.superview ?? window.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             DevTools.fail("no window to capture")

@@ -159,7 +159,7 @@ public enum LLMError: Error, Equatable, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .missingKey(let provider): return "No \(provider.displayName) API key. Add one in Project settings > Models."
+        case .missingKey(let provider): return "No \(provider.displayName) API key. Add one in Settings > Accounts."
         case .http(let status, let body): return "The model API answered \(status): \(body.prefix(400))"
         case .malformed(let what): return "Could not read the model's answer: \(what)"
         }

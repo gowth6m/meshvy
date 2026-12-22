@@ -10,6 +10,8 @@ struct ValuesTests {
         ("claude:claude-haiku-5-5", .claudeCode, .anthropic, "claude-haiku-5-5"),
         ("codex:gpt-6.2-sol", .codex, .openai, "gpt-6.2-sol"),
         ("agy:gemini-4", .antigravity, .google, "gemini-4"),
+        ("grok:grok-4.7", .grokBuild, .xai, "grok-4.7"),
+        ("xai:grok-4.3", .api, .xai, "grok-4.3"),
         ("openrouter:deepseek/deepseek-v4.1", .api, .openrouter, "deepseek/deepseek-v4.1"),
         ("local:llama4:8b", .api, .local, "llama4:8b"),
     ])
