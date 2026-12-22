@@ -6,10 +6,14 @@ import ProcessKit
 public struct WorkspaceTools: Sendable {
     public var root: String
     public var allowCommands: Bool
+    /// Folders outside the root that may be read but never written, such as
+    /// where the person's attachments are kept.
+    public var readable: [String]
 
-    public init(root: String, allowCommands: Bool) {
+    public init(root: String, allowCommands: Bool, readable: [String] = []) {
         self.root = (root as NSString).standardizingPath
         self.allowCommands = allowCommands
+        self.readable = readable.map { ($0 as NSString).standardizingPath }
     }
 
     public static let names: Set<String> = ["read_file", "write_file", "edit_file", "list_files", "search", "run_command"]
@@ -93,24 +97,27 @@ public struct WorkspaceTools: Sendable {
     // MARK: Paths
 
     /// Resolves a path inside the root, refusing anything that escapes it.
-    func resolve(_ path: String?) throws -> String {
+    /// A read may also reach the `readable` folders.
+    func resolve(_ path: String?, reading: Bool = false) throws -> String {
         let relative = path?.isEmpty == false ? path! : "."
         let joined = relative.hasPrefix("/") ? relative : (root as NSString).appendingPathComponent(relative)
         let resolved = (joined as NSString).standardizingPath
-        guard resolved == root || resolved.hasPrefix(root + "/") else {
+        let roots = reading ? [root] + readable : [root]
+        guard roots.contains(where: { resolved == $0 || resolved.hasPrefix($0 + "/") }) else {
             throw ToolInputError("\(relative) is outside your folder.")
         }
         return resolved
     }
 
     private func relative(_ path: String) -> String {
-        path == root ? "." : String(path.dropFirst(root.count + 1))
+        if path == root { return "." }
+        return path.hasPrefix(root + "/") ? String(path.dropFirst(root.count + 1)) : path
     }
 
     // MARK: Tools
 
     private func read(_ input: JSONValue) throws -> ToolOutput {
-        let path = try resolve(try input.required("path"))
+        let path = try resolve(try input.required("path"), reading: true)
         guard let data = FileManager.default.contents(atPath: path) else {
             throw ToolInputError("No file at \(relative(path)).")
         }
@@ -161,7 +168,7 @@ public struct WorkspaceTools: Sendable {
     static let skipped: Set<String> = [".git", "node_modules", ".build", "build", "DerivedData", ".venv", "dist"]
 
     private func list(_ input: JSONValue) throws -> ToolOutput {
-        let base = try resolve(input["path"]?.string)
+        let base = try resolve(input["path"]?.string, reading: true)
         guard let enumerator = FileManager.default.enumerator(atPath: base) else {
             throw ToolInputError("No folder at \(relative(base)).")
         }

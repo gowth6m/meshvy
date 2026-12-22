@@ -153,6 +153,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     public var decision: Decision?
     /// For `.threadStarted` and `.relay`: the thread it is about.
     public var threadID: String?
+    /// For the person's messages: the files they attached.
+    public var attachments: [String]
 
     public init(
         id: String = Identifier.make("m"),
@@ -162,7 +164,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         text: String,
         update: UpdateType? = nil,
         decision: Decision? = nil,
-        threadID: String? = nil
+        threadID: String? = nil,
+        attachments: [String] = []
     ) {
         self.id = id
         self.at = at
@@ -172,10 +175,11 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.update = update
         self.decision = decision
         self.threadID = threadID
+        self.attachments = attachments
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, at, author, kind, text, update, decision, threadID
+        case id, at, author, kind, text, update, decision, threadID, attachments
     }
 
     public init(from decoder: Decoder) throws {
@@ -188,6 +192,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         update = c.optional(UpdateType.self, .update)
         decision = c.optional(Decision.self, .decision)
         threadID = c.optional(String.self, .threadID)
+        attachments = c.value(.attachments, or: [])
     }
 }
 

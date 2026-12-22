@@ -1,3 +1,4 @@
+import AppKit
 import DesignSystem
 import ProjectKit
 import SwiftUI
@@ -10,6 +11,7 @@ struct ChatView: View {
     var placeholder: String
 
     @State private var draft = ""
+    @State private var attachments: [String] = []
 
     private var conversation: Conversation? { project.conversation(conversationID) }
     private var running: Bool { project.busy.contains(conversationID) }
@@ -23,7 +25,8 @@ struct ChatView: View {
                             EmptyChat(isCoordinator: conversationID == Conversation.coordinatorID)
                         }
                         ForEach(conversation?.messages ?? []) { message in
-                            MessageRow(model: model, project: project, conversationID: conversationID, message: message)
+                            MessageRow(model: model, project: project, conversationID: conversationID, message: message,
+                                       edit: { putBack([$0]) })
                                 .id(message.id)
                         }
                         ActivityLine(activity: project.activities[conversationID], running: running)
@@ -39,11 +42,31 @@ struct ChatView: View {
                 }
                 .onAppear { proxy.scrollTo("activity", anchor: .bottom) }
             }
-            Composer(draft: $draft, placeholder: placeholder, running: running,
-                     send: { model.send(draft, in: project, to: conversationID); draft = "" },
-                     stop: { model.stop(conversationID, in: project) })
+            Composer(draft: $draft, attachments: $attachments,
+                     placeholder: running ? "Queue a message for the next turn…" : placeholder,
+                     running: running,
+                     send: {
+                         model.send(draft, attachments: attachments, in: project, to: conversationID)
+                         draft = ""
+                         attachments = []
+                     },
+                     stop: { model.stop(conversationID, in: project) { putBack($0) } }) {
+                if let current = conversation?.model {
+                    ModelMenu(model: model, current: current) { choice in
+                        model.setModel(choice, for: conversationID, in: project)
+                    }
+                }
+            }
         }
         .background(Theme.canvas)
+    }
+
+    /// Messages taken back from the queue go back into the box, as in Claude.
+    private func putBack(_ messages: [ChatMessage]) {
+        guard !messages.isEmpty else { return }
+        let texts = messages.map(\.text).filter { !$0.isEmpty }
+        draft = (texts + (draft.isEmpty ? [] : [draft])).joined(separator: "\n\n")
+        attachments = messages.flatMap(\.attachments) + attachments
     }
 }
 
@@ -64,58 +87,185 @@ private struct EmptyChat: View {
     }
 }
 
-/// The message box.
-struct Composer: View {
+/// The message box, as in Claude: one rounded field with attached files on
+/// top, the text, and a row beneath it holding attach, dictation, the model
+/// picker and the send button. Files can also be dropped on it.
+struct Composer<Accessory: View>: View {
     @Binding var draft: String
+    @Binding var attachments: [String]
     var placeholder: String
     var running: Bool
     var send: () -> Void
     var stop: () -> Void
+    @ViewBuilder var accessory: Accessory
+
+    @FocusState private var focused: Bool
+    @State private var dropTargeted = false
+
+    private var isEmpty: Bool {
+        draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachments.isEmpty
+    }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
+            if !attachments.isEmpty {
+                FlowRow(items: attachments) { path in
+                    AttachmentChip(path: path) { attachments.removeAll { $0 == path } }
+                }
+                .padding(.bottom, 2)
+            }
             ZStack(alignment: .topLeading) {
                 if draft.isEmpty {
                     Text(placeholder)
-                        .font(Theme.ui(13))
+                        .font(Theme.ui(13.5))
                         .foregroundStyle(Theme.textTertiary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 8)
+                        .padding(.leading, 5)
+                        .padding(.top, 1)
                         .allowsHitTesting(false)
                 }
+                // The scroller is hidden: with "always show scroll bars" (or a
+                // mouse plugged in) AppKit draws a gutter in an empty field.
                 TextEditor(text: $draft)
-                    .font(Theme.ui(13))
+                    .font(Theme.ui(13.5))
                     .scrollContentBackground(.hidden)
-                    .frame(minHeight: 36, maxHeight: 160)
+                    .scrollIndicators(.never)
+                    .focused($focused)
+                    .frame(minHeight: 22, maxHeight: 180)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairlineStrong, lineWidth: 0.5))
 
-            if running {
-                Button(action: stop) {
-                    Image(systemName: "stop.fill").frame(width: 30, height: 30)
+            HStack(spacing: 2) {
+                IconButton(systemImage: "paperclip", help: "Attach files", action: chooseFiles)
+                IconButton(systemImage: "mic", help: "Dictate (types what you say)", action: dictate)
+                accessory.padding(.leading, 4)
+                Spacer(minLength: 0)
+                if running {
+                    RoundButton(systemImage: "stop.fill", enabled: true, help: "Stop this turn", action: stop)
+                        .padding(.trailing, 6)
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(Theme.danger)
-                .help("Stop this turn")
+                RoundButton(systemImage: "arrow.up", enabled: !isEmpty,
+                            help: running ? "Queue for the next turn (⌘↩)" : "Send (⌘↩)", action: send)
+                    .keyboardShortcut(.return, modifiers: .command)
             }
-            Button(action: send) {
-                Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).frame(width: 30, height: 30)
-                    .background(Circle().fill(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Theme.fill : Theme.accent))
-                    .foregroundStyle(Theme.onAccent)
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.return, modifiers: .command)
-            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .help("Send (⌘↩)")
         }
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(dropTargeted ? Theme.accent : Theme.hairlineStrong, lineWidth: dropTargeted ? 1.5 : 0.75)
+        )
+        .dropDestination(for: URL.self) { urls, _ in
+            add(urls.filter(\.isFileURL).map(\.path))
+            return true
+        } isTargeted: { dropTargeted = $0 }
         .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .background(Theme.chrome)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+        .padding(.top, 6)
+        .padding(.bottom, 14)
+        .frame(maxWidth: 820)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func add(_ paths: [String]) {
+        for path in paths where !attachments.contains(path) { attachments.append(path) }
+    }
+
+    private func chooseFiles() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Attach"
+        guard panel.runModal() == .OK else { return }
+        add(panel.urls.map(\.path))
+    }
+
+    /// macOS dictation, typing into the box: the same as pressing the
+    /// dictation key with the box focused. It needs Dictation turned on in
+    /// System Settings > Keyboard, and macOS asks the first time.
+    private func dictate() {
+        focused = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
+        }
+    }
+}
+
+/// A small borderless icon button for the composer's bottom row.
+private struct IconButton: View {
+    var systemImage: String
+    var help: String
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Theme.fill : Color.clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(help)
+    }
+}
+
+/// One attached file: its icon and name, removable before sending.
+struct AttachmentChip: View {
+    var path: String
+    var remove: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+                .resizable()
+                .frame(width: 14, height: 14)
+            Text((path as NSString).lastPathComponent)
+                .font(Theme.ui(11.5, .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: 200, alignment: .leading)
+            if let remove {
+                Button(action: remove) {
+                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.textTertiary)
+                }
+                .buttonStyle(.plain)
+                .help("Remove")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Theme.fill))
+        .help(path)
+        .onTapGesture(count: 2) { NSWorkspace.shared.selectFile(path, inFileViewerRootedAtPath: "") }
+    }
+}
+
+/// The send and stop buttons: a filled circle when it can act, a quiet one
+/// when it can't, and its icon readable either way.
+private struct RoundButton: View {
+    var systemImage: String
+    var enabled: Bool
+    var help: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(enabled ? Theme.onAccent : Theme.textTertiary)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(enabled ? Theme.accent : Theme.fill))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .help(help)
     }
 }
 
@@ -125,6 +275,7 @@ struct MessageRow: View {
     var project: ProjectHandle
     var conversationID: String
     var message: ChatMessage
+    var edit: (ChatMessage) -> Void = { _ in }
 
     var body: some View {
         switch message.kind {
@@ -141,7 +292,12 @@ struct MessageRow: View {
             .foregroundStyle(Theme.danger)
         case .text:
             if message.author.kind == .person {
-                PersonBubble(message: message)
+                PersonBubble(
+                    message: message,
+                    queued: project.queued[conversationID]?.contains(message.id) ?? false,
+                    edit: { model.withdraw(message.id, in: project, conversation: conversationID) { edit($0) } },
+                    remove: { model.withdraw(message.id, in: project, conversation: conversationID) }
+                )
             } else if message.author.kind == .system {
                 Text(message.text).font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
             } else {
@@ -153,14 +309,34 @@ struct MessageRow: View {
 
 private struct PersonBubble: View {
     var message: ChatMessage
+    /// Sent while a turn was running, and not picked up yet.
+    var queued: Bool
+    var edit: () -> Void
+    var remove: () -> Void
 
     var body: some View {
         HStack {
             Spacer(minLength: 80)
-            MarkdownText(text: message.text)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceRaised))
+            VStack(alignment: .trailing, spacing: 5) {
+                if !message.attachments.isEmpty {
+                    FlowRow(items: message.attachments) { AttachmentChip(path: $0) }
+                }
+                if !message.text.isEmpty {
+                    MarkdownText(text: message.text)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 9)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceRaised))
+                        .opacity(queued ? 0.7 : 1)
+                }
+                if queued {
+                    HStack(spacing: 10) {
+                        Label("Queued for the next turn", systemImage: "clock")
+                            .font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
+                        Button("Edit", action: edit).buttonStyle(.link).font(Theme.ui(10.5))
+                        Button("Remove", action: remove).buttonStyle(.link).font(Theme.ui(10.5))
+                    }
+                }
+            }
         }
     }
 }

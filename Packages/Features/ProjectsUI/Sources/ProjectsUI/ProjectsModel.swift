@@ -12,6 +12,8 @@ public final class ProjectHandle: Identifiable {
     /// Conversations with a turn running or queued.
     public fileprivate(set) var busy: Set<String> = []
     public private(set) var activities: [String: RuntimeActivity] = [:]
+    /// The person's messages waiting for a turn, by conversation.
+    public fileprivate(set) var queued: [String: Set<String>] = [:]
 
     let engine: ProjectEngine
     var bridge: ToolBridgeServer?
@@ -39,6 +41,7 @@ public final class ProjectHandle: Identifiable {
         state = await engine.state
         busy = await engine.busy()
         activities = await engine.activities()
+        queued = await engine.queued()
     }
 
     func close() {
@@ -128,12 +131,14 @@ public final class ProjectsModel {
     }
 
     /// Shows projects that are not saved or run: for screenshots and previews.
-    public func loadDemo(_ states: [ProjectState], busy: [String: Set<String>] = [:]) {
+    public func loadDemo(_ states: [ProjectState], busy: [String: Set<String>] = [:],
+                         queued: [String: [String: Set<String>]] = [:]) {
         installedRuntimes = [.claudeCode, .codex, .antigravity]
         for state in states {
             let engine = ProjectEngine(state: state, runtimes: StandardRuntimes(credentials: credentials), memory: library.memory(state.id))
             let handle = ProjectHandle(state: state, engine: engine)
             handle.busy = busy[state.id] ?? []
+            handle.queued = queued[state.id] ?? [:]
             projects.append(handle)
         }
         selectedProjectID = projects.first?.id
@@ -148,7 +153,8 @@ public final class ProjectsModel {
             runtimes: runtimes,
             memory: library.memory(state.id),
             folders: WorktreeFolders(root: WorktreeFolders.root(forProject: state.id)),
-            store: library.store(state.id)
+            store: library.store(state.id),
+            attachments: library.attachments(state.id)
         )
         let handle = ProjectHandle(state: state, engine: engine)
         do {
@@ -252,11 +258,12 @@ public final class ProjectsModel {
 
     // MARK: Conversations
 
-    public func send(_ text: String, in project: ProjectHandle, to conversation: String) {
+    /// Sends a message, or queues it if a turn is running.
+    public func send(_ text: String, attachments: [String] = [], in project: ProjectHandle, to conversation: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty || !attachments.isEmpty else { return }
         Task {
-            await project.engine.personSays(trimmed, in: conversation)
+            await project.engine.personSays(trimmed, attachments: attachments, in: conversation)
             await project.refresh()
         }
     }
@@ -268,8 +275,24 @@ public final class ProjectsModel {
         }
     }
 
-    public func stop(_ conversation: String, in project: ProjectHandle) {
-        Task { await project.engine.stop(conversation) }
+    /// Takes a queued message back; `then` gets it, to edit, if it was still waiting.
+    public func withdraw(_ messageID: String, in project: ProjectHandle, conversation: String,
+                         then: @escaping @MainActor (ChatMessage) -> Void = { _ in }) {
+        Task {
+            let message = await project.engine.withdraw(messageID, in: conversation)
+            await project.refresh()
+            if let message { then(message) }
+        }
+    }
+
+    /// Stops the turn; `then` gets the queued messages it took back.
+    public func stop(_ conversation: String, in project: ProjectHandle,
+                     then: @escaping @MainActor ([ChatMessage]) -> Void = { _ in }) {
+        Task {
+            let withdrawn = await project.engine.stop(conversation)
+            await project.refresh()
+            then(withdrawn)
+        }
     }
 
     public func setModel(_ model: ModelChoice, for conversation: String, in project: ProjectHandle) {

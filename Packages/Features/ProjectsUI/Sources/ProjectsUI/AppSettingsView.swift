@@ -2,9 +2,11 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// Meshvy ▸ Settings: model keys, the local server, and which CLIs were found.
+/// Meshvy ▸ Settings: the theme, model keys, the local server, and which CLIs
+/// were found.
 public struct AppSettingsView: View {
     var model: ProjectsModel
+    @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
 
     public init(model: ProjectsModel) {
         self.model = model
@@ -13,6 +15,14 @@ public struct AppSettingsView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                section("Appearance", hint: nil) {
+                    Picker("Theme", selection: $theme) {
+                        ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+
                 section("Agent CLIs", hint: "Signed-in CLIs run threads with your own subscription. Meshvy gives each one the project tools through `meshvy mcp`.") {
                     ForEach([Runtime.claudeCode, .codex, .antigravity], id: \.self) { runtime in
                         HStack(spacing: 8) {
@@ -55,7 +65,6 @@ public struct AppSettingsView: View {
         }
         .frame(width: 560, height: 560)
         .background(Theme.surfaceSunken)
-        .preferredColorScheme(.dark)
         .tint(Theme.accent)
     }
 

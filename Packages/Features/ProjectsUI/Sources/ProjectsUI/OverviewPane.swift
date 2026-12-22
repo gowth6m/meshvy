@@ -155,9 +155,6 @@ struct ThreadView: View {
                     StateDot(state: project.threadState(threadID))
                     Text(thread.title).font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     Spacer()
-                    ModelMenu(model: model, current: thread.model) { choice in
-                        model.setModel(choice, for: threadID, in: project)
-                    }
                     Menu {
                         Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread") {
                             model.setResolved(threadID, thread.resolvedAt == nil, in: project)

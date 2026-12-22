@@ -1,3 +1,4 @@
+import AppKit
 import DesignSystem
 import ProjectKit
 import SwiftUI
@@ -18,6 +19,7 @@ public struct ProjectsRootView: View {
     @State private var showNewProject = false
     @State private var settingsFor: ProjectHandle?
     @State private var showUpdate = false
+    @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
 
     public init(model: ProjectsModel, updates: UpdateService) {
         self.model = model
@@ -37,7 +39,6 @@ public struct ProjectsRootView: View {
             }
         }
         .background(Theme.canvas)
-        .preferredColorScheme(.dark)
         .tint(Theme.accent)
         .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model) }
         .sheet(item: $settingsFor) { ProjectSettingsSheet(model: model, project: $0) }
@@ -50,6 +51,8 @@ public struct ProjectsRootView: View {
             showUpdate = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNextWaiting)) { _ in model.openNextWaiting() }
+        .onAppear { NSApp.appearance = theme.appearance }
+        .onChange(of: theme) { _, theme in NSApp.appearance = theme.appearance }
         .onChange(of: updates.availableRelease) { _, release in
             if release != nil { showUpdate = true }
         }
