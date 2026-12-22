@@ -101,17 +101,35 @@ enum Snapshot {
         let model = AppModel.projects
         model.loadDemo(Demo.projects(), busy: Demo.busy)
         model.openThreadID = thread
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        // The window a person gets, not whatever fits the CI runner's screen.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            MainActor.assumeIsolated {
+                NSApp.windows.first { $0.isVisible }?.setContentSize(NSSize(width: 1440, height: 900))
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             MainActor.assumeIsolated { capture(to: path) }
         }
     }
 
     private static func capture(to path: String) {
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
-              let view = window.contentView?.superview ?? window.contentView,
-              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+              let view = window.contentView?.superview ?? window.contentView else {
             DevTools.fail("no window to capture")
         }
+        // Drawn at 2x whatever the runner's display is, so it reads like a
+        // Retina screenshot rather than a 1x capture.
+        let scale: CGFloat = 2
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(view.bounds.width * scale),
+            pixelsHigh: Int(view.bounds.height * scale),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ) else {
+            DevTools.fail("could not make a bitmap")
+        }
+        rep.size = view.bounds.size
         view.cacheDisplay(in: view.bounds, to: rep)
         guard let png = rep.representation(using: .png, properties: [:]) else { DevTools.fail("could not encode the PNG") }
         do {

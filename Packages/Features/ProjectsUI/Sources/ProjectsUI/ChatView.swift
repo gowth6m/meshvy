@@ -41,7 +41,13 @@ struct ChatView: View {
             }
             Composer(draft: $draft, placeholder: placeholder, running: running,
                      send: { model.send(draft, in: project, to: conversationID); draft = "" },
-                     stop: { model.stop(conversationID, in: project) })
+                     stop: { model.stop(conversationID, in: project) }) {
+                if let current = conversation?.model {
+                    ModelMenu(model: model, current: current) { choice in
+                        model.setModel(choice, for: conversationID, in: project)
+                    }
+                }
+            }
         }
         .background(Theme.canvas)
     }
@@ -64,58 +70,82 @@ private struct EmptyChat: View {
     }
 }
 
-/// The message box.
-struct Composer: View {
+/// The message box, as in Claude: one rounded field with the text on top and
+/// a row beneath it holding the model picker and the send button.
+struct Composer<Accessory: View>: View {
     @Binding var draft: String
     var placeholder: String
     var running: Bool
     var send: () -> Void
     var stop: () -> Void
+    @ViewBuilder var accessory: Accessory
+
+    private var isEmpty: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
                 if draft.isEmpty {
                     Text(placeholder)
-                        .font(Theme.ui(13))
+                        .font(Theme.ui(13.5))
                         .foregroundStyle(Theme.textTertiary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 8)
+                        .padding(.leading, 5)
+                        .padding(.top, 1)
                         .allowsHitTesting(false)
                 }
+                // The scroller is hidden: with "always show scroll bars" (or a
+                // mouse plugged in) AppKit draws a gutter in an empty field.
                 TextEditor(text: $draft)
-                    .font(Theme.ui(13))
+                    .font(Theme.ui(13.5))
                     .scrollContentBackground(.hidden)
-                    .frame(minHeight: 36, maxHeight: 160)
+                    .scrollIndicators(.never)
+                    .frame(minHeight: 22, maxHeight: 180)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairlineStrong, lineWidth: 0.5))
 
-            if running {
-                Button(action: stop) {
-                    Image(systemName: "stop.fill").frame(width: 30, height: 30)
+            HStack(spacing: 8) {
+                accessory
+                Spacer(minLength: 0)
+                if running {
+                    RoundButton(systemImage: "stop.fill", enabled: true, help: "Stop this turn", action: stop)
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(Theme.danger)
-                .help("Stop this turn")
+                RoundButton(systemImage: "arrow.up", enabled: !isEmpty, help: "Send (⌘↩)", action: send)
+                    .keyboardShortcut(.return, modifiers: .command)
             }
-            Button(action: send) {
-                Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).frame(width: 30, height: 30)
-                    .background(Circle().fill(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Theme.fill : Theme.accent))
-                    .foregroundStyle(Theme.onAccent)
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.return, modifiers: .command)
-            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .help("Send (⌘↩)")
         }
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.hairlineStrong, lineWidth: 0.75))
         .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .background(Theme.chrome)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+        .padding(.top, 6)
+        .padding(.bottom, 14)
+        .frame(maxWidth: 820)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// The send and stop buttons: a filled circle when it can act, a quiet one
+/// when it can't, and its icon readable either way.
+private struct RoundButton: View {
+    var systemImage: String
+    var enabled: Bool
+    var help: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(enabled ? Theme.onAccent : Theme.textTertiary)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(enabled ? Theme.accent : Theme.fill))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .help(help)
     }
 }
 

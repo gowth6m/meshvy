@@ -21,24 +21,48 @@ struct MarkdownText: View {
     }
 }
 
-/// Which model wrote something, or runs something: a small capsule.
+/// Which model wrote something, or runs something: a small capsule with the
+/// model's name, as Claude shows it ("Claude Opus 5.5"), not its id.
 struct ModelBadge: View {
     var model: ModelChoice
     var compact = false
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             Circle().fill(Self.tint(model)).frame(width: 6, height: 6)
-            Text(compact ? model.model : model.label)
-                .font(Theme.ui(10.5, .medium))
+            Text(Self.name(model))
+                .font(Theme.ui(compact ? 10.5 : 11, .medium))
                 .lineLimit(1)
+            if !compact, let via = Self.via(model) {
+                Text(via).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+            }
         }
         .foregroundStyle(Theme.textSecondary)
         .padding(.horizontal, 7)
         .padding(.vertical, 2.5)
         .background(Capsule().fill(Theme.fillSubtle))
-        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
-        .help(model.spec)
+        .help("\(model.label)\n\(model.spec)")
+    }
+
+    /// The catalog's name for a model, else its id made readable.
+    static func name(_ model: ModelChoice) -> String {
+        if let known = ModelCatalog.builtIn.first(where: { $0.choice.model == model.model }) {
+            return known.name
+        }
+        let id = model.model.split(separator: "/").last.map(String.init) ?? model.model
+        return id.split(separator: "-").map { part in
+            part.first.map { String($0).uppercased() + part.dropFirst() } ?? ""
+        }.joined(separator: " ")
+    }
+
+    /// How it runs, when that is not the lab's own CLI: "API", "OpenRouter".
+    static func via(_ model: ModelChoice) -> String? {
+        guard model.runtime == .api else { return nil }
+        switch model.provider {
+        case .openrouter: return "via OpenRouter"
+        case .local: return "local"
+        default: return "API"
+        }
     }
 
     /// One colour per lab, so a mixed project reads at a glance.
