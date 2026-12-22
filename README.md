@@ -212,12 +212,17 @@ Docs/Architecture           decisions, newest last
 How the engine works is in
 [ADR 9](Docs/Architecture/0009-projects-on-any-model.md).
 
-## What Meshvy does not do
+## Branches and pull requests
 
-It never pushes, merges or rewrites history on its own; a thread does that
-only when its model does it with your tools and permissions. Each thread works
-in its own worktree on a `meshvy/…` branch, so threads never trip over each
-other or your own checkout.
+Each thread works in its own worktree on a `meshvy/…` branch, so threads never
+trip over each other or your own checkout. When a thread's work is ready, it
+pushes that branch and opens a pull request, which shows on the thread with
+its checks. You merge it with the **Merge** button, or by picking Merge when
+the thread asks. Meshvy uses the GitHub CLI (`gh auth login`) with your own
+GitHub sign-in.
+
+Meshvy never force-pushes, never pushes to your default branch, and never
+merges unless you say so.
 
 ## Licence
 

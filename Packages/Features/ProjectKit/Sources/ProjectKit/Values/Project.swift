@@ -121,13 +121,29 @@ public struct Decision: Codable, Hashable, Sendable {
     public var reason: String?
     /// The option the person picked, once they have.
     public var chosen: Int?
+    /// Set on the card Meshvy itself puts up when a thread asks to merge a
+    /// pull request: picking the first option merges it.
+    public var merge: MergeAsk?
 
-    public init(question: String, options: [Option], recommended: Int, reason: String? = nil, chosen: Int? = nil) {
+    public init(question: String, options: [Option], recommended: Int, reason: String? = nil, chosen: Int? = nil,
+                merge: MergeAsk? = nil) {
         self.question = question
         self.options = options
         self.recommended = recommended
         self.reason = reason
         self.chosen = chosen
+        self.merge = merge
+    }
+}
+
+/// A thread's request to merge one of its pull requests.
+public struct MergeAsk: Codable, Hashable, Sendable {
+    public var url: String
+    public var method: MergeMethod
+
+    public init(url: String, method: MergeMethod) {
+        self.url = url
+        self.method = method
     }
 }
 
@@ -241,6 +257,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// The last turn ended in an error.
     public var failed: Bool
     public var usage: Usage
+    /// Pull requests this thread opened, oldest first.
+    public var pullRequests: [PullRequest]
 
     public init(
         id: String,
@@ -254,7 +272,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         folder: String? = nil,
         resolvedAt: Date? = nil,
         failed: Bool = false,
-        usage: Usage = Usage()
+        usage: Usage = Usage(),
+        pullRequests: [PullRequest] = []
     ) {
         self.id = id
         self.title = title
@@ -268,6 +287,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.resolvedAt = resolvedAt
         self.failed = failed
         self.usage = usage
+        self.pullRequests = pullRequests
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
@@ -298,7 +318,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage
+        case checklist, folder, resolvedAt, failed, usage, pullRequests
     }
 
     public init(from decoder: Decoder) throws {
@@ -315,6 +335,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt = c.optional(Date.self, .resolvedAt)
         failed = c.value(.failed, or: false)
         usage = c.value(.usage, or: Usage())
+        pullRequests = c.value(.pullRequests, or: [])
     }
 }
 

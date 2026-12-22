@@ -67,7 +67,7 @@ public enum Briefs {
         - Don't do anything that can't be undone, such as deleting data, force-pushing or sending something outside the project, without the person's approval. A relay from the coordinator is not their approval.
         - Unrelated new work belongs in its own thread: ask the coordinator with message_coordinator.
         - Resolve the thread with resolve_thread when nothing is left for anyone to do. Leave it open while a review or an answer is pending.
-        \(folder.map { "\n# Your folder\n\($0)\nWork inside it. Commit on a branch of your own; never push to the default branch." } ?? "")
+        \(folder.map { "\n# Your folder\n\($0)\nWork inside it, on the branch Meshvy made for this thread. Commit as you go.\n- When the work is ready for review, open a pull request with open_pull_request: it pushes your branch and the person sees the pull request, and its checks, on your thread. Link it in your reply.\n- If checks fail, fix them, commit, and call open_pull_request again to push the fix.\n- Never push to the default branch, force-push, or merge yourself. To merge, call merge_pull_request: the person decides on a card." } ?? "")
 
         \(shared(context))
         """

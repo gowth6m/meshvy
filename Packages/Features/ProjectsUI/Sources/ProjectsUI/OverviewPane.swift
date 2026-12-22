@@ -86,6 +86,9 @@ private struct ThreadRow: View {
                 }
                 HStack(spacing: 6) {
                     ModelBadge(model: thread.model, compact: true)
+                    if let pullRequest = thread.pullRequests.last {
+                        PullRequestBadge(pullRequest: pullRequest)
+                    }
                     if let last = thread.messages.last(where: { $0.author.kind != .person }) {
                         Text(last.text).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
@@ -180,8 +183,133 @@ struct ThreadView: View {
                         .padding(.horizontal, 14)
                         .padding(.top, 10)
                 }
+                if !thread.pullRequests.isEmpty {
+                    PullRequestsPanel(model: model, project: project, threadID: threadID, pullRequests: thread.pullRequests)
+                        .padding(.horizontal, 14)
+                        .padding(.top, 10)
+                }
                 ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
             }
+        }
+    }
+}
+
+/// The pull requests a thread opened, each with its state, its checks, and
+/// the person's Merge button.
+struct PullRequestsPanel: View {
+    var model: ProjectsModel
+    var project: ProjectHandle
+    var threadID: String
+    var pullRequests: [PullRequest]
+
+    var body: some View {
+        Panel(padding: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(pullRequests) { pullRequest in
+                    PullRequestRow(pullRequest: pullRequest,
+                                   merging: model.merging.contains(pullRequest.url),
+                                   merge: { model.mergePullRequest(pullRequest, in: threadID, project: project) })
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .task(id: threadID) {
+            model.refreshPullRequests(in: threadID, project: project)
+        }
+    }
+}
+
+private struct PullRequestRow: View {
+    var pullRequest: PullRequest
+    var merging: Bool
+    var merge: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: Self.icon(pullRequest.state))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(PullRequestBadge.color(pullRequest.state))
+                .frame(width: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text("#\(pullRequest.number)").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.textPrimary)
+                    Text(pullRequest.title).font(Theme.ui(12)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                }
+                HStack(spacing: 5) {
+                    Text(pullRequest.state.title)
+                    if pullRequest.isOpen {
+                        Text("·")
+                        Circle().fill(Self.color(pullRequest.checks)).frame(width: 6, height: 6)
+                        Text(pullRequest.checks.title)
+                    }
+                    Text("·")
+                    Text("\(pullRequest.branch) → \(pullRequest.base)").lineLimit(1).truncationMode(.middle)
+                }
+                .font(Theme.ui(10.5))
+                .foregroundStyle(Theme.textSecondary)
+            }
+            Spacer(minLength: 8)
+            if let url = URL(string: pullRequest.url) {
+                Button("Open") { NSWorkspace.shared.open(url) }
+                    .controlSize(.small)
+                    .help("Open on GitHub")
+            }
+            if pullRequest.isOpen {
+                if merging {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button("Merge", action: merge)
+                        .controlSize(.small)
+                        .disabled(pullRequest.state == .draft)
+                        .help(pullRequest.state == .draft
+                              ? "Mark it ready for review on GitHub first"
+                              : "Squash-merge into \(pullRequest.base) on GitHub")
+                }
+            }
+        }
+    }
+
+    static func icon(_ state: PullRequest.State) -> String {
+        switch state {
+        case .merged: return "arrow.triangle.merge"
+        case .closed: return "xmark.circle"
+        case .open, .draft: return "arrow.triangle.pull"
+        }
+    }
+
+    static func color(_ checks: PullRequest.Checks) -> Color {
+        switch checks {
+        case .passing: return Theme.clean
+        case .failing: return Theme.danger
+        case .pending: return Theme.busy
+        case .none: return Theme.textTertiary
+        }
+    }
+}
+
+/// A thread's pull request in a few characters, for the Overview: "#212 Open".
+struct PullRequestBadge: View {
+    var pullRequest: PullRequest
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: PullRequestRow.icon(pullRequest.state)).font(.system(size: 9, weight: .semibold))
+            Text("#\(pullRequest.number)").font(Theme.ui(10.5, .medium))
+        }
+        .foregroundStyle(Self.color(pullRequest.state))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2.5)
+        .background(Capsule().fill(Theme.fillSubtle))
+        .help("Pull request #\(pullRequest.number): \(pullRequest.state.title)")
+        .fixedSize()
+    }
+
+    static func color(_ state: PullRequest.State) -> Color {
+        switch state {
+        case .open: return Theme.clean
+        case .draft: return Theme.textTertiary
+        case .merged: return Theme.labOther
+        case .closed: return Theme.danger
         }
     }
 }

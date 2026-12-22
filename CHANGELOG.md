@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- **Pull requests.** A thread pushes its branch and opens a pull request when
+  its work is ready, and the pull request shows on the thread with its state
+  and CI checks, and as a badge in the Overview. Press **Merge** to merge it,
+  or let the thread ask you on a Merge card. Meshvy uses the GitHub CLI with
+  your own sign-in, never force-pushes, never pushes the default branch, and
+  only merges when you say so.
 - **Accounts in Settings.** Connect Claude, OpenAI, Gemini and Grok from one
   place: sign in with your subscription through each lab's own app (Claude
   Code, Codex, Antigravity, Grok Build), or add an API key, with a link to

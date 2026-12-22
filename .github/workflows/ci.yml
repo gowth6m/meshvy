@@ -72,6 +72,7 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/project-$theme.png" -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/thread-$theme.png" --thread t-audit -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/pull-request-$theme.png" --thread t-payments -meshvy.theme "$theme"
             "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$theme.png" -meshvy.theme "$theme"
           done
 

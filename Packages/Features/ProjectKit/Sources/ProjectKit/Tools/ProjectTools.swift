@@ -109,6 +109,31 @@ public enum ProjectTools {
                     inputSchema: Schema.object(["resolved": Schema.boolean("true resolves, false reopens.")], required: ["resolved"])
                 ),
                 ToolSpec(
+                    name: "open_pull_request",
+                    description: "Push your branch to GitHub and open a pull request for it, once the work is committed and ready for review. Meshvy shows it on your thread with its checks. If one is already open for your branch, the push updates it. Never force-pushes.",
+                    inputSchema: Schema.object([
+                        "title": Schema.string("The pull request's title, such as fix: login works again after a token refresh."),
+                        "body": Schema.string("What changed and why, and how it was tested, in Markdown. Follow the repository's PR template if it has one."),
+                        "base": Schema.string("Branch to merge into. Default: the repository's default branch."),
+                        "draft": Schema.boolean("Open it as a draft."),
+                        "repository": Schema.string("When your folder holds several repositories: the one to push, by folder name."),
+                    ], required: ["title", "body"])
+                ),
+                ToolSpec(
+                    name: "pull_request_status",
+                    description: "Read the state and CI checks of the pull requests you opened again.",
+                    inputSchema: Schema.object([:])
+                ),
+                ToolSpec(
+                    name: "merge_pull_request",
+                    description: "Ask the person to merge one of your pull requests. Meshvy puts a Merge card in front of them and merges only if they pick it; you hear the outcome as a new turn. Use it when they asked you to merge, or once the work is done and checks pass.",
+                    inputSchema: Schema.object([
+                        "number": Schema.integer("The pull request's number. Optional when you have only one open."),
+                        "method": Schema.string("How to merge. Default squash.", enum: MergeMethod.allCases.map(\.rawValue)),
+                        "reason": Schema.string("One line for the card, such as the state of the checks."),
+                    ])
+                ),
+                ToolSpec(
                     name: "message_coordinator",
                     description: "Message the coordinator, for example to ask for a separate thread. The person does not see it.",
                     inputSchema: Schema.object(["text": Schema.string("The message.")], required: ["text"])
