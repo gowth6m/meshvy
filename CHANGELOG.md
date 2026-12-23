@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- In full screen, the sidebar's logo and the open-sidebar button move to the
+  left edge, lined up with the items below, since the traffic lights are
+  hidden there.
+
 ## [1.2.0] - 2026-12-23
 
 - **A new sidebar.** The Meshvy logo sits at the top with a button beside it
