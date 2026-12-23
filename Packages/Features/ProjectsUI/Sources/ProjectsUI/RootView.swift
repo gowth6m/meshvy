@@ -11,6 +11,9 @@ extension Notification.Name {
     public static let meshvyNextWaiting = Notification.Name("meshvy.nextWaiting")
     public static let meshvySearch = Notification.Name("meshvy.search")
     public static let meshvyToggleSidebar = Notification.Name("meshvy.toggleSidebar")
+    public static let meshvyTogglePanel = Notification.Name("meshvy.togglePanel")
+    public static let meshvyNewThread = Notification.Name("meshvy.newThread")
+    public static let meshvyShortcuts = Notification.Name("meshvy.shortcuts")
 }
 
 /// The window: the sidebar with its places and recent projects, then the
@@ -24,6 +27,7 @@ public struct ProjectsRootView: View {
     @State private var settingsFor: ProjectHandle?
     @State private var settingsTab: ProjectSettingsTab = .general
     @State private var showUpdate = false
+    @State private var showShortcuts = false
     @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
     @AppStorage("meshvy.sidebarVisible") private var sidebarVisible = true
     @AppStorage("meshvy.sidebarWidth") private var sidebarWidth: Double = 248
@@ -60,10 +64,20 @@ public struct ProjectsRootView: View {
         .background(WindowChrome())
         .background(Theme.canvas)
         .tint(Theme.accent)
-        .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model) }
-        .sheet(isPresented: $showSearch) { SearchSheet(model: model) }
-        .sheet(item: $settingsFor) { ProjectSettingsView(model: model, project: $0, tab: settingsTab) }
-        .sheet(isPresented: $showUpdate) { UpdateSheet(updates: updates) }
+        .background { RecentProjectShortcuts(model: model) }
+        // Every sheet closes when you click the window behind it, as popovers do.
+        .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model).closesOnOutsideClick() }
+        .sheet(isPresented: $showSearch) { SearchSheet(model: model).closesOnOutsideClick() }
+        .sheet(item: $settingsFor) {
+            ProjectSettingsView(model: model, project: $0, tab: settingsTab).closesOnOutsideClick()
+        }
+        .sheet(isPresented: $showUpdate) {
+            UpdateSheet(updates: updates).closesOnOutsideClick {
+                updates.dismiss()
+                showUpdate = false
+            }
+        }
+        .sheet(isPresented: $showShortcuts) { ShortcutsSheet().closesOnOutsideClick() }
         .overlay(alignment: .bottom) { ErrorBanner(model: model) }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNewProject)) { _ in showNewProject = true }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { note in
@@ -77,6 +91,9 @@ public struct ProjectsRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNextWaiting)) { _ in model.openNextWaiting() }
         .onReceive(NotificationCenter.default.publisher(for: .meshvySearch)) { _ in showSearch = true }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyToggleSidebar)) { _ in toggleSidebar() }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvyTogglePanel)) { _ in togglePanel() }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvyNewThread)) { _ in startThread() }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvyShortcuts)) { _ in showShortcuts = true }
         .onAppear { NSApp.appearance = theme.appearance }
         .onChange(of: theme) { _, theme in NSApp.appearance = theme.appearance }
         .onChange(of: updates.availableRelease) { _, release in
@@ -106,6 +123,47 @@ public struct ProjectsRootView: View {
 
     private func toggleSidebar() {
         withAnimation(.easeOut(duration: 0.18)) { sidebarVisible.toggle() }
+    }
+
+    /// ⌥⌘B: hide the threads and context panel, or bring it back beside the chat.
+    private func togglePanel() {
+        guard model.page == .project, model.selected != nil else { return }
+        withAnimation(.easeOut(duration: 0.18)) {
+            model.panelLayout = model.panelLayout == .hidden ? .split : .hidden
+        }
+    }
+
+    /// ⌘T: the panel's "Start a thread" popover, showing the panel first if needed.
+    private func startThread() {
+        guard let project = model.selected, !project.isArchived else { return }
+        model.page = .project
+        if model.panelLayout == .hidden {
+            withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .split }
+        }
+        model.startingThread = true
+    }
+}
+
+/// ⌘1 to ⌘9 open the recent projects in the sidebar, top to bottom. The
+/// buttons are invisible and sit behind the window's content: they are only
+/// there to hold the shortcuts.
+private struct RecentProjectShortcuts: View {
+    var model: ProjectsModel
+
+    var body: some View {
+        let recents = model.recents
+        ZStack {
+            ForEach(1...9, id: \.self) { number in
+                Button(AppShortcut.recent(number).title) {
+                    guard recents.indices.contains(number - 1) else { return }
+                    model.show(project: recents[number - 1].id)
+                }
+                .keyboardShortcut(AppShortcut.recent(number))
+            }
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 }
 
@@ -142,6 +200,7 @@ private struct ErrorBanner: View {
                 }
                 .pointingHandCursor()
                 .buttonStyle(.borderless)
+                .help("Dismiss")
             }
             .padding(10)
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surfaceRaised))

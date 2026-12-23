@@ -96,7 +96,7 @@ struct ArtifactsSection: View {
                 }
             }
             .sheet(isPresented: $showAll) {
-                AllArtifactsSheet(model: model, project: project, artifacts: artifacts)
+                AllArtifactsSheet(model: model, project: project, artifacts: artifacts).closesOnOutsideClick()
             }
         }
     }

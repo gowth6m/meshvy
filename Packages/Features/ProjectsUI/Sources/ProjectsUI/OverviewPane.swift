@@ -33,7 +33,6 @@ struct OverviewPane: View {
 private struct PanelHeader: View {
     var model: ProjectsModel
     var project: ProjectHandle
-    @State private var newThread = false
     @Environment(\.titlebarInset) private var titlebarInset
 
     var body: some View {
@@ -48,10 +47,13 @@ private struct PanelHeader: View {
                 model.openThreadID = nil
                 model.panelTab = .context
             }
-            PanelIconButton(systemName: "plus", help: "Start a thread") { newThread = true }
-                .popover(isPresented: $newThread, arrowEdge: .bottom) {
-                    NewThreadPopover(model: model, project: project) { newThread = false }
-                }
+            PanelIconButton(systemName: "plus", help: AppShortcut.newThread.help("Start a thread")) {
+                model.startingThread = true
+            }
+            .popover(isPresented: Binding(get: { model.startingThread }, set: { model.startingThread = $0 }),
+                     arrowEdge: .bottom) {
+                NewThreadPopover(model: model, project: project) { model.startingThread = false }
+            }
                 .padding(.leading, 2)
             Spacer(minLength: 8)
             PanelControls(model: model)
@@ -132,11 +134,11 @@ struct PanelControls: View {
             let expanded = model.panelLayout == .expanded
             PanelIconButton(
                 systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                help: expanded ? "Show the project chat beside it" : "Expand"
+                help: expanded ? "Show the project chat beside it" : "Expand over the chat"
             ) {
                 withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = expanded ? .split : .expanded }
             }
-            PanelIconButton(systemName: "sidebar.right", help: "Close panel") {
+            PanelIconButton(systemName: "sidebar.right", help: AppShortcut.togglePanel.help("Close panel")) {
                 withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .hidden }
             }
         }
@@ -485,6 +487,7 @@ struct ThreadView: View {
                     .pointingHandCursor()
                     .menuStyle(.borderlessButton)
                     .fixedSize()
+                    .help("Thread menu")
                 }
                 .padding(.horizontal, 14)
                 .frame(height: 38)

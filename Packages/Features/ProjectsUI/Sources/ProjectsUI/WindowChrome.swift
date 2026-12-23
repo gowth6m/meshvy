@@ -126,7 +126,8 @@ struct SidebarToggle: View {
         }
         .buttonStyle(HoverButtonStyle())
         .pointingHandCursor()
-        .help(open ? "Close sidebar (⌃⌘S)" : "Open sidebar (⌃⌘S)")
+        .help(AppShortcut.toggleSidebar.help(open ? "Close sidebar" : "Open sidebar"))
+        .accessibilityLabel(open ? "Close sidebar" : "Open sidebar")
     }
 }
 

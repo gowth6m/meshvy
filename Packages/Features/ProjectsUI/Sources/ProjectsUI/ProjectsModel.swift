@@ -120,6 +120,8 @@ public final class ProjectsModel {
     public var panelTab: PanelTab = .threads
     /// Whether that panel is shown, and whether it fills the window.
     public var panelLayout: PanelLayout = .split
+    /// Whether the panel's "Start a thread" popover is open (⌘T opens it).
+    public var startingThread = false
     /// Pull requests whose Merge is in flight, by URL.
     public private(set) var merging: Set<String> = []
     public private(set) var catalog = ModelCatalog()

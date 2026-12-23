@@ -39,6 +39,7 @@ struct NewProjectSheet: View {
                 .buttonStyle(.plain)
                 .pointingHandCursor()
                 .keyboardShortcut(.cancelAction)
+                .help("Close (esc)")
             }
             .padding(.bottom, 18)
 
@@ -170,6 +171,7 @@ struct NewProjectSheet: View {
             }
             .buttonStyle(.plain)
             .pointingHandCursor()
+            .help("Remove")
         }
     }
 
