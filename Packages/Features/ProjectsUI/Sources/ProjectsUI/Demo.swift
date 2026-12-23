@@ -15,6 +15,7 @@ public enum Demo {
             id: "p-demo",
             settings: ProjectSettings(
                 name: "Checkout revamp",
+                icon: "cart",
                 goal: "Ship the one-page checkout before the January sale",
                 folders: ["~/code/shop-web", "~/code/shop-api"],
                 coordinatorModel: opus,
@@ -35,11 +36,13 @@ public enum Demo {
             ],
             checklist: "Add Apple Pay to checkout\n\n✓ Read the payment step\n✓ Add the Apple Pay button and session\n✓ Tests for the new flow\n✓ Open the PR",
             folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12",
+            usage: Usage(inputTokens: 48_200, outputTokens: 182_400, cacheWriteTokens: 1_310_000, cacheReadTokens: 38_900_000),
             pullRequests: [
                 PullRequest(url: "https://github.com/acme/shop-web/pull/212", number: 212,
                             title: "feat: Apple Pay in checkout", branch: "meshvy/add-apple-pay-ab12", base: "main",
                             state: .open, checks: .passing,
-                            folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12", updatedAt: now),
+                            folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12", updatedAt: now,
+                            additions: 1_240, deletions: 312),
             ]
         )
         let audit = Conversation(
@@ -61,7 +64,8 @@ public enum Demo {
                                 recommended: 0
                             )),
             ],
-            checklist: "Audit checkout accessibility\n\n✓ Run axe on each step\n✓ Check keyboard order\n✱ Contrast fixes"
+            checklist: "Audit checkout accessibility\n\n✓ Run axe on each step\n✓ Check keyboard order\n✱ Contrast fixes",
+            usage: Usage(inputTokens: 92_000, outputTokens: 61_000, cacheReadTokens: 4_400_000)
         )
         let api = Conversation(
             id: "t-api",
@@ -78,9 +82,29 @@ public enum Demo {
                 ChatMessage(id: "m-api-queued", at: ago(1), author: .person,
                             text: "Keep the old endpoint working for the mobile app."),
             ],
-            checklist: "Speed up the cart API\n\n✓ Profile GET /cart\n✱ Batch the price lookups\n○ Benchmark"
+            checklist: "Speed up the cart API\n\n✓ Profile GET /cart\n✱ Batch the price lookups\n○ Benchmark",
+            usage: Usage(inputTokens: 31_000, outputTokens: 88_000, cacheReadTokens: 12_600_000)
         )
-        project.threads = [payments, audit, api]
+        let coupons = Conversation(
+            id: "t-coupons",
+            title: "Fix coupon rounding",
+            model: sonnet,
+            createdAt: ago(60 * 26),
+            messages: [
+                ChatMessage(at: ago(60 * 25), author: Author(kind: .thread, threadID: "t-coupons", model: sonnet),
+                            text: "Merged **#205**: coupons now round per line, not per order.", update: .result),
+            ],
+            resolvedAt: ago(60 * 25),
+            usage: Usage(inputTokens: 12_000, outputTokens: 40_500, cacheWriteTokens: 820_000, cacheReadTokens: 9_100_000),
+            pullRequests: [
+                PullRequest(url: "https://github.com/acme/shop-api/pull/205", number: 205, title: "fix: round coupons per line",
+                            branch: "meshvy/fix-coupon-rounding-x7k2", base: "main", state: .merged, checks: .passing,
+                            folder: "~/.meshvy/projects/p-demo/threads/fix-coupon-rounding-x7k2", updatedAt: ago(60 * 25),
+                            additions: 86, deletions: 41),
+            ]
+        )
+        project.threads = [payments, audit, api, coupons]
+        project.coordinator.usage = Usage(inputTokens: 22_000, outputTokens: 51_000, cacheWriteTokens: 640_000, cacheReadTokens: 17_800_000)
         project.coordinator.messages = [
             ChatMessage(at: ago(50), author: .person, text: "Can we get Apple Pay into checkout, check the flow for accessibility, and look at why the cart is slow?"),
             ChatMessage(at: ago(49), author: Author(kind: .coordinator, model: opus),
@@ -96,12 +120,23 @@ public enum Demo {
 
         var docs = ProjectState(
             id: "p-docs",
-            settings: ProjectSettings(name: "Docs site", goal: "Move the docs to the new theme", coordinatorModel: gemini, threadModel: gemini)
+            settings: ProjectSettings(name: "Docs site", icon: "book", goal: "Move the docs to the new theme", coordinatorModel: gemini, threadModel: gemini)
         )
         docs.coordinator.messages = [
             ChatMessage(at: ago(300), author: .person, text: "Port the docs to the new theme."),
         ]
         return [project, docs]
+    }
+
+    /// Memory files for the demo project's settings window.
+    public static func writeMemory(to store: MemoryStore) {
+        let files = [
+            "MEMORY.md": "- Checkout flags and rollout: checkout-rollout.md\n- Payment providers and test cards: payments.md\n- How releases are cut: releases.md",
+            "checkout-rollout.md": "---\nname: checkout-rollout\ndescription: Feature flags for the one-page checkout and who flips them\n---\nThe new checkout ships behind `one_page_checkout`.",
+            "payments.md": "---\nname: payments\ndescription: Which payment providers are live, sandbox keys, and test cards\n---\nStripe for cards, Apple Pay through Stripe.",
+            "releases.md": "---\nname: releases\ndescription: How a release of shop-web is cut and rolled back\n---\nTag from main; the deploy runs on the tag.",
+        ]
+        for (name, text) in files { try? store.write(name, text) }
     }
 
     /// Conversations shown as running in the demo.

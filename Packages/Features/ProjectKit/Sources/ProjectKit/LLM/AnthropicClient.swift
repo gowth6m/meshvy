@@ -73,10 +73,7 @@ public struct AnthropicClient: LLMClient {
                 return nil
             }
         }
-        let usage = Usage(
-            inputTokens: json["usage"]?["input_tokens"]?.int ?? 0,
-            outputTokens: json["usage"]?["output_tokens"]?.int ?? 0
-        )
+        let usage = Usage.anthropic(json["usage"])
         return LLMResponse(message: LLMMessage(role: .assistant, content: blocks), usage: usage)
     }
 }

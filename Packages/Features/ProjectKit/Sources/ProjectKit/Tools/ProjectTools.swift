@@ -90,6 +90,19 @@ public enum ProjectTools {
                         "text": Schema.string("The message."),
                     ], required: ["thread_id", "text"])
                 ),
+                ToolSpec(
+                    name: "list_projects",
+                    description: "List the person's other Meshvy projects you can message. Works only when this project's settings let projects message each other.",
+                    inputSchema: Schema.object([:])
+                ),
+                ToolSpec(
+                    name: "message_project",
+                    description: "Send a note to another project's coordinator, for example to hand over work or ask about something it owns. It arrives there as a relay, never as the person's approval.",
+                    inputSchema: Schema.object([
+                        "project_id": Schema.string("The project's id, from list_projects."),
+                        "text": Schema.string("The message, complete enough to act on without this chat."),
+                    ], required: ["project_id", "text"])
+                ),
             ]
         case .thread:
             specs += [
@@ -186,4 +199,55 @@ public struct MemoryStore: Sendable {
 
     /// The index, if there is one.
     public var indexText: String? { try? read(Self.index) }
+
+    public func delete(_ name: String) throws {
+        try FileManager.default.removeItem(at: try url(name))
+    }
+
+    /// One memory file as the settings list shows it.
+    public struct Entry: Hashable, Sendable, Identifiable {
+        public var name: String
+        /// Its front matter's description, else its first line of text.
+        public var summary: String
+        public var modified: Date?
+        public var bytes: Int
+        public var id: String { name }
+    }
+
+    /// Every file with its summary, the index first.
+    public func entries() -> [Entry] {
+        list().map { name in
+            let path = (try? url(name).path) ?? ""
+            let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+            let text = (try? read(name)) ?? ""
+            return Entry(
+                name: name,
+                summary: Self.summary(of: text),
+                modified: attributes?[.modificationDate] as? Date,
+                bytes: (attributes?[.size] as? NSNumber)?.intValue ?? text.utf8.count
+            )
+        }
+        .sorted { ($0.name == Self.index ? 0 : 1, $0.name) < ($1.name == Self.index ? 0 : 1, $1.name) }
+    }
+
+    /// The `description:` of YAML front matter, else the first line that
+    /// isn't front matter or blank.
+    public static func summary(of text: String) -> String {
+        var lines = text.components(separatedBy: .newlines)[...]
+        if lines.first?.trimmingCharacters(in: .whitespaces) == "---" {
+            lines = lines.dropFirst()
+            while let line = lines.first, line.trimmingCharacters(in: .whitespaces) != "---" {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("description:") {
+                    return String(trimmed.dropFirst("description:".count)).trimmingCharacters(in: .whitespaces)
+                        .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+                }
+                lines = lines.dropFirst()
+            }
+            lines = lines.dropFirst()
+        }
+        return lines.lazy.map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty }
+            .map { String($0.drop { $0 == "#" }).trimmingCharacters(in: .whitespaces) } ?? ""
+    }
 }

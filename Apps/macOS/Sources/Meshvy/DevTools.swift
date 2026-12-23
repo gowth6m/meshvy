@@ -9,6 +9,9 @@ import SwiftUI
 ///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
 ///     Meshvy --snapshot out.png [--thread ID] the window, on the demo project
 ///     Meshvy --snapshot-settings out.png      the Settings window, on the demo accounts
+///     Meshvy --snapshot-project-settings out.png [--tab usage]
+///                                             Project settings for the demo project, on one page
+///     Meshvy --snapshot-new-project out.png   the New project window
 ///
 /// Add `-meshvy.theme light` or `dark` to pick the theme for one run: an
 /// argument of that form overrides the saved setting without changing it.
@@ -16,13 +19,24 @@ import SwiftUI
 enum DevTools {
     static var isRunning: Bool {
         let arguments = CommandLine.arguments
-        return arguments.contains("--mcptest") || arguments.contains("--snapshot") || arguments.contains("--snapshot-settings")
+        return ["--mcptest", "--snapshot", "--snapshot-settings", "--snapshot-project-settings", "--snapshot-new-project"]
+            .contains(where: arguments.contains)
     }
 
     /// Runs the harness the arguments ask for; false when they ask for none.
     static func run(arguments: [String]) -> Bool {
         if arguments.contains("--mcptest") {
             MCPTest.run()
+            return true
+        }
+        if let path = value("--snapshot-project-settings", in: arguments) {
+            Snapshot.window(to: path, title: "Project settings") { model in
+                AnyView(ProjectWindows.settings(model: model, tab: value("--tab", in: arguments) ?? "general"))
+            }
+            return true
+        }
+        if let path = value("--snapshot-new-project", in: arguments) {
+            Snapshot.window(to: path, title: "New project") { model in AnyView(ProjectWindows.newProject(model: model)) }
             return true
         }
         if let path = value("--snapshot-settings", in: arguments) {
@@ -130,6 +144,22 @@ enum Snapshot {
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.title = "Settings"
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            MainActor.assumeIsolated { capture(to: path, window: window) }
+        }
+    }
+
+    /// One of the project windows on the demo project, in a window of its own.
+    static func window(to path: String, title: String, content: (ProjectsModel) -> AnyView) {
+        let model = AppModel.projects
+        model.loadDemo(Demo.projects(), busy: Demo.busy)
+        NSApp.windows.forEach { $0.orderOut(nil) }
+        let host = NSHostingView(rootView: content(model))
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = title
         window.contentView = host
         window.makeKeyAndOrderFront(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {

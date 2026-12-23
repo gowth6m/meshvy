@@ -121,15 +121,24 @@ private struct UsageFooter: View {
 
     var body: some View {
         let usage = project.usage
-        HStack {
-            Image(systemName: "gauge.with.dots.needle.33percent")
-            Text("\(Self.tokens(usage.inputTokens)) in · \(Self.tokens(usage.outputTokens)) out")
-            Spacer()
+        Button {
+            NotificationCenter.default.post(name: .meshvyProjectSettings, object: ProjectSettingsTab.usage.rawValue)
+        } label: {
+            HStack {
+                Image(systemName: "gauge.with.dots.needle.33percent")
+                Text("\(Self.tokens(usage.total)) tokens · \(Self.tokens(usage.inputTokens)) in · \(Self.tokens(usage.outputTokens)) out")
+                Spacer()
+                Text("Usage").underline()
+            }
+            .font(Theme.ui(10.5))
+            .foregroundStyle(Theme.textTertiary)
+            .padding(.horizontal, 16)
+            .frame(height: 30)
+            .contentShape(Rectangle())
         }
-        .font(Theme.ui(10.5))
-        .foregroundStyle(Theme.textTertiary)
-        .padding(.horizontal, 16)
-        .frame(height: 30)
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .help("Open this project's usage")
         .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
     }
 

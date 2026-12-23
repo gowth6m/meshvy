@@ -94,9 +94,10 @@ public struct GeminiClient: LLMClient {
                 blocks.append(.text(text))
             }
         }
-        let usage = Usage(
-            inputTokens: json["usageMetadata"]?["promptTokenCount"]?.int ?? 0,
-            outputTokens: json["usageMetadata"]?["candidatesTokenCount"]?.int ?? 0
+        let usage = Usage.includingCache(
+            input: json["usageMetadata"]?["promptTokenCount"]?.int ?? 0,
+            output: json["usageMetadata"]?["candidatesTokenCount"]?.int ?? 0,
+            cached: json["usageMetadata"]?["cachedContentTokenCount"]?.int ?? 0
         )
         return LLMResponse(message: LLMMessage(role: .assistant, content: blocks), usage: usage)
     }

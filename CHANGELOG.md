@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+- **Project settings, rebuilt.** One window with a page for each part of a
+  project, and every change saves as you make it:
+  - **General**: name and icon, project instructions (up to 32,768
+    characters), the coordinator and thread models with a one-click "Use
+    default", continue threads automatically when a usage limit resets, let
+    projects message each other, archive, and delete.
+  - **Notifications**: macOS notifications when a thread needs you, is ready
+    for review, or finishes, or when the coordinator replies. Clicking one
+    opens the thread.
+  - **Memory**: the initial goal, and every memory file with its summary and
+    when it changed. Open one to read, edit or delete it, or tell the
+    coordinator what to change.
+  - **Environment**: the folders every thread works in (shown as
+    `owner/repo` for GitHub checkouts), context files, commands and how many
+    threads run at once.
+  - **Usage**: threads done, pull requests, lines changed, memory files and
+    files, tokens split into input, output, cache write and cache read, and
+    each thread's share.
+  - **Advanced**: other models threads may use, the project folder and ID.
+- **New project window.** A name and icon, what you want to work on (sent to
+  the coordinator as its first message), and a context box you can drop files
+  and folders into.
+- **Archive projects.** An archived project moves to a collapsed Archived list
+  and starts no turns until you restore it.
+- **Continue after usage limits.** A turn a plan or rate limit stopped runs
+  again when the limit resets, using the reset time the CLI reports, with the
+  messages it was answering.
+- **Projects can message each other.** With it on in both projects, a
+  coordinator can list the other projects and send one a note
+  (`list_projects`, `message_project`).
+- Token counts now include prompt-cache reads and writes, and pull requests
+  record lines added and removed.
+
 - **Pointer cursor on anything you can press.** Buttons, rows, links, menus,
   toggles and the model picker now show the pointing-hand cursor on hover.
   Disabled controls keep the arrow.

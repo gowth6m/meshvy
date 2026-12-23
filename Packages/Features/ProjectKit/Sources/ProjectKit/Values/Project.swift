@@ -5,12 +5,16 @@ import MeshvyCore
 /// starts from.
 public struct ProjectSettings: Codable, Hashable, Sendable {
     public var name: String
-    /// One line the coordinator works toward.
+    /// An SF Symbol shown beside the name.
+    public var icon: String
+    /// What the project set out to do: its initial goal.
     public var goal: String
     /// Rules every turn is given, like Claude projects' instructions.
     public var instructions: String
     /// Folders the project works in, usually repository checkouts.
     public var folders: [String]
+    /// Files every turn is pointed at, such as a spec or a brief.
+    public var contextFiles: [String]
     public var coordinatorModel: ModelChoice
     /// What a new thread runs on unless a task asks for something else.
     public var threadModel: ModelChoice
@@ -21,46 +25,106 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
     public var maxRunningThreads: Int
     /// Whether API threads may run shell commands in their folder.
     public var allowCommands: Bool
+    /// Whether a turn stopped by a usage limit runs again once it resets.
+    public var continueAfterLimits: Bool
+    /// Whether this project's coordinator and other projects' may message
+    /// each other. Both ends must allow it.
+    public var crossProjectMessages: Bool
+    public var notifications: NotificationSettings
+
+    public static let instructionsLimit = 32_768
+    public static let goalLimit = 8_000
+    public static let defaultIcon = "folder"
 
     public init(
         name: String,
+        icon: String = ProjectSettings.defaultIcon,
         goal: String = "",
         instructions: String = "",
         folders: [String] = [],
+        contextFiles: [String] = [],
         coordinatorModel: ModelChoice,
         threadModel: ModelChoice,
         allowedThreadModels: [ModelChoice] = [],
         maxRunningThreads: Int = 4,
-        allowCommands: Bool = true
+        allowCommands: Bool = true,
+        continueAfterLimits: Bool = true,
+        crossProjectMessages: Bool = false,
+        notifications: NotificationSettings = NotificationSettings()
     ) {
         self.name = name
+        self.icon = icon
         self.goal = goal
         self.instructions = instructions
         self.folders = folders
+        self.contextFiles = contextFiles
         self.coordinatorModel = coordinatorModel
         self.threadModel = threadModel
         self.allowedThreadModels = allowedThreadModels
         self.maxRunningThreads = maxRunningThreads
         self.allowCommands = allowCommands
+        self.continueAfterLimits = continueAfterLimits
+        self.crossProjectMessages = crossProjectMessages
+        self.notifications = notifications
     }
 
     private enum CodingKeys: String, CodingKey {
-        case name, goal, instructions, folders, coordinatorModel, threadModel
-        case allowedThreadModels, maxRunningThreads, allowCommands
+        case name, icon, goal, instructions, folders, contextFiles, coordinatorModel, threadModel
+        case allowedThreadModels, maxRunningThreads, allowCommands, continueAfterLimits, crossProjectMessages
+        case notifications
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let fallback = ModelChoice(runtime: .claudeCode, provider: .anthropic, model: "claude-opus-5-5")
         name = c.value(.name, or: "Project")
+        icon = c.value(.icon, or: ProjectSettings.defaultIcon)
         goal = c.value(.goal, or: "")
         instructions = c.value(.instructions, or: "")
         folders = c.value(.folders, or: [])
+        contextFiles = c.value(.contextFiles, or: [])
         coordinatorModel = c.value(.coordinatorModel, or: fallback)
         threadModel = c.value(.threadModel, or: coordinatorModel)
         allowedThreadModels = c.value(.allowedThreadModels, or: [])
         maxRunningThreads = c.value(.maxRunningThreads, or: 4)
         allowCommands = c.value(.allowCommands, or: true)
+        continueAfterLimits = c.value(.continueAfterLimits, or: true)
+        crossProjectMessages = c.value(.crossProjectMessages, or: false)
+        notifications = c.value(.notifications, or: NotificationSettings())
+    }
+}
+
+/// Which moments in a project post a macOS notification.
+public struct NotificationSettings: Codable, Hashable, Sendable {
+    /// A thread asks a question, is blocked on the person, or fails.
+    public var needsYou: Bool
+    /// A thread is done and waits for the person's go-ahead.
+    public var ready: Bool
+    /// A thread posts a result.
+    public var finished: Bool
+    /// The coordinator replies in the project chat.
+    public var coordinatorReplies: Bool
+    /// Only while Meshvy is not the frontmost app.
+    public var onlyInBackground: Bool
+
+    public init(needsYou: Bool = true, ready: Bool = true, finished: Bool = false,
+                coordinatorReplies: Bool = false, onlyInBackground: Bool = true) {
+        self.needsYou = needsYou
+        self.ready = ready
+        self.finished = finished
+        self.coordinatorReplies = coordinatorReplies
+        self.onlyInBackground = onlyInBackground
+    }
+
+    private enum CodingKeys: String, CodingKey { case needsYou, ready, finished, coordinatorReplies, onlyInBackground }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        needsYou = c.value(.needsYou, or: true)
+        ready = c.value(.ready, or: true)
+        finished = c.value(.finished, or: false)
+        coordinatorReplies = c.value(.coordinatorReplies, or: false)
+        onlyInBackground = c.value(.onlyInBackground, or: true)
     }
 }
 
@@ -345,6 +409,9 @@ public struct ProjectState: Codable, Hashable, Sendable {
     public var settings: ProjectSettings
     public var coordinator: Conversation
     public var threads: [Conversation]
+    /// When the person archived the project: it moves out of the project
+    /// list and starts no turns until it is restored.
+    public var archivedAt: Date?
 
     public init(id: String = Identifier.make("p"), settings: ProjectSettings, threads: [Conversation] = []) {
         self.id = id
@@ -371,7 +438,12 @@ public struct ProjectState: Codable, Hashable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case id, settings, coordinator, threads }
+    public var isArchived: Bool { archivedAt != nil }
+
+    /// Every conversation's token use added up.
+    public var usage: Usage { threads.reduce(coordinator.usage) { $0 + $1.usage } }
+
+    private enum CodingKeys: String, CodingKey { case id, settings, coordinator, threads, archivedAt }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -379,6 +451,7 @@ public struct ProjectState: Codable, Hashable, Sendable {
         settings = try c.decode(ProjectSettings.self, forKey: .settings)
         coordinator = try c.decode(Conversation.self, forKey: .coordinator)
         threads = c.value(.threads, or: [])
+        archivedAt = c.optional(Date.self, .archivedAt)
     }
 }
 

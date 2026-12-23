@@ -2,99 +2,280 @@ import AppKit
 import DesignSystem
 import ProjectKit
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// The fields a project is made of, shared by the new-project and settings sheets.
-struct ProjectForm: View {
+/// Starts a project: a name and icon, what to work on first, and any files or
+/// folders it should know about. Models and the rest live in Project settings.
+struct NewProjectSheet: View {
     var model: ProjectsModel
-    @Binding var settings: ProjectSettings
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var icon = ProjectSettings.defaultIcon
+    @State private var firstAsk = ""
+    @State private var folders: [String] = []
+    @State private var files: [String] = []
+    @State private var dropping = false
+    @FocusState private var nameFocused: Bool
+
+    init(model: ProjectsModel, folders: [String] = [], files: [String] = []) {
+        self.model = model
+        _folders = State(initialValue: folders)
+        _files = State(initialValue: files)
+    }
+
+    private var canCreate: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            FormField(label: "Name") {
-                TextField("Payments revamp", text: $settings.name).boxedField()
-            }
-            FormField(label: "Goal", hint: "One line the coordinator works toward.") {
-                TextField("Ship the new checkout by Friday", text: $settings.goal).boxedField()
-            }
-            FormField(label: "Folders", hint: "Usually repository checkouts. Each thread gets its own git worktree of them.") {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(settings.folders.enumerated()), id: \.offset) { index, folder in
-                        HStack {
-                            Image(systemName: "folder").foregroundStyle(Theme.textTertiary)
-                            Text(folder).font(Theme.mono(11)).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.middle)
-                            Spacer()
-                            Button {
-                                settings.folders.remove(at: index)
-                            } label: {
-                                Image(systemName: "minus.circle")
-                            }
-                            .pointingHandCursor()
-                            .buttonStyle(.borderless)
-                        }
-                    }
-                    Button("Add Folder…") { addFolders() }
-                        .pointingHandCursor()
-                        .buttonStyle(.link)
-                        .font(Theme.ui(11.5))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("New project").font(Theme.ui(18, .semibold)).foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.textSecondary)
+                        .frame(width: 24, height: 24).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .pointingHandCursor()
+                .keyboardShortcut(.cancelAction)
             }
-            FormField(label: "Coordinator model", hint: "Talks to you, plans, and starts threads.") {
-                ModelMenu(model: model, current: settings.coordinatorModel) { settings.coordinatorModel = $0 }
+            .padding(.bottom, 18)
+
+            label("Name")
+            HStack(spacing: 8) {
+                IconButton(icon: $icon)
+                TextField("API performance", text: $name)
+                    .textFieldStyle(.plain)
+                    .font(Theme.ui(14))
+                    .focused($nameFocused)
+                    .onSubmit { if canCreate { create() } }
             }
-            FormField(label: "Thread model", hint: "What a new thread runs on unless you or the task ask for another.") {
-                ModelMenu(model: model, current: settings.threadModel) { settings.threadModel = $0 }
-            }
-            FormField(label: "Other models threads may use", hint: "The coordinator may pick one of these for a thread when the task suits it, such as a cheap model for a quick lookup.") {
-                VStack(alignment: .leading, spacing: 6) {
-                    FlowRow(items: settings.allowedThreadModels) { choice in
-                        HStack(spacing: 2) {
-                            ModelBadge(model: choice)
-                            Button {
-                                settings.allowedThreadModels.removeAll { $0 == choice }
-                            } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textTertiary)
-                            }
-                            .pointingHandCursor()
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    AddModelButton(model: model) { choice in
-                        if !settings.allowedThreadModels.contains(choice) { settings.allowedThreadModels.append(choice) }
-                    }
-                }
-            }
-            FormField(label: "Instructions", hint: "Standing rules every coordinator and thread turn is given.") {
-                TextEditor(text: $settings.instructions)
-                    .font(Theme.ui(12))
+            .padding(.horizontal, 6)
+            .frame(height: 40)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(nameFocused ? Theme.accent : Theme.hairline, lineWidth: nameFocused ? 1.5 : 1))
+            .padding(.bottom, 20)
+
+            label("What do you want to work on?", optional: true)
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $firstAsk)
+                    .font(Theme.ui(13.5))
                     .scrollContentBackground(.hidden)
-                    .frame(height: 90)
-                    .boxedField()
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 8)
+                if firstAsk.isEmpty {
+                    Text("Research what customers say about our product")
+                        .font(Theme.ui(13.5)).foregroundStyle(Theme.textTertiary)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .allowsHitTesting(false)
+                }
             }
-            HStack(spacing: 18) {
-                Stepper("Up to \(settings.maxRunningThreads) threads at once", value: $settings.maxRunningThreads, in: 1...16)
-                    .font(Theme.ui(12))
-                Toggle("API threads may run commands", isOn: $settings.allowCommands)
+            .frame(height: 80)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.hairline, lineWidth: 1))
+            .padding(.bottom, 6)
+            Text("Sent to the coordinator as the first message, and kept as the project's initial goal.")
+                .font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
+                .padding(.bottom, 20)
+
+            context
+                .padding(.bottom, 22)
+
+            HStack(spacing: 8) {
+                Spacer()
+                SecondaryButton(title: "Cancel") { dismiss() }
                     .pointingHandCursor()
-                    .toggleStyle(.checkbox)
-                    .font(Theme.ui(12))
+                PrimaryButton(title: "Create project", isEnabled: canCreate) { create() }
             }
+        }
+        .padding(22)
+        .frame(width: 520)
+        .background(Theme.surfaceSunken)
+        .tint(Theme.accent)
+        .onAppear { nameFocused = true }
+    }
+
+    private func label(_ text: String, optional: Bool = false) -> some View {
+        HStack(spacing: 5) {
+            Text(text).font(Theme.ui(13, .medium)).foregroundStyle(Theme.textPrimary)
+            if optional { Text("(optional)").font(Theme.ui(12)).foregroundStyle(Theme.textTertiary) }
+        }
+        .padding(.bottom, 8)
+    }
+
+    /// Folders become the project's folders; files become context files.
+    private var context: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                label("Context", optional: true).padding(.bottom, -8)
+                Spacer()
+                Menu {
+                    Button("Add Folders…") { choose(directories: true) }
+                    Button("Add Files…") { choose(directories: false) }
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 14, weight: .regular)).foregroundStyle(Theme.textSecondary)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .pointingHandCursor()
+                .help("Add files or folders")
+            }
+
+            ForEach(folders, id: \.self) { path in
+                contextRow(path, icon: GitRepository.isRepository(path) ? "arrow.triangle.branch" : "folder") {
+                    folders.removeAll { $0 == path }
+                }
+            }
+            ForEach(files, id: \.self) { path in
+                contextRow(path, icon: "doc.text") { files.removeAll { $0 == path } }
+            }
+
+            Button {
+                choose(directories: true)
+            } label: {
+                Text(folders.isEmpty && files.isEmpty ? "Drop in files or folders, or add manually" : "Drop more, or add manually")
+                    .font(Theme.ui(13)).foregroundStyle(Theme.textTertiary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(dropping ? Theme.fill : Color.clear))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(dropping ? Theme.accent : Theme.hairlineStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface.opacity(0.45)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 1))
+        .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
+            DroppedPaths.load(providers) { urls in urls.forEach(add) }
+            return true
         }
     }
 
-    private func addFolders() {
+    private func contextRow(_ path: String, icon: String, remove: @escaping () -> Void) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: icon).font(.system(size: 12)).foregroundStyle(Theme.textTertiary).frame(width: 16)
+            Text(GitRepository.display(path)).font(Theme.ui(12.5)).foregroundStyle(Theme.textPrimary)
+                .lineLimit(1).truncationMode(.middle).help(path)
+            Spacer()
+            Button(action: remove) {
+                Image(systemName: "xmark").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textSecondary)
+                    .frame(width: 20, height: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+        }
+    }
+
+    private func add(_ url: URL) {
+        if DroppedPaths.isDirectory(url) {
+            if !folders.contains(url.path) { folders.append(url.path) }
+        } else if !files.contains(url.path) {
+            files.append(url.path)
+        }
+    }
+
+    private func choose(directories: Bool) {
         let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
+        panel.canChooseDirectories = directories
+        panel.canChooseFiles = !directories
         panel.allowsMultipleSelection = true
         panel.prompt = "Add"
         guard panel.runModal() == .OK else { return }
-        for url in panel.urls where !settings.folders.contains(url.path) {
-            settings.folders.append(url.path)
+        panel.urls.forEach(add)
+    }
+
+    private func create() {
+        let (coordinator, thread) = model.defaultModels()
+        let ask = firstAsk.trimmingCharacters(in: .whitespacesAndNewlines)
+        let settings = ProjectSettings(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            icon: icon,
+            goal: String(ask.prefix(ProjectSettings.goalLimit)),
+            folders: folders,
+            contextFiles: files,
+            coordinatorModel: coordinator,
+            threadModel: thread
+        )
+        model.createProject(settings, firstMessage: ask)
+        dismiss()
+    }
+}
+
+/// A project's icon: an SF Symbol in a soft square.
+struct ProjectIcon: View {
+    var name: String
+    var size: CGFloat = 26
+    var tint: Color = Theme.accent
+
+    var body: some View {
+        Image(systemName: Self.valid(name))
+            .font(.system(size: size * 0.48, weight: .medium))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.27).fill(tint.opacity(0.14)))
+    }
+
+    static func valid(_ name: String) -> String {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil) == nil ? ProjectSettings.defaultIcon : name
+    }
+
+    static let choices = [
+        "folder", "chevron.left.forwardslash.chevron.right", "terminal", "server.rack", "cloud", "globe",
+        "iphone", "desktopcomputer", "cart", "creditcard", "chart.bar", "chart.line.uptrend.xyaxis",
+        "doc.text", "book", "graduationcap", "briefcase", "building.2", "person.2",
+        "bubble.left.and.bubble.right", "magnifyingglass", "ladybug", "hammer", "wrench.and.screwdriver", "paintbrush",
+        "paintpalette", "camera", "music.note", "gamecontroller", "cube", "shippingbox",
+        "lock", "key", "bolt", "flame", "leaf", "flask",
+        "sparkles", "star", "heart", "flag", "map", "airplane",
+    ]
+}
+
+/// The icon in a field; click to choose another.
+struct IconButton: View {
+    @Binding var icon: String
+    @State private var open = false
+
+    var body: some View {
+        Button {
+            open = true
+        } label: {
+            ProjectIcon(name: icon, size: 26, tint: Theme.textSecondary)
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .help("Choose an icon")
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 6), count: 6), spacing: 6) {
+                ForEach(ProjectIcon.choices, id: \.self) { choice in
+                    Button {
+                        icon = choice
+                        open = false
+                    } label: {
+                        Image(systemName: choice)
+                            .font(.system(size: 14))
+                            .foregroundStyle(choice == icon ? Theme.onAccent : Theme.textSecondary)
+                            .frame(width: 32, height: 32)
+                            .background(RoundedRectangle(cornerRadius: 7).fill(choice == icon ? Theme.accent : Theme.fillSubtle))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .pointingHandCursor()
+                    .help(choice)
+                }
+            }
+            .padding(12)
         }
     }
 }
 
-private struct AddModelButton: View {
+struct AddModelButton: View {
     var model: ProjectsModel
     var onSelect: (ModelChoice) -> Void
     @State private var open = false
@@ -161,71 +342,3 @@ private struct WrapLayout: Layout {
     }
 }
 
-/// Starts a project.
-struct NewProjectSheet: View {
-    var model: ProjectsModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var settings: ProjectSettings
-
-    init(model: ProjectsModel) {
-        self.model = model
-        let (coordinator, thread) = model.defaultModels()
-        _settings = State(initialValue: ProjectSettings(name: "", coordinatorModel: coordinator, threadModel: thread))
-    }
-
-    var body: some View {
-        SheetFrame(
-            title: "New project",
-            subtitle: "A coordinator you talk to, and threads it starts for each piece of work. Each can run on a different model."
-        ) {
-            ProjectForm(model: model, settings: $settings)
-        } footer: {
-            Spacer()
-            SecondaryButton(title: "Cancel") { dismiss() }
-            PrimaryButton(title: "Create Project", isEnabled: !settings.name.trimmingCharacters(in: .whitespaces).isEmpty) {
-                model.createProject(settings)
-                dismiss()
-            }
-        }
-    }
-}
-
-/// Changes a project's settings, or deletes it.
-struct ProjectSettingsSheet: View {
-    var model: ProjectsModel
-    var project: ProjectHandle
-    @Environment(\.dismiss) private var dismiss
-    @State private var settings: ProjectSettings
-    @State private var confirmDelete = false
-
-    init(model: ProjectsModel, project: ProjectHandle) {
-        self.model = model
-        self.project = project
-        _settings = State(initialValue: project.state.settings)
-    }
-
-    var body: some View {
-        SheetFrame(title: "Project settings", subtitle: project.name) {
-            ProjectForm(model: model, settings: $settings)
-        } footer: {
-            Button("Delete Project…", role: .destructive) { confirmDelete = true }
-                .pointingHandCursor()
-                .buttonStyle(.link)
-                .foregroundStyle(Theme.danger)
-            Spacer()
-            SecondaryButton(title: "Cancel") { dismiss() }
-            PrimaryButton(title: "Save", isEnabled: !settings.name.trimmingCharacters(in: .whitespaces).isEmpty) {
-                model.update(settings, in: project)
-                dismiss()
-            }
-        }
-        .confirmationDialog("Delete \(project.name)?", isPresented: $confirmDelete) {
-            Button("Delete Project", role: .destructive) {
-                model.deleteProject(project.id)
-                dismiss()
-            }
-        } message: {
-            Text("Its chats and memory are removed. Your folders and the threads' worktrees are left alone.")
-        }
-    }
-}

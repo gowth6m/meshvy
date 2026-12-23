@@ -7,7 +7,7 @@ import ProcessKit
 public struct GitHubPullRequests: PullRequestService {
     public init() {}
 
-    static let fields = "number,url,title,state,isDraft,headRefName,baseRefName,statusCheckRollup"
+    static let fields = "number,url,title,state,isDraft,headRefName,baseRefName,statusCheckRollup,additions,deletions"
 
     public func open(folder: String, title: String, body: String, base: String?, draft: Bool) async throws -> PullRequest {
         let gh = try Self.gh()
@@ -86,6 +86,8 @@ public struct GitHubPullRequests: PullRequestService {
         var headRefName: String
         var baseRefName: String
         var statusCheckRollup: [Check]?
+        var additions: Int?
+        var deletions: Int?
     }
 
     /// Reads `gh pr view --json` output.
@@ -111,7 +113,9 @@ public struct GitHubPullRequests: PullRequestService {
             state: state,
             checks: checks(fields.statusCheckRollup ?? []),
             folder: folder,
-            updatedAt: now
+            updatedAt: now,
+            additions: fields.additions ?? 0,
+            deletions: fields.deletions ?? 0
         )
     }
 

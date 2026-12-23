@@ -1,4 +1,5 @@
 import Foundation
+import MeshvyCore
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -99,16 +100,59 @@ public struct ToolSpec: Hashable, Sendable {
 
 /// Tokens a turn used.
 public struct Usage: Codable, Hashable, Sendable {
+    /// Input tokens read fresh, not from the prompt cache.
     public var inputTokens: Int
     public var outputTokens: Int
+    /// Input tokens written to the prompt cache.
+    public var cacheWriteTokens: Int
+    /// Input tokens read back from the prompt cache.
+    public var cacheReadTokens: Int
 
-    public init(inputTokens: Int = 0, outputTokens: Int = 0) {
+    public init(inputTokens: Int = 0, outputTokens: Int = 0, cacheWriteTokens: Int = 0, cacheReadTokens: Int = 0) {
         self.inputTokens = inputTokens
         self.outputTokens = outputTokens
+        self.cacheWriteTokens = cacheWriteTokens
+        self.cacheReadTokens = cacheReadTokens
     }
 
+    /// Every token, cached or not.
+    public var total: Int { inputTokens + outputTokens + cacheWriteTokens + cacheReadTokens }
+
     public static func + (lhs: Usage, rhs: Usage) -> Usage {
-        Usage(inputTokens: lhs.inputTokens + rhs.inputTokens, outputTokens: lhs.outputTokens + rhs.outputTokens)
+        Usage(
+            inputTokens: lhs.inputTokens + rhs.inputTokens,
+            outputTokens: lhs.outputTokens + rhs.outputTokens,
+            cacheWriteTokens: lhs.cacheWriteTokens + rhs.cacheWriteTokens,
+            cacheReadTokens: lhs.cacheReadTokens + rhs.cacheReadTokens
+        )
+    }
+
+    /// Usage as Anthropic reports it, from the API or Claude Code: input
+    /// tokens exclude the cache.
+    public static func anthropic(_ value: JSONValue?) -> Usage {
+        Usage(
+            inputTokens: value?["input_tokens"]?.int ?? 0,
+            outputTokens: value?["output_tokens"]?.int ?? 0,
+            cacheWriteTokens: value?["cache_creation_input_tokens"]?.int ?? 0,
+            cacheReadTokens: value?["cache_read_input_tokens"]?.int ?? 0
+        )
+    }
+
+    /// Usage where input includes the cached part, as OpenAI and Gemini
+    /// report it: the cached part is moved out of input.
+    public static func includingCache(input: Int, output: Int, cached: Int) -> Usage {
+        let cached = min(max(cached, 0), input)
+        return Usage(inputTokens: input - cached, outputTokens: output, cacheReadTokens: cached)
+    }
+
+    private enum CodingKeys: String, CodingKey { case inputTokens, outputTokens, cacheWriteTokens, cacheReadTokens }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        inputTokens = c.value(.inputTokens, or: 0)
+        outputTokens = c.value(.outputTokens, or: 0)
+        cacheWriteTokens = c.value(.cacheWriteTokens, or: 0)
+        cacheReadTokens = c.value(.cacheReadTokens, or: 0)
     }
 }
 

@@ -18,6 +18,7 @@ public struct ProjectsRootView: View {
 
     @State private var showNewProject = false
     @State private var settingsFor: ProjectHandle?
+    @State private var settingsTab: ProjectSettingsTab = .general
     @State private var showUpdate = false
     @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
 
@@ -32,7 +33,10 @@ public struct ProjectsRootView: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
         } detail: {
             if let project = model.selected {
-                ProjectView(model: model, project: project, openSettings: { settingsFor = project })
+                ProjectView(model: model, project: project, openSettings: { tab in
+                    settingsTab = tab
+                    settingsFor = project
+                })
                     .id(project.id)
             } else {
                 Welcome(newProject: { showNewProject = true })
@@ -41,11 +45,14 @@ public struct ProjectsRootView: View {
         .background(Theme.canvas)
         .tint(Theme.accent)
         .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model) }
-        .sheet(item: $settingsFor) { ProjectSettingsSheet(model: model, project: $0) }
+        .sheet(item: $settingsFor) { ProjectSettingsView(model: model, project: $0, tab: settingsTab) }
         .sheet(isPresented: $showUpdate) { UpdateSheet(updates: updates) }
         .overlay(alignment: .bottom) { ErrorBanner(model: model) }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNewProject)) { _ in showNewProject = true }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { _ in settingsFor = model.selected }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { note in
+            settingsTab = (note.object as? String).flatMap(ProjectSettingsTab.init(rawValue:)) ?? .general
+            settingsFor = model.selected
+        }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyCheckForUpdates)) { _ in
             updates.check(announceNoUpdate: true)
             showUpdate = true
@@ -62,6 +69,7 @@ public struct ProjectsRootView: View {
 private struct Sidebar: View {
     var model: ProjectsModel
     var newProject: () -> Void
+    @State private var showArchived = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -84,11 +92,34 @@ private struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("PROJECTS").font(Theme.ui(9.5, .heavy)).tracking(0.7).foregroundStyle(Theme.textTertiary)
                         .padding(.horizontal, 8).padding(.bottom, 4)
-                    ForEach(model.projects) { project in
+                    ForEach(model.active) { project in
                         ProjectRow(model: model, project: project)
                     }
-                    if model.projects.isEmpty {
-                        Text("No projects yet.").font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary).padding(8)
+                    if model.active.isEmpty {
+                        Text(model.projects.isEmpty ? "No projects yet." : "Every project is archived.")
+                            .font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary).padding(8)
+                    }
+                    if !model.archived.isEmpty {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.15)) { showArchived.toggle() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text("ARCHIVED").font(Theme.ui(9.5, .heavy)).tracking(0.7)
+                                Image(systemName: showArchived ? "chevron.down" : "chevron.right").font(.system(size: 8, weight: .bold))
+                                Spacer()
+                                Text("\(model.archived.count)").font(Theme.ui(10))
+                            }
+                            .foregroundStyle(Theme.textTertiary)
+                            .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 4)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                        if showArchived {
+                            ForEach(model.archived) { project in
+                                ProjectRow(model: model, project: project)
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 8)
@@ -110,9 +141,10 @@ private struct ProjectRow: View {
             model.openThreadID = nil
         } label: {
             HStack(spacing: 8) {
-                Circle().fill(ModelBadge.tint(project.state.coordinator.model)).frame(width: 7, height: 7)
+                ProjectIcon(name: project.state.settings.icon, size: 20,
+                            tint: project.isArchived ? Theme.textTertiary : ModelBadge.tint(project.state.coordinator.model))
                 Text(project.name).font(Theme.ui(12.5, selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
+                    .foregroundStyle(selected ? Theme.textPrimary : project.isArchived ? Theme.textTertiary : Theme.textSecondary)
                     .lineLimit(1)
                 Spacer()
                 if !project.busy.isEmpty {
@@ -128,7 +160,7 @@ private struct ProjectRow: View {
                 }
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.vertical, 4)
             .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Theme.fill : Color.clear))
             .contentShape(Rectangle())
         }
@@ -138,6 +170,9 @@ private struct ProjectRow: View {
             Button("Project Settings…") {
                 model.selectedProjectID = project.id
                 NotificationCenter.default.post(name: .meshvyProjectSettings, object: nil)
+            }
+            Button(project.isArchived ? "Restore Project" : "Archive Project") {
+                model.setArchived(!project.isArchived, project: project)
             }
         }
     }

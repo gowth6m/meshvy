@@ -136,9 +136,10 @@ public struct OpenAICompatibleClient: LLMClient {
             let input = arguments?.string.flatMap(JSONValue.parse) ?? arguments?.object.map(JSONValue.object) ?? [:]
             blocks.append(.toolUse(id: call["id"]?.string ?? Identifier.make("call"), name: name, input: input, opaque: nil))
         }
-        let usage = Usage(
-            inputTokens: json["usage"]?["prompt_tokens"]?.int ?? 0,
-            outputTokens: json["usage"]?["completion_tokens"]?.int ?? 0
+        let usage = Usage.includingCache(
+            input: json["usage"]?["prompt_tokens"]?.int ?? 0,
+            output: json["usage"]?["completion_tokens"]?.int ?? 0,
+            cached: json["usage"]?["prompt_tokens_details"]?["cached_tokens"]?.int ?? 0
         )
         return LLMResponse(message: LLMMessage(role: .assistant, content: blocks), usage: usage)
     }
