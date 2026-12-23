@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
 - **Settings looks like Project settings.** Settings (⌘,) now opens as a
   dialog over the window, with the same title bar, close button and sidebar
   of pages as Project settings, instead of a separate window. Its pages are
