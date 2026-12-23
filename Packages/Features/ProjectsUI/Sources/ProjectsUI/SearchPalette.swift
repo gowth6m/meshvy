@@ -199,7 +199,7 @@ struct SearchPalette: View {
         }
         let model = self.model
         let openSettings = self.openSettings
-        var actions = [
+        var actions: [Item] = [
             Item(id: "a.new", kind: .action, title: "New project", icon: "square.and.pencil", trailing: "⇧⌘N",
                  run: post(.meshvyNewProject)),
             Item(id: "a.waiting", kind: .action, title: "Next thread waiting on me", icon: "bell.badge", trailing: "⌥⌘N",
@@ -209,7 +209,7 @@ struct SearchPalette: View {
             actions.append(Item(id: "a.projectSettings", kind: .action, title: "Project settings", icon: "slider.horizontal.3",
                                 trailing: "⇧⌘,", run: post(.meshvyProjectSettings)))
         }
-        actions += [
+        let more: [Item] = [
             Item(id: "a.sidebar", kind: .action, title: "Toggle sidebar", icon: "sidebar.left", trailing: "⌃⌘S",
                  run: post(.meshvyToggleSidebar)),
             Item(id: "a.projects", kind: .action, title: "Browse projects", icon: "folder",
@@ -221,41 +221,45 @@ struct SearchPalette: View {
             Item(id: "a.updates", kind: .action, title: "Check for updates", icon: "arrow.down.circle",
                  run: post(.meshvyCheckForUpdates)),
         ]
-        return actions
+        return actions + more
     }
 
     /// Recent projects first; with a query, those whose name or goal match.
     static func projects(matching needle: String, in model: ProjectsModel) -> [Item] {
-        (model.recents + model.archived)
-            .filter {
-                needle.isEmpty || $0.name.localizedCaseInsensitiveContains(needle)
-                    || $0.state.settings.goal.localizedCaseInsensitiveContains(needle)
-            }
-            .map { handle in
-                Item(id: "p.\(handle.id)", kind: .project, title: handle.name,
-                     icon: ProjectIcon.valid(handle.state.settings.icon),
-                     iconTint: handle.isArchived ? Theme.textTertiary : ModelBadge.tint(handle.state.coordinator.model),
-                     trailing: handle.isArchived ? "Archived" : nil,
-                     run: { model.show(project: handle.id) })
-            }
+        var items: [Item] = []
+        for handle in model.recents + model.archived {
+            let settings = handle.state.settings
+            let matches = needle.isEmpty || handle.name.localizedCaseInsensitiveContains(needle)
+                || settings.goal.localizedCaseInsensitiveContains(needle)
+            guard matches else { continue }
+            let tint: Color = handle.isArchived ? Theme.textTertiary : ModelBadge.tint(handle.state.coordinator.model)
+            items.append(Item(id: "p.\(handle.id)", kind: .project, title: handle.name,
+                              icon: ProjectIcon.valid(settings.icon), iconTint: tint,
+                              trailing: handle.isArchived ? "Archived" : nil,
+                              run: { model.show(project: handle.id) }))
+        }
+        return items
     }
 
     /// Threads by last activity, newest first. With no query, only those
     /// still open.
     static func threads(matching needle: String, in model: ProjectsModel) -> [Item] {
-        (model.recents + model.archived)
-            .flatMap { handle in
-                handle.state.threads
-                    .filter { needle.isEmpty ? $0.resolvedAt == nil : $0.title.localizedCaseInsensitiveContains(needle) }
-                    .map { (handle, $0) }
+        var found: [(project: ProjectHandle, thread: Conversation)] = []
+        for handle in model.recents + model.archived {
+            for thread in handle.state.threads {
+                let matches = needle.isEmpty ? thread.resolvedAt == nil : thread.title.localizedCaseInsensitiveContains(needle)
+                if matches { found.append((handle, thread)) }
             }
-            .sorted { $0.1.lastActivity > $1.1.lastActivity }
-            .map { handle, thread in
-                Item(id: "t.\(handle.id).\(thread.id)", kind: .thread, title: thread.title,
-                     icon: thread.resolvedAt == nil ? "bubble.left" : "checkmark.bubble",
-                     trailing: handle.name,
-                     run: { model.show(project: handle.id, thread: thread.id) })
-            }
+        }
+        found.sort { $0.thread.lastActivity > $1.thread.lastActivity }
+        return found.map { pair in
+            let handle = pair.project
+            let thread = pair.thread
+            let icon = thread.resolvedAt == nil ? "bubble.left" : "checkmark.bubble"
+            return Item(id: "t.\(handle.id).\(thread.id)", kind: .thread, title: thread.title, icon: icon,
+                        trailing: handle.name,
+                        run: { model.show(project: handle.id, thread: thread.id) })
+        }
     }
 }
 
