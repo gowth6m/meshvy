@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Return sends.** Press Return in the message box to send, and Shift+Return
+  for a new line, as in Claude. Cmd+Return still sends too.
+
 ## [1.0.0] - 2026-12-23
 
 Meshvy is now Claude-style projects on any model. The board is gone.

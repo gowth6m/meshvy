@@ -132,6 +132,7 @@ struct Composer<Accessory: View>: View {
                     .focused($focused)
                     .frame(minHeight: 22, maxHeight: 180)
                     .fixedSize(horizontal: false, vertical: true)
+                    .onKeyPress(.return, phases: .down, action: handleReturn)
             }
 
             HStack(spacing: 2) {
@@ -144,7 +145,7 @@ struct Composer<Accessory: View>: View {
                         .padding(.trailing, 6)
                 }
                 RoundButton(systemImage: "arrow.up", enabled: !isEmpty,
-                            help: running ? "Queue for the next turn (⌘↩)" : "Send (⌘↩)", action: send)
+                            help: running ? "Queue for the next turn (↩)" : "Send (↩)", action: submit)
                     .keyboardShortcut(.return, modifiers: .command)
             }
         }
@@ -165,6 +166,24 @@ struct Composer<Accessory: View>: View {
         .padding(.bottom, 14)
         .frame(maxWidth: 820)
         .frame(maxWidth: .infinity)
+    }
+
+    /// Return sends, as in Claude. Shift+Return (or Option+Return) is left to
+    /// the text view, which inserts a new line. Return is also left alone while
+    /// an input method is composing (Japanese, Chinese, accents), where it
+    /// confirms the composed text instead.
+    private func handleReturn(_ press: KeyPress) -> KeyPress.Result {
+        if press.modifiers.contains(.shift) || press.modifiers.contains(.option) { return .ignored }
+        if let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.hasMarkedText() {
+            return .ignored
+        }
+        submit()
+        return .handled
+    }
+
+    private func submit() {
+        guard !isEmpty else { return }
+        send()
     }
 
     private func add(_ paths: [String]) {
