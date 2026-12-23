@@ -14,18 +14,27 @@ struct ProjectView: View {
             Divider().overlay(Theme.hairline)
             if project.isArchived { archivedBanner }
             HSplitView {
-                ChatView(
-                    model: model,
-                    project: project,
-                    conversationID: Conversation.coordinatorID,
-                    placeholder: "Ask the coordinator…"
-                )
-                .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.canvas)
+                if model.panelLayout != .expanded {
+                    ChatView(
+                        model: model,
+                        project: project,
+                        conversationID: Conversation.coordinatorID,
+                        placeholder: "Ask the coordinator…"
+                    )
+                    .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.canvas)
+                }
 
-                OverviewPane(model: model, project: project)
-                    .frame(minWidth: 320, idealWidth: 420, maxWidth: 640, maxHeight: .infinity)
+                if model.panelLayout != .hidden {
+                    OverviewPane(model: model, project: project)
+                        .frame(minWidth: 320, idealWidth: 420,
+                               maxWidth: model.panelLayout == .expanded ? .infinity : 640, maxHeight: .infinity)
+                }
             }
+        }
+        // Opening a thread from the chat brings a closed panel back.
+        .onChange(of: model.openThreadID) { _, thread in
+            if thread != nil, model.panelLayout == .hidden { model.panelLayout = .split }
         }
     }
 
@@ -43,6 +52,16 @@ struct ProjectView: View {
                 activity: project.activities[Conversation.coordinatorID],
                 running: project.busy.contains(Conversation.coordinatorID)
             )
+            if model.panelLayout == .hidden {
+                Button {
+                    withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .split }
+                } label: {
+                    Image(systemName: "sidebar.right")
+                }
+                .pointingHandCursor()
+                .buttonStyle(.borderless)
+                .help("Show threads and context")
+            }
             Button { openSettings(.general) } label: {
                 Image(systemName: "slider.horizontal.3")
             }

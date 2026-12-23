@@ -158,4 +158,20 @@ extension Date {
         formatter.timeStyle = .short
         return formatter.string(from: self)
     }
+
+    /// How long ago, in a few characters: now, 5m, 3h, 2d, 4w, 6mo.
+    var shortAge: String { shortAge(now: Date()) }
+
+    func shortAge(now: Date) -> String {
+        let seconds = max(0, now.timeIntervalSince(self))
+        switch seconds {
+        case ..<60: return "now"
+        case ..<3600: return "\(Int(seconds / 60))m"
+        case ..<86_400: return "\(Int(seconds / 3600))h"
+        case ..<(86_400 * 7): return "\(Int(seconds / 86_400))d"
+        case ..<(86_400 * 30): return "\(Int(seconds / (86_400 * 7)))w"
+        case ..<(86_400 * 365): return "\(Int(seconds / (86_400 * 30)))mo"
+        default: return "\(Int(seconds / (86_400 * 365)))y"
+        }
+    }
 }

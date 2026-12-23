@@ -168,6 +168,39 @@ public actor ProjectEngine {
         deliver(Wake(kind: .person, at: now, text: text, messageID: messageID, attachments: files), to: id)
     }
 
+    /// The person starts a thread themselves, from the Threads panel's +:
+    /// it runs on the project's thread model and the task is their first
+    /// message, so the thread treats it as the person's own words.
+    @discardableResult
+    public func personStartsThread(_ task: String, title: String? = nil, model: ModelChoice? = nil) async throws -> String {
+        let task = task.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !task.isEmpty else { throw ToolInputError("Say what the thread should do.") }
+        let model = model ?? state.settings.threadModel
+        _ = try runtimes.runtime(for: model)
+        let title = title.flatMap { $0.isEmpty ? nil : $0 } ?? Self.title(for: task)
+
+        let id = Identifier.make("t")
+        let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
+        let now = clock()
+        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder))
+        state.update(Conversation.coordinatorID) {
+            $0.messages.append(ChatMessage(at: now, author: .person, kind: .threadStarted, text: title, threadID: id))
+        }
+        changed(Conversation.coordinatorID)
+        personSays(task, in: id)
+        return id
+    }
+
+    /// A short title from a task's first line, for threads the person starts.
+    static func title(for task: String) -> String {
+        let line = task.split(whereSeparator: \.isNewline).first.map(String.init) ?? task
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
+        guard trimmed.count > 48 else { return trimmed }
+        let cut = trimmed.prefix(48)
+        let words = cut.split(separator: " ").dropLast()
+        return (words.isEmpty ? String(cut) : words.joined(separator: " ")) + "…"
+    }
+
     /// The person's messages in each conversation still waiting for a turn.
     public func queued() -> [String: Set<String>] {
         pending.compactMapValues { wakes in

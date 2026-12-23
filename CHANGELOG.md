@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- **Threads and Context panel.** The panel beside the project chat now has
+  two tabs:
+  - **Threads**: search threads, filter them by status or model, see the
+    project's artifacts (pull requests and attached files) as cards with a
+    View all list, and keep resolved threads folded under "Resolved · N".
+  - **Context**: the project's goal, instructions, folders, context files
+    and memory at a glance, each with an Edit link to Project settings.
+  - **+** starts a thread yourself, on the project's thread model, with your
+    task as its first message.
+  - Expand the panel over the chat, or close it and bring it back from the
+    project header.
+
 ## [1.1.0] - 2026-12-23
 
 - **Project settings, rebuilt.** One window with a page for each part of a
