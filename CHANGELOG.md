@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- **A title bar like the Claude and Codex apps.** The Meshvy logo is gone
+  from the top of the sidebar. Beside the traffic lights sit the sidebar
+  button, then **Back** and **Forward** (⌘[ and ⌘]), which step through the
+  projects, threads and pages you opened. In full screen they move to the
+  left edge, where the traffic lights were.
+- The lines between the sidebar, the chat and the threads panel light up in
+  the accent colour when you hover or drag them.
+
 ## [1.2.0] - 2026-12-23
 
 - **A new sidebar.** The Meshvy logo sits at the top with a button beside it
