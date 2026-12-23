@@ -41,7 +41,7 @@ private struct PanelHeader: View {
             PanelTabButton(title: "Context", icon: "book", selected: model.panelTab == .context) {
                 model.panelTab = .context
             }
-            IconButton(systemName: "plus", help: "Start a thread") { newThread = true }
+            PanelIconButton(systemName: "plus", help: "Start a thread") { newThread = true }
                 .popover(isPresented: $newThread, arrowEdge: .bottom) {
                     NewThreadPopover(model: model, project: project) { newThread = false }
                 }
@@ -89,7 +89,7 @@ private struct PanelTabButton: View {
 }
 
 /// A borderless square icon button with a hover fill.
-struct IconButton: View {
+struct PanelIconButton: View {
     var systemName: String
     var help: String
     var action: () -> Void
@@ -119,13 +119,13 @@ struct PanelControls: View {
     var body: some View {
         HStack(spacing: 2) {
             let expanded = model.panelLayout == .expanded
-            IconButton(
+            PanelIconButton(
                 systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                 help: expanded ? "Show the project chat beside it" : "Expand"
             ) {
                 withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = expanded ? .split : .expanded }
             }
-            IconButton(systemName: "sidebar.right", help: "Close panel") {
+            PanelIconButton(systemName: "sidebar.right", help: "Close panel") {
                 withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .hidden }
             }
         }
