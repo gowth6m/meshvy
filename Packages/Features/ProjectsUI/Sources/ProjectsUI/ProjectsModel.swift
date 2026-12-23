@@ -266,8 +266,15 @@ public final class ProjectsModel {
         }
     }
 
-    /// Claude Code when it is installed, else the first API with a key.
+    /// The models new projects start with: the person's picks in Settings ▸
+    /// Models, or else the built-in choice below.
     public func defaultModels() -> (ModelChoice, ModelChoice) {
+        let built = builtInDefaultModels()
+        return (defaultCoordinatorModel ?? built.0, defaultThreadModel ?? built.1)
+    }
+
+    /// Claude Code when it is installed, else the first API with a key.
+    public func builtInDefaultModels() -> (ModelChoice, ModelChoice) {
         let claude = ModelChoice(runtime: .claudeCode, provider: .anthropic, model: "claude-opus-5-5")
         if installedRuntimes.contains(.claudeCode) || installedRuntimes.isEmpty && credentials.apiKey(for: .anthropic) == nil {
             return (claude, ModelChoice(runtime: .claudeCode, provider: .anthropic, model: "claude-sonnet-5-5"))
@@ -279,6 +286,39 @@ public final class ProjectsModel {
             return (.api(.anthropic, "claude-opus-5-5"), .api(.anthropic, "claude-sonnet-5-5"))
         }
         return (claude, claude)
+    }
+
+    // MARK: Model preferences
+
+    static let hiddenModelsKey = "meshvy.hiddenModels"
+    static let defaultCoordinatorKey = "meshvy.defaultCoordinatorModel"
+    static let defaultThreadKey = "meshvy.defaultThreadModel"
+
+    /// Models the person hid from the model picker, by spec.
+    public private(set) var hiddenModels: Set<String> =
+        Set(UserDefaults.standard.stringArray(forKey: ProjectsModel.hiddenModelsKey) ?? [])
+
+    /// The coordinator model new projects start with, when the person picked one.
+    public private(set) var defaultCoordinatorModel: ModelChoice? =
+        UserDefaults.standard.string(forKey: ProjectsModel.defaultCoordinatorKey).flatMap(ModelChoice.init(spec:))
+    /// The thread model new projects start with, when the person picked one.
+    public private(set) var defaultThreadModel: ModelChoice? =
+        UserDefaults.standard.string(forKey: ProjectsModel.defaultThreadKey).flatMap(ModelChoice.init(spec:))
+
+    public func isHidden(_ choice: ModelChoice) -> Bool { hiddenModels.contains(choice.spec) }
+
+    public func setHidden(_ hidden: Bool, _ choice: ModelChoice) {
+        if hidden { hiddenModels.insert(choice.spec) } else { hiddenModels.remove(choice.spec) }
+        guard !isDemo else { return }
+        UserDefaults.standard.set(hiddenModels.sorted(), forKey: Self.hiddenModelsKey)
+    }
+
+    /// Picks the default for new projects; nil goes back to the built-in one.
+    public func setDefaultModel(_ choice: ModelChoice?, coordinator: Bool) {
+        if coordinator { defaultCoordinatorModel = choice } else { defaultThreadModel = choice }
+        guard !isDemo else { return }
+        let key = coordinator ? Self.defaultCoordinatorKey : Self.defaultThreadKey
+        UserDefaults.standard.set(choice?.spec, forKey: key)
     }
 
     // MARK: Accounts

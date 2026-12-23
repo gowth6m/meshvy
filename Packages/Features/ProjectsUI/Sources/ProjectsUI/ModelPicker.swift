@@ -55,7 +55,12 @@ struct ModelPicker: View {
     }
 
     private var groups: [Group] {
-        let found = model.catalog.search(query).filter { showUnavailable || model.isAvailable($0.choice) }
+        let found = model.catalog.search(query).filter { item in
+            if isCurrent(item) { return true }
+            // Hidden in Settings ▸ Models; still found by name.
+            if model.isHidden(item.choice) && query.isEmpty { return false }
+            return showUnavailable || model.isAvailable(item.choice)
+        }
         var order: [String] = []
         var byKey: [String: Group] = [:]
         for item in found {
@@ -102,7 +107,7 @@ struct ModelPicker: View {
                         }
                     }
                     if groups.isEmpty {
-                        Text(showUnavailable ? "No model matches." : "No model you can run matches. Add a key in Settings, or show every model.")
+                        Text(showUnavailable ? "No model matches." : "No model you can run matches. Add a key in Settings, show every model, or unhide models in Settings ▸ Models.")
                             .font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
                             .padding(10)
                     }
@@ -139,7 +144,7 @@ struct ModelPicker: View {
 
     private func row(_ item: CatalogModel) -> some View {
         let available = model.isAvailable(item.choice)
-        let selected = current.map { $0.runtime == item.choice.runtime && $0.provider == item.choice.provider && $0.model == item.choice.model } ?? false
+        let selected = isCurrent(item)
         return Button {
             onSelect(item.choice)
         } label: {
@@ -147,7 +152,7 @@ struct ModelPicker: View {
                 Circle().fill(ModelBadge.tint(item.choice)).frame(width: 7, height: 7)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.name).font(Theme.ui(12, .medium)).foregroundStyle(available ? Theme.textPrimary : Theme.textTertiary).lineLimit(1)
-                    Text(detail(item, available: available)).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+                    Text(Self.detail(item, available: available) + (model.isHidden(item.choice) ? " · hidden" : "")).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary).lineLimit(1)
                 }
                 Spacer()
                 if selected {
@@ -163,7 +168,11 @@ struct ModelPicker: View {
         .buttonStyle(.plain)
     }
 
-    private func detail(_ item: CatalogModel, available: Bool) -> String {
+    private func isCurrent(_ item: CatalogModel) -> Bool {
+        current.map { $0.runtime == item.choice.runtime && $0.provider == item.choice.provider && $0.model == item.choice.model } ?? false
+    }
+
+    static func detail(_ item: CatalogModel, available: Bool) -> String {
         var parts = [item.choice.model]
         if let context = item.contextLength { parts.append("\(context / 1000)k context") }
         if let input = item.inputPrice, let output = item.outputPrice {

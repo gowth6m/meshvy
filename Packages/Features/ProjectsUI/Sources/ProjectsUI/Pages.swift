@@ -26,26 +26,47 @@ struct TitlebarHeader<Trailing: View>: View {
 // MARK: - Projects
 
 /// Every project as a card, to find one and open it. Archived projects are
-/// here too, since the sidebar only lists recent ones.
+/// here too, since the sidebar only lists recent ones. New project lives in
+/// the sidebar and ⌘K, so the header holds the sort order instead.
 struct ProjectsPage: View {
     var model: ProjectsModel
     var newProject: () -> Void
     @State private var query = ""
     @State private var showArchived = false
+    @State private var sort: Sort = .recent
+    @State private var width: CGFloat = 900
+
+    enum Sort: String, CaseIterable, Identifiable {
+        case recent = "Recent activity", name = "Name", waiting = "Waiting on you"
+        var id: String { rawValue }
+    }
+
+    /// The narrowest a card gets before the grid drops a column.
+    static let cardWidth: CGFloat = 280
+    static let spacing: CGFloat = 12
 
     var body: some View {
         VStack(spacing: 0) {
             TitlebarHeader(title: "Projects") {
-                PrimaryButton(title: "New project", action: newProject)
+                Menu {
+                    Picker("Sort by", selection: $sort) {
+                        ForEach(Sort.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label("Sort: \(sort.rawValue)", systemImage: "arrow.up.arrow.down").font(Theme.ui(12))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .pointingHandCursor()
+                .help("Sort the projects")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    SearchField(text: $query, prompt: "Search projects")
-                    let active = filter(model.recents)
+                    SearchField(text: $query, prompt: "Search \(model.projects.count) projects")
+                    let active = sorted(filter(model.recents))
                     if active.isEmpty {
-                        Text(model.projects.isEmpty ? "No projects yet. Start one with New project."
-                                                    : query.isEmpty ? "Every project is archived." : "No project matches.")
-                            .font(Theme.ui(12.5)).foregroundStyle(Theme.textTertiary)
+                        emptyState
                     } else {
                         grid(active)
                     }
@@ -67,11 +88,28 @@ struct ProjectsPage: View {
                     }
                 }
                 .padding(24)
-                .frame(maxWidth: 1080, alignment: .leading)
+                .frame(maxWidth: 1400, alignment: .leading)
+                .background(GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { width = proxy.size.width - 48 }
+                        .onChange(of: proxy.size.width) { _, new in width = new - 48 }
+                })
                 .frame(maxWidth: .infinity)
             }
         }
         .background(Theme.canvas)
+    }
+
+    @ViewBuilder private var emptyState: some View {
+        if model.projects.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("No projects yet.").font(Theme.ui(13, .medium)).foregroundStyle(Theme.textSecondary)
+                PrimaryButton(title: "New project", action: newProject)
+            }
+        } else {
+            Text(query.isEmpty ? "Every project is archived." : "No project matches “\(query)”.")
+                .font(Theme.ui(12.5)).foregroundStyle(Theme.textTertiary)
+        }
     }
 
     private func filter(_ projects: [ProjectHandle]) -> [ProjectHandle] {
@@ -82,8 +120,33 @@ struct ProjectsPage: View {
         }
     }
 
+    private func sorted(_ projects: [ProjectHandle]) -> [ProjectHandle] {
+        switch sort {
+        case .recent:
+            return projects
+        case .name:
+            return projects.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        case .waiting:
+            // Stable: keeps recent activity within each count.
+            return projects.enumerated().sorted { a, b in
+                a.element.waitingCount != b.element.waitingCount
+                    ? a.element.waitingCount > b.element.waitingCount : a.offset < b.offset
+            }.map(\.element)
+        }
+    }
+
+    /// As many columns as fit, but never more than there are cards (and at
+    /// least two where they fit), so a few projects fill the row instead of
+    /// leaving most of the page empty.
+    static func columnCount(width: CGFloat, cards: Int) -> Int {
+        let fit = max(1, Int((width + spacing) / (cardWidth + spacing)))
+        return min(fit, max(cards, 2))
+    }
+
     private func grid(_ projects: [ProjectHandle]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+        let count = Self.columnCount(width: width, cards: projects.count)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Self.spacing, alignment: .top), count: count)
+        return LazyVGrid(columns: columns, spacing: Self.spacing) {
             ForEach(projects) { ProjectCard(model: model, project: $0) }
         }
     }
