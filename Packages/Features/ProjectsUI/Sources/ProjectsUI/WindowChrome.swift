@@ -5,9 +5,11 @@ import SwiftUI
 // MARK: - Window
 
 /// Lets the window's content run to the top edge, under the traffic lights,
-/// with no title bar strip above it. An empty unified toolbar keeps the
-/// title bar 52 points tall, so the traffic lights sit centred on the
-/// sidebar's logo row and the project header beside it.
+/// with no title bar strip above it, and moves the traffic lights down so
+/// they sit centred on the 52-point sidebar logo row and project header.
+///
+/// There is no toolbar on purpose: a toolbar draws its own material over
+/// the top of the content, which hid the project header.
 struct WindowChrome: NSViewRepresentable {
     /// Headers that run under the title bar are this tall.
     static let barHeight: CGFloat = 52
@@ -15,22 +17,61 @@ struct WindowChrome: NSViewRepresentable {
     static let trafficLights: CGFloat = 78
 
     func makeNSView(context: Context) -> NSView { ChromeView() }
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? ChromeView)?.placeTrafficLights()
+    }
 
-    private final class ChromeView: NSView {
+    final class ChromeView: NSView {
+        private var observers: [NSObjectProtocol] = []
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
             guard let window else { return }
             window.styleMask.insert(.fullSizeContentView)
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.titlebarSeparatorStyle = .none
-            if window.toolbar == nil {
-                let toolbar = NSToolbar(identifier: "meshvy.window")
-                toolbar.showsBaselineSeparator = false
-                window.toolbar = toolbar
+            window.toolbar = nil
+            // AppKit puts the buttons back whenever it lays out the title
+            // bar, so they are moved again after each of those.
+            let names: [Notification.Name] = [
+                NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
+                NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification,
+                NSWindow.didResignKeyNotification,
+            ]
+            observers = names.map { name in
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.placeTrafficLights() }
+                }
             }
-            window.toolbarStyle = .unified
+            placeTrafficLights()
+            DispatchQueue.main.async { [weak self] in self?.placeTrafficLights() }
+        }
+
+        override func layout() {
+            super.layout()
+            placeTrafficLights()
+        }
+
+        func placeTrafficLights() {
+            guard let window, !window.styleMask.contains(.fullScreen),
+                  let close = window.standardWindowButton(.closeButton),
+                  let titlebar = close.superview, let container = titlebar.superview else { return }
+            let height = WindowChrome.barHeight
+            var frame = container.frame
+            if frame.height != height {
+                frame.size.height = height
+                frame.origin.y = window.frame.height - height
+                container.frame = frame
+            }
+            let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+            for (index, type) in buttons.enumerated() {
+                guard let button = window.standardWindowButton(type) else { continue }
+                let origin = NSPoint(x: 20 + CGFloat(index) * 20, y: ((height - button.frame.height) / 2).rounded())
+                if button.frame.origin != origin { button.setFrameOrigin(origin) }
+            }
         }
     }
 }
