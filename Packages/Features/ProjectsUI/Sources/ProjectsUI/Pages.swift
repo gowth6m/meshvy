@@ -3,7 +3,7 @@ import ProjectKit
 import SwiftUI
 
 /// The bar at the top of a page beside the sidebar, under the title bar.
-struct PageHeader<Trailing: View>: View {
+struct TitlebarHeader<Trailing: View>: View {
     var title: String
     @ViewBuilder var trailing: Trailing
     @Environment(\.titlebarInset) private var titlebarInset
@@ -35,7 +35,7 @@ struct ProjectsPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Projects") {
+            TitlebarHeader(title: "Projects") {
                 PrimaryButton(title: "New project", action: newProject)
             }
             ScrollView {
@@ -177,7 +177,7 @@ struct PluginsPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Plugins") {
+            TitlebarHeader(title: "Plugins") {
                 Button {
                     servers = Plugins.servers()
                 } label: {
