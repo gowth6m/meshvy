@@ -85,6 +85,13 @@ jobs:
             done
           done
 
+          # The same window at the smallest and largest text sizes.
+          for scale in 0.8 1.4; do
+            "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-project.png" -meshvy.theme light -meshvy.textScale "$scale"
+            "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-thread.png" --thread t-audit -meshvy.theme light -meshvy.textScale "$scale"
+          done
+          "$BIN" --snapshot-settings "$RUNNER_TEMP/text-1.4-settings.png" -meshvy.theme dark -meshvy.textScale 1.4
+
       - name: Upload the snapshots
         if: always()
         uses: actions/upload-artifact@v4

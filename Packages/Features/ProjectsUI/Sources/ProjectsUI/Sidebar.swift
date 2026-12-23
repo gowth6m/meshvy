@@ -68,7 +68,7 @@ private struct NavRow: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .regular))
+                    .font(Theme.ui(13, .regular))
                     .frame(width: 18)
                     .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
                 Text(title)

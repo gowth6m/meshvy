@@ -78,7 +78,7 @@ private struct PanelTabButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 12, weight: .medium))
+                Image(systemName: icon).font(Theme.ui(12, .medium))
                 Text(title).font(Theme.ui(12.5, selected ? .semibold : .medium))
             }
             .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
@@ -111,7 +111,7 @@ struct PanelIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, .medium))
                 .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
                 .frame(width: 28, height: 28)
                 .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Theme.fill : .clear))
@@ -234,7 +234,7 @@ private struct ThreadsTab: View {
                                 HStack(spacing: 5) {
                                     Text("Resolved · \(resolved.threads.count)")
                                     Image(systemName: "chevron.right")
-                                        .font(.system(size: 9, weight: .semibold))
+                                        .font(Theme.ui(9, .semibold))
                                         .rotationEffect(.degrees(showResolved || filtering ? 90 : 0))
                                 }
                                 .font(Theme.ui(12.5, .medium))
@@ -266,13 +266,13 @@ private struct ThreadsTab: View {
     private var searchBar: some View {
         HStack(spacing: 6) {
             HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Theme.textTertiary)
+                Image(systemName: "magnifyingglass").font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
                 TextField("Search threads", text: $query)
                     .textFieldStyle(.plain)
                     .font(Theme.ui(12.5))
                 if !query.isEmpty {
                     Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                        Image(systemName: "xmark.circle.fill").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                     }
                     .buttonStyle(.plain)
                     .pointingHandCursor()
@@ -319,7 +319,7 @@ private struct ThreadsTab: View {
             }
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, .medium))
                 .foregroundStyle(stateFilter != nil || modelFilter != nil ? Theme.accent : Theme.textSecondary)
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
@@ -543,7 +543,7 @@ struct PullRequestRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Image(systemName: Self.icon(pullRequest.state))
-                .font(.system(size: 12, weight: .semibold))
+                .font(Theme.ui(12, .semibold))
                 .foregroundStyle(PullRequestBadge.color(pullRequest.state))
                 .frame(width: 14)
             VStack(alignment: .leading, spacing: 2) {
@@ -611,7 +611,7 @@ struct PullRequestBadge: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: PullRequestRow.icon(pullRequest.state)).font(.system(size: 9, weight: .semibold))
+            Image(systemName: PullRequestRow.icon(pullRequest.state)).font(Theme.ui(9, .semibold))
             Text("#\(pullRequest.number)").font(Theme.ui(10.5, .medium))
         }
         .foregroundStyle(Self.color(pullRequest.state))

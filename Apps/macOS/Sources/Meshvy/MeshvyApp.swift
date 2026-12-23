@@ -77,6 +77,16 @@ struct MeshvyCommands: Commands {
             Button("Forward") { post(.meshvyForward) }
                 .keyboardShortcut(.goForward)
         }
+        CommandGroup(after: .toolbar) {
+            // The same setting as Settings ▸ Appearance ▸ Text size.
+            Button("Make Text Bigger") { TextSize.shared.grow() }
+                .keyboardShortcut("+", modifiers: .command)
+            Button("Make Text Smaller") { TextSize.shared.shrink() }
+                .keyboardShortcut("-", modifiers: .command)
+            Button("Actual Text Size") { TextSize.shared.reset() }
+                .keyboardShortcut("0", modifiers: .command)
+            Divider()
+        }
         CommandMenu("Threads") {
             Button("Start a Thread…") { post(.meshvyNewThread) }
                 .keyboardShortcut(.newThread)

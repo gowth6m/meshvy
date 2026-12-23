@@ -17,6 +17,7 @@ import SwiftUI
 ///
 /// Add `-meshvy.theme light` or `dark` to pick the theme for one run: an
 /// argument of that form overrides the saved setting without changing it.
+/// `-meshvy.textScale 1.4` does the same for the text size (0.8 to 1.4).
 /// `--sidebar-closed` draws the window with its sidebar closed.
 @MainActor
 enum DevTools {

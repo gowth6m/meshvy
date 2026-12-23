@@ -163,7 +163,7 @@ private struct MemoryRow: View {
         } label: {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: entry.name == MemoryStore.index ? "list.bullet.rectangle" : "doc.text")
-                    .font(.system(size: 12))
+                    .font(Theme.ui(12))
                     .foregroundStyle(Theme.textTertiary)
                     .frame(width: 20)
                     .padding(.top, 1)

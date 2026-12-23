@@ -132,7 +132,7 @@ struct SidebarToggle: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "sidebar.left")
-                .font(.system(size: 14, weight: .regular))
+                .font(Theme.ui(14, .regular))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())

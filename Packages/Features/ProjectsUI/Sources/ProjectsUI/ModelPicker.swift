@@ -20,7 +20,7 @@ struct ModelMenu: View {
                 if let via = ModelBadge.via(current) {
                     Text(via).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                 }
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.textTertiary)
+                Image(systemName: "chevron.down").font(Theme.ui(8, .bold)).foregroundStyle(Theme.textTertiary)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
@@ -151,7 +151,7 @@ struct ModelPicker: View {
                 }
                 Spacer()
                 if selected {
-                    Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accent)
+                    Image(systemName: "checkmark").font(Theme.ui(10, .bold)).foregroundStyle(Theme.accent)
                 }
             }
             .padding(.horizontal, 8)
