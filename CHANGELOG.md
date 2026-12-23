@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
 - **Project settings, rebuilt.** One window with a page for each part of a
   project, and every change saves as you make it:
   - **General**: name and icon, project instructions (up to 32,768
