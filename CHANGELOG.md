@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-23
+
 - **Answer questions from the project chat.** Threads waiting on you now
   show above the project chat's message box, one at a time with ‹ › to step
   through them. A thread's question shows its options, so one click answers
