@@ -13,6 +13,9 @@ public struct Wake: Hashable, Sendable {
         case relay
         /// The person answered a decision card this conversation posted.
         case decision
+        /// Something the person did to this thread's pull request in Meshvy,
+        /// such as pressing Merge.
+        case pullRequest
     }
 
     public var kind: Kind
@@ -68,6 +71,8 @@ public struct Wake: Hashable, Sendable {
                 return "<message from=\"person\" trust=\"principal\" time=\"\(time)\">\n\(body)\n</message>"
             case .decision:
                 return "<decision-answered from=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</decision-answered>"
+            case .pullRequest:
+                return "<pull-request-event by=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</pull-request-event>"
             case .spawn:
                 var out = "<task from=\"coordinator\" trust=\"relay\" time=\"\(time)\">\n\(wake.text)\n</task>"
                 for words in wake.cited {

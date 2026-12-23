@@ -34,7 +34,13 @@ public enum Demo {
                             update: .ready),
             ],
             checklist: "Add Apple Pay to checkout\n\n✓ Read the payment step\n✓ Add the Apple Pay button and session\n✓ Tests for the new flow\n✓ Open the PR",
-            folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12"
+            folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12",
+            pullRequests: [
+                PullRequest(url: "https://github.com/acme/shop-web/pull/212", number: 212,
+                            title: "feat: Apple Pay in checkout", branch: "meshvy/add-apple-pay-ab12", base: "main",
+                            state: .open, checks: .passing,
+                            folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12", updatedAt: now),
+            ]
         )
         let audit = Conversation(
             id: "t-audit",

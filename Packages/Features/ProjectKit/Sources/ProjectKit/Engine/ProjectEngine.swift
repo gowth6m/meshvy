@@ -30,6 +30,7 @@ public actor ProjectEngine {
     private let runtimes: RuntimeFactory
     private let memory: MemoryStore
     private let folders: ThreadFolderProvider
+    private let pullRequests: PullRequestService
     private let store: ProjectStore?
     private let clock: @Sendable () -> Date
 
@@ -50,6 +51,7 @@ public actor ProjectEngine {
         runtimes: RuntimeFactory,
         memory: MemoryStore,
         folders: ThreadFolderProvider = SharedFolder(),
+        pullRequests: PullRequestService = GitHubPullRequests(),
         store: ProjectStore? = nil,
         attachments: String? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
@@ -59,6 +61,7 @@ public actor ProjectEngine {
         self.runtimes = runtimes
         self.memory = memory
         self.folders = folders
+        self.pullRequests = pullRequests
         self.store = store
         self.clock = clock
     }
@@ -181,8 +184,9 @@ public actor ProjectEngine {
         }
     }
 
-    /// The person picks an option on a decision card.
-    public func answer(decision messageID: String, in id: String, option: Int) {
+    /// The person picks an option on a decision card. On a merge card, the
+    /// first option merges the pull request before the thread hears back.
+    public func answer(decision messageID: String, in id: String, option: Int) async {
         guard let message = state.conversation(id)?.messages.first(where: { $0.id == messageID }),
               var decision = message.decision, decision.chosen == nil,
               decision.options.indices.contains(option) else { return }
@@ -194,7 +198,63 @@ public actor ProjectEngine {
         }
         changed(id)
         let label = decision.options[option].label
-        deliver(Wake(kind: .decision, at: clock(), text: "Chose \"\(label)\" on \"\(decision.question)\"."), to: id)
+        var text = "Chose \"\(label)\" on \"\(decision.question)\"."
+        if let ask = decision.merge, option == 0 {
+            text += " " + (await merge(ask.url, method: ask.method, in: id))
+        }
+        deliver(Wake(kind: .decision, at: clock(), text: text), to: id)
+    }
+
+    // MARK: - Pull requests
+
+    /// The person presses Merge on a thread's pull request. The outcome shows
+    /// in the thread, and the thread is woken to wrap up.
+    public func mergePullRequest(_ url: String, in id: String, method: MergeMethod = .squash) async {
+        let outcome = await merge(url, method: method, in: id)
+        note(outcome, in: id)
+        save()
+        deliver(Wake(kind: .pullRequest, at: clock(), text: "The person pressed Merge in Meshvy. \(outcome)"), to: id)
+    }
+
+    /// Reads the state and checks of a thread's open pull requests again.
+    public func refreshPullRequests(in id: String) async {
+        guard let open = state.conversation(id)?.pullRequests.filter(\.isOpen), !open.isEmpty else { return }
+        for pullRequest in open {
+            if let fresh = try? await pullRequests.status(of: pullRequest) { record(fresh, in: id) }
+        }
+        save()
+    }
+
+    /// Merges and records the result; returns a line saying what happened.
+    private func merge(_ url: String, method: MergeMethod, in id: String) async -> String {
+        guard let pullRequest = state.conversation(id)?.pullRequests.first(where: { $0.url == url }) else {
+            return "That pull request isn't one of this thread's."
+        }
+        guard pullRequest.isOpen else { return "Pull request #\(pullRequest.number) is already \(pullRequest.state.title.lowercased())." }
+        do {
+            let merged = try await pullRequests.merge(pullRequest, method: method)
+            record(merged, in: id)
+            return merged.state == .merged
+                ? "Merged pull request #\(merged.number) into \(merged.base)."
+                : "Asked GitHub to merge #\(merged.number); it is \(merged.state.title.lowercased()) for now (it may be waiting on checks or a merge queue)."
+        } catch {
+            return "Could not merge #\(pullRequest.number): \(Self.message(error))"
+        }
+    }
+
+    private func record(_ pullRequest: PullRequest, in id: String) {
+        state.update(id) { conversation in
+            if let index = conversation.pullRequests.firstIndex(where: { $0.url == pullRequest.url }) {
+                conversation.pullRequests[index] = pullRequest
+            } else {
+                conversation.pullRequests.append(pullRequest)
+            }
+        }
+        changed(id)
+    }
+
+    static func message(_ error: Error) -> String {
+        (error as? ToolInputError)?.message ?? String(describing: error)
     }
 
     /// Stops a running turn. The person's queued messages are taken back and
@@ -401,8 +461,9 @@ public actor ProjectEngine {
 
             case "list_threads":
                 guard !state.threads.isEmpty else { return ToolOutput("No threads yet.") }
-                return ToolOutput(state.threads.map {
-                    "\($0.id) \"\($0.title)\": \((threadState($0.id) ?? .idle).title), \($0.model.spec)"
+                return ToolOutput(state.threads.map { thread in
+                    let prs = thread.pullRequests.map { " · PR #\($0.number) \($0.state.title.lowercased())" }.joined()
+                    return "\(thread.id) \"\(thread.title)\": \((threadState(thread.id) ?? .idle).title), \(thread.model.spec)\(prs)"
                 }.joined(separator: "\n"))
 
             case "read_thread":
@@ -432,6 +493,17 @@ public actor ProjectEngine {
                 state.update(id) { $0.resolvedAt = resolved ? now : nil }
                 changed(id)
                 return ToolOutput(resolved ? "Resolved." : "Reopened.")
+
+            case "open_pull_request" where !conversation.isCoordinator:
+                return try await openPullRequest(input, in: conversation)
+
+            case "pull_request_status" where !conversation.isCoordinator:
+                await refreshPullRequests(in: id)
+                let all = state.conversation(id)?.pullRequests ?? []
+                return ToolOutput(all.isEmpty ? "You haven't opened a pull request." : all.map(\.summary).joined(separator: "\n"))
+
+            case "merge_pull_request" where !conversation.isCoordinator:
+                return try askToMerge(input, in: conversation)
 
             case "message_coordinator" where !conversation.isCoordinator:
                 let text: String = try input.required("text")
@@ -555,6 +627,75 @@ public actor ProjectEngine {
         let lastPerson = state.coordinator.messages.last { $0.author.kind == .person }?.text
         deliver(Wake(kind: .spawn, at: now, text: task, from: coordinatorAuthor, cited: lastPerson.map { [$0] } ?? []), to: id)
         return ToolOutput("Started thread \(id) \"\(title)\" on \(model.spec).")
+    }
+
+    private func openPullRequest(_ input: JSONValue, in conversation: Conversation) async throws -> ToolOutput {
+        guard let root = conversation.folder else { throw ToolInputError("You have no folder, so there is no branch to open a pull request from.") }
+        let title: String = try input.required("title")
+        let body = input["body"]?.string ?? ""
+        let folder = try Self.checkout(in: root, repository: input["repository"]?.string)
+        let opened = try await pullRequests.open(
+            folder: folder, title: title, body: body,
+            base: input["base"]?.string, draft: input["draft"]?.bool ?? false)
+        record(opened, in: conversation.id)
+        save()
+        return ToolOutput("Pushed \(opened.branch) and opened \(opened.summary). It shows on your thread; link it in your reply.")
+    }
+
+    /// The git checkout to push: the thread's folder, or the named repository
+    /// inside it when the project has several.
+    static func checkout(in root: String, repository: String?) throws -> String {
+        let files = FileManager.default
+        if let repository, !repository.isEmpty {
+            let name = (repository as NSString).lastPathComponent
+            let path = (root as NSString).appendingPathComponent(name)
+            guard files.fileExists(atPath: path + "/.git") else { throw ToolInputError("\(name) is not a repository in your folder.") }
+            return path
+        }
+        if files.fileExists(atPath: root + "/.git") { return root }
+        let repositories = ((try? files.contentsOfDirectory(atPath: root)) ?? [])
+            .filter { files.fileExists(atPath: (root as NSString).appendingPathComponent($0) + "/.git") }
+            .sorted()
+        if repositories.count == 1 { return (root as NSString).appendingPathComponent(repositories[0]) }
+        guard !repositories.isEmpty else { throw ToolInputError("Your folder isn't a git repository.") }
+        throw ToolInputError("Your folder holds several repositories (\(repositories.joined(separator: ", "))). Name one in repository.")
+    }
+
+    /// Puts a merge card in front of the person. Only their pick merges.
+    private func askToMerge(_ input: JSONValue, in conversation: Conversation) throws -> ToolOutput {
+        let open = conversation.pullRequests.filter(\.isOpen)
+        let pullRequest: PullRequest
+        if let number = input["number"]?.int {
+            guard let match = conversation.pullRequests.first(where: { $0.number == number }) else {
+                throw ToolInputError("#\(number) isn't one of your pull requests.")
+            }
+            guard match.isOpen else { throw ToolInputError("#\(number) is already \(match.state.title.lowercased()).") }
+            pullRequest = match
+        } else if open.count == 1 {
+            pullRequest = open[0]
+        } else {
+            throw ToolInputError(open.isEmpty ? "You have no open pull request." : "Name the pull request to merge in number.")
+        }
+        let method = input["method"]?.string.flatMap(MergeMethod.init(rawValue:)) ?? .squash
+        let verb = method == .merge ? "Merges" : method == .rebase ? "Rebases and merges" : "Squash-merges"
+        let decision = Decision(
+            question: "Merge pull request #\(pullRequest.number) into \(pullRequest.base)?",
+            options: [
+                .init(label: "Merge", consequence: "\(verb) \"\(pullRequest.title)\" into \(pullRequest.base) on GitHub now."),
+                .init(label: "Not yet", consequence: "Leaves the pull request open, and the thread hears you want to wait."),
+            ],
+            recommended: 0,
+            reason: input["reason"]?.string ?? "\(pullRequest.checks.title).",
+            merge: MergeAsk(url: pullRequest.url, method: method)
+        )
+        let now = clock()
+        let author = author(for: conversation.id)
+        state.update(conversation.id) {
+            $0.messages.append(ChatMessage(at: now, author: author, kind: .decision, text: decision.question, update: .ready, decision: decision))
+        }
+        replied.insert(conversation.id)
+        changed(conversation.id)
+        return ToolOutput("The merge card is posted. Meshvy merges only if the person picks Merge, and the answer arrives as a new turn.")
     }
 
     private func messageThread(_ input: JSONValue) throws -> ToolOutput {

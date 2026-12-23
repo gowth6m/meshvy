@@ -143,6 +143,9 @@ struct ActivityLine: View {
         case "post_message": return "Writing"
         case "update_checklist": return "Updating the checklist"
         case "memory_write": return "Saving to memory"
+        case "open_pull_request": return "Opening a pull request"
+        case "pull_request_status": return "Checking the pull request"
+        case "merge_pull_request": return "Asking to merge"
         default: return tool.replacingOccurrences(of: "_", with: " ").capitalized
         }
     }

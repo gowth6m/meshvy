@@ -85,6 +85,8 @@ public final class ProjectsModel {
     public var selectedProjectID: String?
     /// The thread open in the Overview pane, if any.
     public var openThreadID: String?
+    /// Pull requests whose Merge is in flight, by URL.
+    public private(set) var merging: Set<String> = []
     public private(set) var catalog = ModelCatalog()
     public private(set) var refreshingCatalog = false
     public private(set) var installedRuntimes: Set<Runtime> = []
@@ -345,6 +347,32 @@ public final class ProjectsModel {
             } else {
                 await project.engine.setModel(model, for: conversation)
             }
+            await project.refresh()
+        }
+    }
+
+    // MARK: Pull requests
+
+    /// Merges a thread's pull request on GitHub: the person's own Merge press.
+    public func mergePullRequest(_ pullRequest: PullRequest, in thread: String, project: ProjectHandle) {
+        guard !merging.contains(pullRequest.url) else { return }
+        merging.insert(pullRequest.url)
+        Task {
+            await project.engine.mergePullRequest(pullRequest.url, in: thread)
+            await project.refresh()
+            merging.remove(pullRequest.url)
+        }
+    }
+
+    /// Reads a thread's open pull requests again when it is opened, at most
+    /// once a minute.
+    public func refreshPullRequests(in thread: String, project: ProjectHandle) {
+        let stale = project.conversation(thread)?.pullRequests.contains {
+            $0.isOpen && Date().timeIntervalSince($0.updatedAt) > 60
+        } ?? false
+        guard stale else { return }
+        Task {
+            await project.engine.refreshPullRequests(in: thread)
             await project.refresh()
         }
     }
