@@ -80,6 +80,8 @@ public enum Theme {
 
     public static let hairline = dynamic(light: P.lightLine, dark: P.darkLine)
     public static let hairlineStrong = dynamic(light: P.lightLineStrong, dark: P.darkLineStrong)
+    /// The rim of a frosted surface where Liquid Glass is not available.
+    public static let glassEdge = dynamic(light: 0x000000, dark: 0xFFFFFF, opacity: 0.1)
 
     /// Translucent fills for hover, selection and chips, so they work on any surface.
     public static let fillSubtle = dynamic(light: P.lightFill, dark: P.darkFill, opacity: 0.04)

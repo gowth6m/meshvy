@@ -9,6 +9,7 @@ import SwiftUI
 ///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
 ///     Meshvy --snapshot out.png [--thread ID] [--page projects|plugins]
 ///                                [--panel context|expanded|hidden] [--sidebar-closed]
+///                                [--search QUERY]
 ///                                             the window, on the demo project
 ///     Meshvy --snapshot-settings out.png      the Settings window, on the demo accounts
 ///     Meshvy --snapshot-project-settings out.png [--tab usage]
@@ -17,7 +18,8 @@ import SwiftUI
 ///
 /// Add `-meshvy.theme light` or `dark` to pick the theme for one run: an
 /// argument of that form overrides the saved setting without changing it.
-/// `--sidebar-closed` draws the window with its sidebar closed.
+/// `--sidebar-closed` draws the window with its sidebar closed, and `--search`
+/// with the ⌘K palette open on QUERY (pass "" for the empty palette).
 @MainActor
 enum DevTools {
     static var isRunning: Bool {
@@ -55,7 +57,8 @@ enum DevTools {
             }
             Snapshot.run(to: path, thread: value("--thread", in: arguments),
                          page: value("--page", in: arguments).flatMap(SidebarPage.init(rawValue:)) ?? .project,
-                         panel: value("--panel", in: arguments))
+                         panel: value("--panel", in: arguments),
+                         search: value("--search", in: arguments))
             return true
         }
         return false
@@ -130,7 +133,8 @@ enum MCPTest {
 /// Draws the window on the demo project and saves it as a PNG.
 @MainActor
 enum Snapshot {
-    static func run(to path: String, thread: String?, page: SidebarPage = .project, panel: String? = nil) {
+    static func run(to path: String, thread: String?, page: SidebarPage = .project, panel: String? = nil,
+                    search: String? = nil) {
         let model = AppModel.projects
         model.loadDemo(Demo.projects(), busy: Demo.busy, queued: Demo.queued)
         model.openThreadID = thread
@@ -147,6 +151,9 @@ enum Snapshot {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             MainActor.assumeIsolated {
                 NSApp.windows.first { $0.isVisible }?.setContentSize(NSSize(width: 1440, height: 900))
+                if let search {
+                    NotificationCenter.default.post(name: .meshvySearch, object: search)
+                }
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {

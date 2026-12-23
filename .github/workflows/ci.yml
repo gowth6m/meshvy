@@ -7,7 +7,9 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    # macOS 26 with Xcode 26: the SDK that has Liquid Glass. The app still
+    # targets macOS 14; an older SDK just compiles the frosted fallback.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
@@ -78,6 +80,8 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/sidebar-closed-$theme.png" -meshvy.theme "$theme" --sidebar-closed
             "$BIN" --snapshot "$RUNNER_TEMP/context-$theme.png" --panel context -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/panel-expanded-$theme.png" --panel expanded -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/search-$theme.png" --search "" -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/search-query-$theme.png" --search "api" -meshvy.theme "$theme"
             "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$theme.png" -meshvy.theme "$theme"
             "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -meshvy.theme "$theme"
             for tab in general notifications memory environment usage advanced; do
