@@ -41,24 +41,29 @@ struct ChatView: View {
                     withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("activity", anchor: .bottom) }
                 }
                 .onAppear { proxy.scrollTo("activity", anchor: .bottom) }
-            }
-            Composer(draft: $draft, attachments: $attachments,
-                     placeholder: running ? "Queue a message for the next turn…" : placeholder,
-                     running: running,
-                     send: {
-                         model.send(draft, attachments: attachments, in: project, to: conversationID)
-                         draft = ""
-                         attachments = []
-                     },
-                     stop: { model.stop(conversationID, in: project) { putBack($0) } }) {
-                if let current = conversation?.model {
-                    ModelMenu(model: model, current: current) { choice in
-                        model.setModel(choice, for: conversationID, in: project)
-                    }
-                }
+                // The box floats on glass and the chat scrolls on under it.
+                .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             }
         }
         .background(Theme.canvas)
+    }
+
+    private var composer: some View {
+        Composer(draft: $draft, attachments: $attachments,
+                 placeholder: running ? "Queue a message for the next turn…" : placeholder,
+                 running: running,
+                 send: {
+                     model.send(draft, attachments: attachments, in: project, to: conversationID)
+                     draft = ""
+                     attachments = []
+                 },
+                 stop: { model.stop(conversationID, in: project) { putBack($0) } }) {
+            if let current = conversation?.model {
+                ModelMenu(model: model, current: current) { choice in
+                    model.setModel(choice, for: conversationID, in: project)
+                }
+            }
+        }
     }
 
     /// Messages taken back from the queue go back into the box, as in Claude.
@@ -130,7 +135,7 @@ struct Composer<Accessory: View>: View {
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
                     .focused($focused)
-                    .frame(minHeight: 22, maxHeight: 180)
+                    .frame(minHeight: Theme.scaled(22), maxHeight: 180)
                     .fixedSize(horizontal: false, vertical: true)
                     .onKeyPress(.return, phases: .down, action: handleReturn)
             }
@@ -152,11 +157,12 @@ struct Composer<Accessory: View>: View {
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(dropTargeted ? Theme.accent : Theme.hairlineStrong, lineWidth: dropTargeted ? 1.5 : 0.75)
-        )
+        .glassSurface(cornerRadius: 18)
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5)
+            }
+        }
         .dropDestination(for: URL.self) { urls, _ in
             add(urls.filter(\.isFileURL).map(\.path))
             return true
@@ -221,7 +227,7 @@ private struct IconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, .medium))
                 .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
                 .frame(width: 28, height: 28)
                 .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Theme.fill : Color.clear))
@@ -252,7 +258,7 @@ struct AttachmentChip: View {
                 .frame(maxWidth: 200, alignment: .leading)
             if let remove {
                 Button(action: remove) {
-                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.textTertiary)
+                    Image(systemName: "xmark").font(Theme.ui(8, .bold)).foregroundStyle(Theme.textTertiary)
                 }
                 .pointingHandCursor()
                 .buttonStyle(.plain)
@@ -278,7 +284,7 @@ private struct RoundButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 12, weight: .bold))
+                .font(Theme.ui(12, .bold))
                 .foregroundStyle(enabled ? Theme.onAccent : Theme.textTertiary)
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(enabled ? Theme.accent : Theme.fill))
@@ -410,7 +416,7 @@ private struct ThreadChip: View {
                 StateDot(state: project.threadState(threadID))
                 Text(thread?.title ?? title).font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary)
                 if let model = thread?.model { ModelBadge(model: model, compact: true) }
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.textTertiary)
+                Image(systemName: "chevron.right").font(Theme.ui(9, .bold)).foregroundStyle(Theme.textTertiary)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)

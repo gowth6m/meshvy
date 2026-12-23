@@ -33,12 +33,13 @@ struct NewProjectSheet: View {
                 Button {
                     dismiss()
                 } label: {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.textSecondary)
+                    Image(systemName: "xmark").font(Theme.ui(13, .medium)).foregroundStyle(Theme.textSecondary)
                         .frame(width: 24, height: 24).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .pointingHandCursor()
                 .keyboardShortcut(.cancelAction)
+                .help("Close (esc)")
             }
             .padding(.bottom, 18)
 
@@ -114,7 +115,7 @@ struct NewProjectSheet: View {
                     Button("Add Folders…") { choose(directories: true) }
                     Button("Add Files…") { choose(directories: false) }
                 } label: {
-                    Image(systemName: "plus").font(.system(size: 14, weight: .regular)).foregroundStyle(Theme.textSecondary)
+                    Image(systemName: "plus").font(Theme.ui(14, .regular)).foregroundStyle(Theme.textSecondary)
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -160,16 +161,17 @@ struct NewProjectSheet: View {
 
     private func contextRow(_ path: String, icon: String, remove: @escaping () -> Void) -> some View {
         HStack(spacing: 9) {
-            Image(systemName: icon).font(.system(size: 12)).foregroundStyle(Theme.textTertiary).frame(width: 16)
+            Image(systemName: icon).font(Theme.ui(12)).foregroundStyle(Theme.textTertiary).frame(width: 16)
             Text(GitRepository.display(path)).font(Theme.ui(12.5)).foregroundStyle(Theme.textPrimary)
                 .lineLimit(1).truncationMode(.middle).help(path)
             Spacer()
             Button(action: remove) {
-                Image(systemName: "xmark").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textSecondary)
+                Image(systemName: "xmark").font(Theme.ui(11, .medium)).foregroundStyle(Theme.textSecondary)
                     .frame(width: 20, height: 20).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .pointingHandCursor()
+            .help("Remove")
         }
     }
 
@@ -259,7 +261,7 @@ struct ProjectIconButton: View {
                         open = false
                     } label: {
                         Image(systemName: choice)
-                            .font(.system(size: 14))
+                            .font(Theme.ui(14))
                             .foregroundStyle(choice == icon ? Theme.onAccent : Theme.textSecondary)
                             .frame(width: 32, height: 32)
                             .background(RoundedRectangle(cornerRadius: 7).fill(choice == icon ? Theme.accent : Theme.fillSubtle))

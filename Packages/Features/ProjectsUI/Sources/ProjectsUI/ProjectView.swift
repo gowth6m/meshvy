@@ -76,7 +76,7 @@ struct ProjectView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(Theme.ui(13, .medium))
                     .foregroundStyle(Theme.textSecondary)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
@@ -91,9 +91,9 @@ struct ProjectView: View {
                 activity: project.activities[Conversation.coordinatorID],
                 running: project.busy.contains(Conversation.coordinatorID)
             )
-            PanelIconButton(systemName: "gearshape", help: "Project settings") { openSettings(.general) }
+            PanelIconButton(systemName: "gearshape", help: AppShortcut.projectSettings.help("Project settings")) { openSettings(.general) }
             if model.panelLayout == .hidden {
-                PanelIconButton(systemName: "sidebar.right", help: "Show threads and context") {
+                PanelIconButton(systemName: "sidebar.right", help: AppShortcut.togglePanel.help("Show threads and context")) {
                     withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .split }
                 }
             }

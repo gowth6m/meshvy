@@ -33,7 +33,6 @@ struct OverviewPane: View {
 private struct PanelHeader: View {
     var model: ProjectsModel
     var project: ProjectHandle
-    @State private var newThread = false
     @Environment(\.titlebarInset) private var titlebarInset
 
     var body: some View {
@@ -48,10 +47,13 @@ private struct PanelHeader: View {
                 model.openThreadID = nil
                 model.panelTab = .context
             }
-            PanelIconButton(systemName: "plus", help: "Start a thread") { newThread = true }
-                .popover(isPresented: $newThread, arrowEdge: .bottom) {
-                    NewThreadPopover(model: model, project: project) { newThread = false }
-                }
+            PanelIconButton(systemName: "plus", help: AppShortcut.newThread.help("Start a thread")) {
+                model.startingThread = true
+            }
+            .popover(isPresented: Binding(get: { model.startingThread }, set: { model.startingThread = $0 }),
+                     arrowEdge: .bottom) {
+                NewThreadPopover(model: model, project: project) { model.startingThread = false }
+            }
                 .padding(.leading, 2)
             Spacer(minLength: 8)
             PanelControls(model: model)
@@ -76,7 +78,7 @@ private struct PanelTabButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 12, weight: .medium))
+                Image(systemName: icon).font(Theme.ui(12, .medium))
                 Text(title).font(Theme.ui(12.5, selected ? .semibold : .medium))
             }
             .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
@@ -109,7 +111,7 @@ struct PanelIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, .medium))
                 .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
                 .frame(width: 28, height: 28)
                 .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Theme.fill : .clear))
@@ -132,11 +134,11 @@ struct PanelControls: View {
             let expanded = model.panelLayout == .expanded
             PanelIconButton(
                 systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                help: expanded ? "Show the project chat beside it" : "Expand"
+                help: expanded ? "Show the project chat beside it" : "Expand over the chat"
             ) {
                 withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = expanded ? .split : .expanded }
             }
-            PanelIconButton(systemName: "sidebar.right", help: "Close panel") {
+            PanelIconButton(systemName: "sidebar.right", help: AppShortcut.togglePanel.help("Close panel")) {
                 withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .hidden }
             }
         }
@@ -232,7 +234,7 @@ private struct ThreadsTab: View {
                                 HStack(spacing: 5) {
                                     Text("Resolved · \(resolved.threads.count)")
                                     Image(systemName: "chevron.right")
-                                        .font(.system(size: 9, weight: .semibold))
+                                        .font(Theme.ui(9, .semibold))
                                         .rotationEffect(.degrees(showResolved || filtering ? 90 : 0))
                                 }
                                 .font(Theme.ui(12.5, .medium))
@@ -264,13 +266,13 @@ private struct ThreadsTab: View {
     private var searchBar: some View {
         HStack(spacing: 6) {
             HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Theme.textTertiary)
+                Image(systemName: "magnifyingglass").font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
                 TextField("Search threads", text: $query)
                     .textFieldStyle(.plain)
                     .font(Theme.ui(12.5))
                 if !query.isEmpty {
                     Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                        Image(systemName: "xmark.circle.fill").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                     }
                     .buttonStyle(.plain)
                     .pointingHandCursor()
@@ -317,7 +319,7 @@ private struct ThreadsTab: View {
             }
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, .medium))
                 .foregroundStyle(stateFilter != nil || modelFilter != nil ? Theme.accent : Theme.textSecondary)
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
@@ -485,6 +487,7 @@ struct ThreadView: View {
                     .pointingHandCursor()
                     .menuStyle(.borderlessButton)
                     .fixedSize()
+                    .help("Thread menu")
                 }
                 .padding(.horizontal, 14)
                 .frame(height: 38)
@@ -540,7 +543,7 @@ struct PullRequestRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Image(systemName: Self.icon(pullRequest.state))
-                .font(.system(size: 12, weight: .semibold))
+                .font(Theme.ui(12, .semibold))
                 .foregroundStyle(PullRequestBadge.color(pullRequest.state))
                 .frame(width: 14)
             VStack(alignment: .leading, spacing: 2) {
@@ -608,7 +611,7 @@ struct PullRequestBadge: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: PullRequestRow.icon(pullRequest.state)).font(.system(size: 9, weight: .semibold))
+            Image(systemName: PullRequestRow.icon(pullRequest.state)).font(Theme.ui(9, .semibold))
             Text("#\(pullRequest.number)").font(Theme.ui(10.5, .medium))
         }
         .foregroundStyle(Self.color(pullRequest.state))

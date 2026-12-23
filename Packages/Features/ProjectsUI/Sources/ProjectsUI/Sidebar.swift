@@ -21,11 +21,11 @@ struct Sidebar: View {
             .background(WindowDragArea())
 
             VStack(spacing: 1) {
-                NavRow(icon: "plus", title: "New project", shortcut: "⇧⌘N", action: newProject)
-                NavRow(icon: "magnifyingglass", title: "Search", shortcut: "⌘K", action: search)
+                NavRow(icon: "plus", title: "New project", shortcut: AppShortcut.newProject.label, action: newProject)
+                NavRow(icon: "magnifyingglass", title: "Search", shortcut: AppShortcut.search.label, action: search)
                 NavRow(icon: "folder", title: "Projects", selected: model.page == .projects) { model.page = .projects }
                 NavRow(icon: "puzzlepiece.extension", title: "Plugins", selected: model.page == .plugins) { model.page = .plugins }
-                NavRow(icon: "gearshape", title: "Settings", shortcut: "⌘,") { openSettings() }
+                NavRow(icon: "gearshape", title: "Settings", shortcut: AppShortcut.settings.label) { openSettings() }
             }
             .padding(.horizontal, 8)
             .padding(.top, 2)
@@ -51,7 +51,7 @@ struct Sidebar: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.chrome)
+        .sidebarGlass()
     }
 }
 
@@ -68,7 +68,7 @@ private struct NavRow: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .regular))
+                    .font(Theme.ui(13, .regular))
                     .frame(width: 18)
                     .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
                 Text(title)

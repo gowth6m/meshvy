@@ -75,7 +75,7 @@ struct ArtifactsSection: View {
                     HStack(spacing: 4) {
                         Text("Artifacts")
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(Theme.ui(9, .semibold))
                             .rotationEffect(.degrees(expanded ? 0 : -90))
                     }
                     .font(Theme.ui(12.5, .medium))
@@ -96,7 +96,7 @@ struct ArtifactsSection: View {
                 }
             }
             .sheet(isPresented: $showAll) {
-                AllArtifactsSheet(model: model, project: project, artifacts: artifacts)
+                AllArtifactsSheet(model: model, project: project, artifacts: artifacts).closesOnOutsideClick()
             }
         }
     }
@@ -122,7 +122,7 @@ private struct ArtifactCard: View {
                     Text(artifact.date.shortAge).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                 }
                 .padding(.horizontal, 9)
-                .frame(height: 32)
+                .frame(height: Theme.scaled(32))
             }
             .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 9))
@@ -158,17 +158,17 @@ private struct ArtifactPreview: View {
                 page {
                     HStack(spacing: 4) {
                         Image(systemName: PullRequestRow.icon(pullRequest.state)).font(.system(size: 8, weight: .bold))
-                        Text("#\(pullRequest.number)").font(Theme.ui(8.5, .semibold))
-                        Text(pullRequest.state.title).font(Theme.ui(8))
+                        Text("#\(pullRequest.number)").font(Self.fixed(8.5, .semibold))
+                        Text(pullRequest.state.title).font(Self.fixed(8))
                     }
                     .foregroundStyle(PullRequestBadge.color(pullRequest.state))
-                    Text(pullRequest.title).font(Theme.ui(9, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(2)
+                    Text(pullRequest.title).font(Self.fixed(9, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(2)
                     HStack(spacing: 4) {
                         Text("+\(pullRequest.additions)").foregroundStyle(Theme.clean)
                         Text("−\(pullRequest.deletions)").foregroundStyle(Theme.danger)
                         Text(pullRequest.branch).foregroundStyle(Theme.textTertiary).lineLimit(1).truncationMode(.middle)
                     }
-                    .font(Theme.mono(7.5))
+                    .font(.system(size: 7.5, design: .monospaced))
                 }
             case .file(let path):
                 if let thumbnail {
@@ -181,6 +181,12 @@ private struct ArtifactPreview: View {
             }
         }
         .task(id: artifact.id) { await loadThumbnail() }
+    }
+
+    /// The thumbnail is a picture of a page, so its type stays the same size
+    /// whatever the text size, like the page's own box.
+    private static func fixed(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight)
     }
 
     /// A small white sheet rising from the bottom of the preview.
@@ -218,7 +224,7 @@ private struct ViewAllCard: View {
                 Text("\(count)").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 102)
+            .frame(height: 70 + Theme.scaled(32)) // as tall as an ArtifactCard
             .background(RoundedRectangle(cornerRadius: 9).fill(hovering ? Theme.fill : .clear))
             .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.hairline, lineWidth: 0.75))
             .contentShape(Rectangle())
@@ -318,7 +324,7 @@ private struct ArtifactListRow: View {
         switch artifact.kind {
         case .pullRequest(let pullRequest):
             Image(systemName: PullRequestRow.icon(pullRequest.state))
-                .font(.system(size: 13, weight: .semibold))
+                .font(Theme.ui(13, .semibold))
                 .foregroundStyle(PullRequestBadge.color(pullRequest.state))
         case .file(let path):
             Image(nsImage: NSWorkspace.shared.icon(forFile: (path as NSString).expandingTildeInPath)).resizable()

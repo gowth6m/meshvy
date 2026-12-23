@@ -123,7 +123,9 @@ jobs:
   release:
     needs: plan
     if: needs.plan.outputs.build == 'true'
-    runs-on: macos-15
+    # The Xcode 26 SDK, so the shipped app draws Liquid Glass on macOS 26.
+    # It still runs on macOS 14 and 15. Keep in step with ci.yml.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         with:

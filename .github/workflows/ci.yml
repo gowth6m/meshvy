@@ -7,7 +7,9 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    # macOS 26 with Xcode 26: the SDK that has Liquid Glass. The app still
+    # targets macOS 14; an older SDK just compiles the frosted fallback.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
@@ -78,12 +80,21 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/sidebar-closed-$theme.png" -meshvy.theme "$theme" --sidebar-closed
             "$BIN" --snapshot "$RUNNER_TEMP/context-$theme.png" --panel context -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/panel-expanded-$theme.png" --panel expanded -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/search-$theme.png" --search "" -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/search-query-$theme.png" --search "api" -meshvy.theme "$theme"
             "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$theme.png" -meshvy.theme "$theme"
             "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -meshvy.theme "$theme"
             for tab in general notifications memory environment usage advanced; do
               "$BIN" --snapshot-project-settings "$RUNNER_TEMP/project-settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
             done
           done
+
+          # The same window at the smallest and largest text sizes.
+          for scale in 0.8 1.4; do
+            "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-project.png" -meshvy.theme light -meshvy.textScale "$scale"
+            "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-thread.png" --thread t-audit -meshvy.theme light -meshvy.textScale "$scale"
+          done
+          "$BIN" --snapshot-settings "$RUNNER_TEMP/text-1.4-settings.png" -meshvy.theme dark -meshvy.textScale 1.4
 
       - name: Upload the snapshots
         if: always()

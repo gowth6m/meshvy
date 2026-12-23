@@ -236,14 +236,45 @@ public final class UpdateService {
                     try Self.verify(archive: archive, against: expected)
                 }
                 let staged = try Self.unpack(archive)
+                try? FileManager.default.removeItem(at: archive)
                 try Self.validate(staged)
                 try Self.scheduleSwap(staged: staged, destination: destination)
                 state = .readyToRestart
+                // Hand focus to the copy that is about to launch. Under
+                // cooperative activation a freshly launched app may not bring
+                // itself forward, so without this the new window opened behind
+                // whatever was frontmost (a full-screen app, say) and the
+                // update looked like it had quit and never come back.
+                UserDefaults.standard.set(Date(), forKey: Self.relaunchKey)
+                if let bundleID = Bundle.main.bundleIdentifier {
+                    NSApp.yieldActivation(toApplicationWithBundleIdentifier: bundleID)
+                }
                 // The helper waits for this process to exit before swapping.
                 NSApp.terminate(nil)
             } catch {
                 state = .failed(error.localizedDescription)
             }
+        }
+    }
+
+    private static let relaunchKey = "UpdateKit.relaunchRequestedAt"
+
+    /// Call once the app has finished launching. If this launch is the restart
+    /// after an update, bring the app to the front; if the system will not let
+    /// it, bounce the Dock icon until the person switches to it.
+    public static func finishRelaunchIfNeeded() {
+        let defaults = UserDefaults.standard
+        guard let requested = defaults.object(forKey: relaunchKey) as? Date else { return }
+        defaults.removeObject(forKey: relaunchKey)
+        guard Date().timeIntervalSince(requested) < 300 else { return }
+
+        // SwiftUI puts its windows up after didFinishLaunching returns.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            NSApp.activate()
+            NSApp.windows.first { $0.canBecomeMain && $0.isVisible }?.makeKeyAndOrderFront(nil)
+            try? await Task.sleep(for: .milliseconds(1200))
+            if !NSApp.isActive { NSApp.requestUserAttention(.criticalRequest) }
         }
     }
 
@@ -402,40 +433,104 @@ public final class UpdateService {
         }
     }
 
+    /// Where the install helper writes what it did, so a failed update can be
+    /// diagnosed after the fact.
+    public nonisolated static var installLogURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/Meshvy/update.log")
+    }
+
     /// A running bundle cannot replace itself, so a detached helper waits for
-    /// this process to exit, swaps the two, and relaunches. It restores the old
-    /// bundle if the swap fails, so a failed update never leaves nothing
-    /// installed.
+    /// this process to exit, swaps the two, and relaunches.
+    ///
+    /// Whatever happens, the helper ends by opening an app: the new one if the
+    /// swap worked, the old one if it did not. It used to give up silently when
+    /// it could not move the old bundle aside, so the app quit and never came
+    /// back. It also checks that the relaunch took, because `open` straight
+    /// after the old process exits can be swallowed while Launch Services still
+    /// has the old instance registered.
+    ///
+    /// The helper is started in the background of a throwaway shell so it is
+    /// not this process's child, and everything it does goes to `update.log`.
     private nonisolated static func scheduleSwap(staged: URL, destination: URL) throws {
-        let script = """
+        let script = #"""
         #!/bin/sh
         PID="$1"; DEST="$2"; STAGED="$3"
+        trap '' HUP
+        say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
+        LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+
+        running() { pgrep -f "$DEST/Contents/MacOS/Meshvy" >/dev/null 2>&1; }
+        relaunch() {
+          [ -x "$LSREGISTER" ] && "$LSREGISTER" -f "$DEST" >/dev/null 2>&1
+          for attempt in 1 2 3 4 5; do
+            say "opening $DEST (attempt $attempt)"
+            if [ "$attempt" -le 2 ]; then open "$DEST"; else open -n "$DEST"; fi
+            n=0
+            while [ "$n" -lt 20 ]; do
+              if running; then say "relaunched"; return 0; fi
+              sleep 0.5; n=$((n+1))
+            done
+          done
+          say "could not relaunch $DEST"
+          return 1
+        }
+
+        say "update: waiting for pid $PID to exit; installing $STAGED over $DEST"
         n=0
-        while kill -0 "$PID" 2>/dev/null && [ "$n" -lt 600 ]; do sleep 0.2; n=$((n+1)); done
+        while kill -0 "$PID" 2>/dev/null; do
+          if [ "$n" -ge 600 ]; then
+            say "pid $PID still running after 120s; leaving the installed app alone"
+            exit 1
+          fi
+          sleep 0.2; n=$((n+1))
+        done
+        sleep 0.5
+
         BACKUP="$DEST.meshvy-previous"
         rm -rf "$BACKUP"
-        if [ -d "$DEST" ] && ! mv "$DEST" "$BACKUP"; then exit 1; fi
+        if [ -d "$DEST" ] && ! mv "$DEST" "$BACKUP"; then
+          say "could not move the old app aside; reopening it unchanged"
+          relaunch
+          exit 1
+        fi
         if ! mv "$STAGED" "$DEST"; then
+          say "could not move the new app into place; restoring the old one"
           [ -d "$BACKUP" ] && mv "$BACKUP" "$DEST"
-          open "$DEST"
+          relaunch
           exit 1
         fi
         xattr -dr com.apple.quarantine "$DEST" 2>/dev/null
         rm -rf "$BACKUP"
-        open "$DEST"
-        """
+        say "installed $(defaults read "$DEST/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)"
+        rm -rf "$(dirname "$STAGED")"
+        relaunch
+        rm -f "$0"
+        """#
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("meshvy-install-\(UUID().uuidString).sh")
         try script.write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
 
+        let log = installLogURL
+        try? FileManager.default.createDirectory(
+            at: log.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+
+        // `sh -c '... &'` exits at once, so the helper is reparented to launchd
+        // instead of living and dying with this app.
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = [
+            "-c", #"nohup /bin/sh "$0" "$1" "$2" "$3" </dev/null >>"$4" 2>&1 &"#,
             url.path, String(ProcessInfo.processInfo.processIdentifier),
-            destination.path, staged.path
+            destination.path, staged.path, log.path
         ]
         try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw Failure.message("Could not start the installer.")
+        }
     }
 
     public enum Failure: LocalizedError {

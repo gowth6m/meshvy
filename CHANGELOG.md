@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
+- **A new Search (⌘K).** It floats over the window on glass instead of
+  opening as a sheet: a field on top, then **Quick actions** with their
+  shortcuts (New project, Next thread waiting on me, Project settings, Toggle
+  sidebar, Settings and more), your **Projects**, and **Recent threads**. The
+  filters along the bottom (All, Projects, Threads, Actions) narrow it, and
+  Tab moves between them. Escape, ⌘K again or a click outside closes it.
+- **Liquid Glass on macOS 26.** The search panel, the message box and error
+  banners are drawn in Apple's Liquid Glass, and the message box now floats
+  over the chat, which scrolls on under it. The sidebar sits on the system
+  sidebar material, so the desktop shows through it faintly as in Apple's
+  own apps. On macOS 14 and 15 the same places use frosted materials.
+- Builds now use Xcode 26 (the `macos-26` runner), which has the Liquid
+  Glass SDK. Meshvy still runs on macOS 14 and later.
 - **A title bar like the Claude and Codex apps.** The Meshvy logo is gone
   from the top of the sidebar. Beside the traffic lights sit the sidebar
   button, then **Back** and **Forward** (⌘[ and ⌘]), which step through the
@@ -9,6 +24,27 @@
   left edge, where the traffic lights were.
 - The lines between the sidebar, the chat and the threads panel light up in
   the accent colour when you hover or drag them.
+- **Install and Restart comes back to the front.** The updated app did
+  relaunch, but it could open behind whatever you were using (a full-screen
+  app, say), so it looked as if it had quit. The old copy now hands focus to
+  the new one, which brings itself forward, or bounces in the Dock if macOS
+  will not let it. The installer also always reopens an app, even when it
+  cannot install (the old version then), checks that the relaunch took, cleans
+  up its temporary files, and writes what it did to
+  `~/Library/Logs/Meshvy/update.log`.
+- **⌘B opens and closes the sidebar**, as in Claude and Codex (it was ⌃⌘S).
+  More shortcuts: ⌥⌘B shows or hides the Threads and Context panel, ⌘T
+  starts a thread, ⌘1 to ⌘9 open your recent projects, and ⌘/ lists every
+  shortcut (Help > Keyboard Shortcuts).
+- **Every icon button has a tooltip.** Hover one to see what it does, with
+  its shortcut where it has one.
+- **Click outside a dialog to close it.** New project, Search, Project
+  settings, Keyboard shortcuts, the update window and All artifacts now close
+  when you click the window behind them, or press Escape.
+- **Text size.** Settings ▸ Appearance has a Text size slider, from 80% to
+  140%, that scales every bit of text in the app as you drag it. View ▸ Make
+  Text Bigger (⌘+), Make Text Smaller (⌘−) and Actual Text Size (⌘0) do the
+  same from the keyboard. The size is remembered.
 
 ## [1.2.0] - 2026-12-23
 
