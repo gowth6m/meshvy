@@ -167,3 +167,15 @@ public struct StandardRuntimes: RuntimeFactory {
         }
     }
 }
+
+/// A running turn, for the live line under the chat: since when, and how
+/// many tools it has used so far.
+public struct TurnProgress: Hashable, Sendable {
+    public var started: Date
+    public var steps: Int
+
+    public init(started: Date, steps: Int) {
+        self.started = started
+        self.steps = steps
+    }
+}

@@ -50,21 +50,21 @@ final class ProjectNotifier: NSObject, UNUserNotificationCenterDelegate {
         for thread in after.threads {
             let old = before.threads.first { $0.id == thread.id }
             let newMessages = thread.messages.dropFirst(old?.messages.count ?? 0)
-            guard let latest = newMessages.last(where: { $0.author.kind == .thread || $0.author.kind == .system }) else { continue }
+            guard let latest = newMessages.last(where: { ($0.author.kind == .thread || $0.author.kind == .system) && $0.kind != .turnLog }) else { continue }
             let title = "\(after.settings.name) · \(thread.title)"
             if prefs.needsYou, latest.kind == .decision || latest.kind == .error || latest.update == .needsYou {
-                post(title: title, body: latest.kind == .error ? "The thread stopped: \(latest.text)" : latest.text,
+                post(title: title, body: latest.kind == .error ? "The thread stopped: \(latest.text)" : Markdown.plain(latest.text),
                      project: after.id, thread: thread.id)
             } else if prefs.ready, latest.update == .ready {
-                post(title: title, body: latest.text, project: after.id, thread: thread.id)
+                post(title: title, body: Markdown.plain(latest.text), project: after.id, thread: thread.id)
             } else if prefs.finished, latest.update == .result {
-                post(title: title, body: latest.text, project: after.id, thread: thread.id)
+                post(title: title, body: Markdown.plain(latest.text), project: after.id, thread: thread.id)
             }
         }
         if prefs.coordinatorReplies {
             let fresh = after.coordinator.messages.dropFirst(before.coordinator.messages.count)
             if let reply = fresh.last(where: { $0.author.kind == .coordinator && ($0.kind == .text || $0.kind == .decision) }) {
-                post(title: after.settings.name, body: reply.text, project: after.id, thread: Conversation.coordinatorID)
+                post(title: after.settings.name, body: Markdown.plain(reply.text), project: after.id, thread: Conversation.coordinatorID)
             }
         }
     }

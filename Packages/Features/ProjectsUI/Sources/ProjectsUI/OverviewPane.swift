@@ -388,8 +388,8 @@ private struct ThreadRow: View {
                     if let pullRequest = thread.pullRequests.last {
                         PullRequestBadge(pullRequest: pullRequest)
                     }
-                    if let last = thread.messages.last(where: { $0.author.kind != .person }) {
-                        Text(last.text).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    if let last = thread.messages.last(where: { $0.author.kind != .person && $0.kind != .turnLog }) {
+                        Text(Markdown.plain(last.text)).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
                 }
                 .padding(.leading, 14)

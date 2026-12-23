@@ -26,14 +26,42 @@ public enum Demo {
             )
         )
 
+        let paymentSteps: [TurnStep] = [
+            TurnStep(name: "Read", summary: "src/checkout/PaymentStep.tsx"),
+            TurnStep(name: "Edit", summary: "src/checkout/PaymentStep.tsx"),
+            TurnStep(name: "Write", summary: "src/api/apple-pay/session.ts"),
+            TurnStep(name: "Bash", summary: "npm test -- checkout"),
+            TurnStep(name: "Bash", summary: "gh pr create --fill"),
+        ]
+        let apiSteps: [TurnStep] = [
+            TurnStep(name: "shell", summary: "jq '.spans | length' cart-trace.json"),
+            TurnStep(name: "read_file", summary: "api/cart/prices.go"),
+            TurnStep(name: "shell", summary: "go test ./api/cart/..."),
+        ]
         let payments = Conversation(
             id: "t-payments",
             title: "Add Apple Pay to checkout",
             model: sonnet,
             createdAt: ago(48),
             messages: [
+                ChatMessage(at: ago(48), author: .system, kind: .turnLog, text: TurnStep.summary(paymentSteps),
+                            steps: paymentSteps,
+                            duration: 1_154),
                 ChatMessage(at: ago(47), author: Author(kind: .thread, threadID: "t-payments", model: sonnet),
-                            text: "Apple Pay is wired into the payment step behind the `apple_pay` flag. Tests pass, and the PR is open: **#212**.",
+                            text: """
+                            Apple Pay is wired into the payment step behind the `apple_pay` flag.
+
+                            **What changed**
+                            - The payment step shows the Apple Pay button when the device supports it
+                            - A new `/api/apple-pay/session` route validates the merchant
+                            - 14 new tests, all passing
+
+                            To try it locally:
+                            ```bash
+                            APPLE_PAY=1 npm run dev
+                            ```
+                            The PR is open: **#212**.
+                            """,
                             update: .ready),
             ],
             checklist: "Add Apple Pay to checkout\n\n✓ Read the payment step\n✓ Add the Apple Pay button and session\n✓ Tests for the new flow\n✓ Open the PR",
@@ -78,6 +106,9 @@ public enum Demo {
                 ChatMessage(id: "m-api-1", at: ago(9), author: .person,
                             text: "Here's a trace from production. GET /cart takes 1.8s for big baskets.",
                             attachments: ["/Users/you/Desktop/cart-trace.json"]),
+                ChatMessage(at: ago(9), author: .system, kind: .turnLog, text: TurnStep.summary(apiSteps),
+                            steps: apiSteps,
+                            duration: 47),
                 ChatMessage(at: ago(8), author: Author(kind: .thread, threadID: "t-api", model: gpt),
                             text: "The trace shows one price lookup per item, 140 round trips for a big basket. I'm batching them into a single query now.",
                             update: .progress),

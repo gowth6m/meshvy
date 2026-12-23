@@ -2,25 +2,6 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// Markdown as the person reads it: inline styles, links, line breaks kept.
-struct MarkdownText: View {
-    var text: String
-
-    var body: some View {
-        Text(Self.attributed(text))
-            .font(Theme.ui(13))
-            .foregroundStyle(Theme.textPrimary)
-            .lineSpacing(3)
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    static func attributed(_ text: String) -> AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
-    }
-}
-
 /// Which model wrote something, or runs something: a small capsule with the
 /// model's name, as Claude shows it ("Claude Opus 5.5"), not its id.
 struct ModelBadge: View {
@@ -111,6 +92,7 @@ struct Panel<Content: View>: View {
 /// What a running turn is doing, in a few words.
 struct ActivityLine: View {
     var activity: RuntimeActivity?
+    var progress: TurnProgress? = nil
     var running: Bool
 
     var body: some View {
@@ -118,8 +100,24 @@ struct ActivityLine: View {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
                 Text(label).font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                if let progress {
+                    // How long and how much, so a long turn reads as busy, not stuck.
+                    TimelineView(.periodic(from: progress.started, by: 1)) { context in
+                        Text(Self.meta(progress, now: context.date))
+                            .font(Theme.ui(11).monospacedDigit())
+                            .foregroundStyle(Theme.textTertiary)
+                            .lineLimit(1)
+                    }
+                }
             }
         }
+    }
+
+    static func meta(_ progress: TurnProgress, now: Date) -> String {
+        let seconds = Int(max(0, now.timeIntervalSince(progress.started)))
+        let time = seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m \(seconds % 60)s"
+        guard progress.steps > 0 else { return "· \(time)" }
+        return "· \(progress.steps) \(progress.steps == 1 ? "step" : "steps") · \(time)"
     }
 
     private var label: String {
@@ -133,11 +131,13 @@ struct ActivityLine: View {
 
     static func verb(_ tool: String) -> String {
         switch tool {
-        case "read_file": return "Reading"
-        case "write_file", "edit_file", "edit": return "Editing"
-        case "list_files": return "Looking around"
-        case "search": return "Searching"
-        case "run_command", "shell": return "Running"
+        case "read_file", "Read", "read_many_files": return "Reading"
+        case "write_file", "edit_file", "edit", "Edit", "Write", "MultiEdit", "apply_patch", "replace": return "Editing"
+        case "list_files", "LS", "list_directory": return "Looking around"
+        case "search", "Grep", "Glob", "search_file_content": return "Searching"
+        case "run_command", "shell", "Bash", "run_shell_command": return "Running"
+        case "WebFetch", "web_fetch": return "Reading the web"
+        case "WebSearch", "web_search", "google_web_search": return "Searching the web"
         case "start_thread": return "Starting a thread"
         case "message_thread": return "Messaging a thread"
         case "post_message": return "Writing"

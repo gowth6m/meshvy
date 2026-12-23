@@ -13,6 +13,10 @@ public final class ProjectHandle: Identifiable {
     /// Conversations with a turn running or queued.
     public fileprivate(set) var busy: Set<String> = []
     public private(set) var activities: [String: RuntimeActivity] = [:]
+    /// Running turns: since when, and how many tools so far.
+    public fileprivate(set) var progress: [String: TurnProgress] = [:]
+    /// Conversations whose last turn failed and can run again.
+    public fileprivate(set) var retryable: Set<String> = []
     /// The person's messages waiting for a turn, by conversation.
     public fileprivate(set) var queued: [String: Set<String>] = [:]
 
@@ -47,6 +51,8 @@ public final class ProjectHandle: Identifiable {
         state = await engine.state
         busy = await engine.busy()
         activities = await engine.activities()
+        progress = await engine.progress()
+        retryable = await engine.retryable()
         queued = await engine.queued()
         resumesAt = await engine.resumesAt
         if before != state { onChange?(before, state, self) }
@@ -200,6 +206,10 @@ public final class ProjectsModel {
             let handle = ProjectHandle(state: state, engine: engine)
             directory.add(engine, id: state.id)
             handle.busy = busy[state.id] ?? []
+            // A running turn a minute and a bit in, for the live line.
+            handle.progress = Dictionary(uniqueKeysWithValues: handle.busy.map {
+                ($0, TurnProgress(started: Date().addingTimeInterval(-74), steps: 5))
+            })
             handle.queued = queued[state.id] ?? [:]
             projects.append(handle)
         }
@@ -475,6 +485,14 @@ public final class ProjectsModel {
     }
 
     /// Stops the turn; `then` gets the queued messages it took back.
+    /// Runs a failed turn again.
+    public func retry(_ conversation: String, in project: ProjectHandle) {
+        Task {
+            await project.engine.retry(conversation)
+            await project.refresh()
+        }
+    }
+
     public func stop(_ conversation: String, in project: ProjectHandle,
                      then: @escaping @MainActor ([ChatMessage]) -> Void = { _ in }) {
         Task {

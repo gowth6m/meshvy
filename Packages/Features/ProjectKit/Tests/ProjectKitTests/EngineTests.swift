@@ -154,6 +154,51 @@ struct EngineTests {
         #expect(state.coordinator.messages.last?.text == "Write docs failed: model overloaded.")
     }
 
+    @Test("a turn that used tools gets a log above its reply, leaving Meshvy's own tools out")
+    func turnLog() async throws {
+        let folder = temporaryFolder()
+        try "hello".write(toFile: folder + "/README.md", atomically: true, encoding: .utf8)
+        let coordinator = ScriptedClient { request in
+            if !request.afterTool { return call("read_file", ["path": "README.md"]) }
+            if request.lastResults.contains(where: { $0.contains("hello") }) { return call("post_message", ["text": "It says hello."]) }
+            return .assistant("")
+        }
+        let engine = makeEngine(clients: [Self.claude: coordinator], folder: folder)
+        await engine.personSays("What's in the readme?")
+        await engine.waitUntilIdle()
+
+        let messages = await engine.state.coordinator.messages
+        #expect(messages.map(\.kind) == [.text, .turnLog, .text])
+        let log = messages[1]
+        #expect(log.steps.map(\.name) == ["read_file"])
+        #expect(log.text == "Read 1 file")
+        #expect(log.duration != nil)
+        #expect(await engine.progress().isEmpty)
+    }
+
+    @Test("a failed turn can be retried with the same wakes")
+    func retry() async throws {
+        struct Broken: Error, CustomStringConvertible { var description: String { "model overloaded" } }
+        let attempts = Counter()
+        let coordinator = ScriptedClient { request in
+            if attempts.next() == 1 { throw Broken() }
+            #expect(request.lastWake.contains("Write the docs"))
+            return .assistant("On it.")
+        }
+        let engine = makeEngine(clients: [Self.claude: coordinator])
+        await engine.personSays("Write the docs")
+        await engine.waitUntilIdle()
+        #expect(await engine.retryable() == [Conversation.coordinatorID])
+
+        await engine.retry(Conversation.coordinatorID)
+        await engine.waitUntilIdle()
+        let messages = await engine.state.coordinator.messages
+        #expect(messages.map(\.kind) == [.text, .error, .text, .text])
+        #expect(messages.last?.text == "On it.")
+        #expect(await engine.retryable().isEmpty)
+        #expect(await engine.state.coordinator.failed == false)
+    }
+
     @Test("a model the engine can't run is refused at start_thread, so the coordinator can pick again")
     func unknownModel() async throws {
         let coordinator = ScriptedClient { request in
@@ -285,4 +330,10 @@ struct LibraryTests {
         let none = try await provider.folder(forThread: "t_2222", title: "Docs", settings: ProjectSettings(name: "P", folders: [plain], coordinatorModel: model, threadModel: model))
         #expect(none == plain)
     }
+}
+
+final class Counter: @unchecked Sendable {
+    private var value = 0
+    private let lock = NSLock()
+    func next() -> Int { lock.lock(); defer { lock.unlock() }; value += 1; return value }
 }
