@@ -60,11 +60,18 @@ struct ChatView: View {
                 }
                 .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
                 // The box floats on glass and the chat scrolls on under it.
+                // Over the box: a pill for messages that arrived while the
+                // person read further up, and in the project chat, the
+                // threads waiting on them.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    VStack(spacing: 8) {
+                    VStack(spacing: 0) {
                         if unseen > 0 {
                             NewMessagesPill(count: unseen) { scrollDown(proxy) }
+                                .padding(.bottom, 8)
                                 .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        }
+                        if conversationID == Conversation.coordinatorID {
+                            WaitingBar(model: model, project: project)
                         }
                         composer
                     }
@@ -279,7 +286,7 @@ struct AttachmentChip: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+            Image(nsImage: FileIcon.image(for: path))
                 .resizable()
                 .frame(width: 14, height: 14)
             Text((path as NSString).lastPathComponent)
@@ -542,10 +549,8 @@ private struct PersonBubble: View {
                     HStack(spacing: 10) {
                         Label("Queued for the next turn", systemImage: "clock")
                             .font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
-                        Button("Edit", action: edit).buttonStyle(.link).font(Theme.ui(10.5))
-                            .pointingHandCursor()
-                        Button("Remove", action: remove).buttonStyle(.link).font(Theme.ui(10.5))
-                            .pointingHandCursor()
+                        QuietButton(title: "Edit", help: "Take it back into the box", action: edit)
+                        QuietButton(title: "Remove", help: "Don't send it", action: remove)
                     }
                 } else if !message.text.isEmpty {
                     // Room is kept, so the chat doesn't shift under the pointer.
@@ -619,9 +624,11 @@ private struct ThreadChip: View {
             model.openThreadID = threadID
         } label: {
             HStack(spacing: 8) {
-                StateDot(state: project.threadState(threadID))
                 Text(thread?.title ?? title).font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                StatusLabel(state: project.threadState(threadID))
                 if let model = thread?.model { ModelBadge(model: model, compact: true) }
+                if let pullRequest = thread?.pullRequests.last { PullRequestBadge(pullRequest: pullRequest) }
                 Image(systemName: "chevron.right").font(Theme.ui(9, .bold)).foregroundStyle(Theme.textTertiary)
             }
             .padding(.horizontal, 10)
@@ -632,6 +639,28 @@ private struct ThreadChip: View {
         .pointingHandCursor()
         .buttonStyle(.plain)
         .help("Open this thread")
+    }
+}
+
+/// A small text button in the app's own grey, not the system's link blue.
+private struct QuietButton: View {
+    var title: String
+    var help: String
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .underline(hovering)
+                .font(Theme.ui(10.5, .medium))
+                .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .onHover { hovering = $0 }
+        .help(help)
     }
 }
 

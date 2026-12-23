@@ -214,17 +214,18 @@ private struct ThreadsTab: View {
                             .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    // What waits on you comes first; artifacts sit under it
+                    // as a compact row, then the rest of the threads.
+                    let groups = filteredGroups
+                    let open = groups.filter { $0.state != .resolved }
+                    ForEach(open.filter { $0.state == .waitingOnYou }, id: \.state) { group in
+                        groupView(group)
+                    }
                     if !filtering {
                         ArtifactsSection(model: model, project: project, expanded: $showArtifacts)
                     }
-                    let groups = filteredGroups
-                    ForEach(groups.filter { $0.state != .resolved }, id: \.state) { group in
-                        VStack(alignment: .leading, spacing: 2) {
-                            SectionLabel(title: group.state.title, count: group.threads.count)
-                            ForEach(group.threads) { thread in
-                                ThreadRow(model: model, project: project, thread: thread)
-                            }
-                        }
+                    ForEach(open.filter { $0.state != .waitingOnYou }, id: \.state) { group in
+                        groupView(group)
                     }
                     if let resolved = groups.first(where: { $0.state == .resolved }) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -259,6 +260,15 @@ private struct ThreadsTab: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func groupView(_ group: (state: ThreadState, threads: [Conversation])) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SectionLabel(title: group.state.title, count: group.threads.count)
+            ForEach(group.threads) { thread in
+                ThreadRow(model: model, project: project, thread: thread)
             }
         }
     }
@@ -376,8 +386,8 @@ private struct ThreadRow: View {
             model.openThreadID = thread.id
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 7) {
-                    StateDot(state: project.threadState(thread.id))
+                HStack(spacing: 6) {
+                    StatusIcon(state: project.threadState(thread.id))
                     Text(thread.title).font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     Spacer(minLength: 6)
                     Text(thread.lastActivity.shortAge).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
@@ -392,7 +402,7 @@ private struct ThreadRow: View {
                         Text(Markdown.plain(last.text)).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
                 }
-                .padding(.leading, 14)
+                .padding(.leading, Theme.scaled(20))
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 7)
@@ -469,8 +479,8 @@ struct ThreadView: View {
                     .pointingHandCursor()
                     .buttonStyle(.borderless)
                     .help("All threads")
-                    StateDot(state: project.threadState(threadID))
                     Text(thread.title).font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    StatusLabel(state: project.threadState(threadID))
                     Spacer()
                     Menu {
                         Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread") {
@@ -495,7 +505,7 @@ struct ThreadView: View {
                 Divider().overlay(Theme.hairline)
 
                 if let checklist = thread.checklist {
-                    ChecklistView(text: checklist)
+                    ChecklistView(text: checklist, threadTitle: thread.title)
                         .padding(.horizontal, 14)
                         .padding(.top, 10)
                 }
@@ -539,49 +549,63 @@ struct PullRequestRow: View {
     var pullRequest: PullRequest
     var merging: Bool
     var merge: () -> Void
+    @State private var confirmingMerge = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            Image(systemName: Self.icon(pullRequest.state))
-                .font(Theme.ui(12, .semibold))
-                .foregroundStyle(PullRequestBadge.color(pullRequest.state))
-                .frame(width: 14)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
                     Text("#\(pullRequest.number)").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.textPrimary)
                     Text(pullRequest.title).font(Theme.ui(12)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 }
-                HStack(spacing: 5) {
-                    Text(pullRequest.state.title)
+                HStack(spacing: 6) {
+                    // The state is a label, never a button.
+                    PullRequestStateLabel(state: pullRequest.state)
                     if pullRequest.isOpen {
-                        Text("·")
-                        Circle().fill(Self.color(pullRequest.checks)).frame(width: 6, height: 6)
-                        Text(pullRequest.checks.title)
+                        HStack(spacing: 4) {
+                            Circle().fill(Self.color(pullRequest.checks)).frame(width: 6, height: 6)
+                            Text(pullRequest.checks.title).lineLimit(1)
+                        }
+                        .fixedSize()
                     }
-                    Text("·")
-                    Text("\(pullRequest.branch) → \(pullRequest.base)").lineLimit(1).truncationMode(.middle)
+                    Text("\(pullRequest.branch) → \(pullRequest.base)")
+                        .lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(Theme.textTertiary)
+                        .layoutPriority(-1)
                 }
                 .font(Theme.ui(10.5))
                 .foregroundStyle(Theme.textSecondary)
             }
             Spacer(minLength: 8)
             if let url = URL(string: pullRequest.url) {
-                Button("Open") { NSWorkspace.shared.open(url) }
-                    .pointingHandCursor()
-                    .controlSize(.small)
-                    .help("Open on GitHub")
+                PanelIconButton(systemName: "arrow.up.right.square", help: "Open on GitHub") {
+                    NSWorkspace.shared.open(url)
+                }
             }
             if pullRequest.isOpen {
                 if merging {
                     ProgressView().controlSize(.small)
                 } else {
-                    Button("Merge", action: merge)
-                        .pointingHandCursor()
+                    // Merging can't be undone: it looks like the one action
+                    // here, and it asks first.
+                    Button("Merge…") { confirmingMerge = true }
+                        .buttonStyle(.borderedProminent)
+                        .tint(pullRequest.checks == .failing ? Theme.danger : Theme.accent)
                         .controlSize(.small)
+                        .pointingHandCursor()
                         .disabled(pullRequest.state == .draft)
                         .help(pullRequest.state == .draft
                               ? "Mark it ready for review on GitHub first"
                               : "Squash-merge into \(pullRequest.base) on GitHub")
+                        .confirmationDialog("Merge #\(pullRequest.number) into \(pullRequest.base)?",
+                                            isPresented: $confirmingMerge) {
+                            Button("Squash and Merge", action: merge)
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text(pullRequest.checks == .failing
+                                 ? "Its checks failed. Merging squashes \(pullRequest.branch) into \(pullRequest.base) on GitHub, and Meshvy can't undo it."
+                                 : "This squashes \(pullRequest.branch) into \(pullRequest.base) on GitHub. Meshvy can't undo it.")
+                        }
                 }
             }
         }
@@ -602,6 +626,23 @@ struct PullRequestRow: View {
         case .pending: return Theme.busy
         case .none: return Theme.textTertiary
         }
+    }
+}
+
+/// A pull request's state as a small tinted label: Open, Draft, Merged.
+struct PullRequestStateLabel: View {
+    var state: PullRequest.State
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: PullRequestRow.icon(state)).font(Theme.ui(8.5, .bold))
+            Text(state.title).font(Theme.ui(10, .semibold))
+        }
+        .foregroundStyle(PullRequestBadge.color(state))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 1.5)
+        .background(Capsule().fill(PullRequestBadge.color(state).opacity(0.12)))
+        .fixedSize()
     }
 }
 
@@ -635,9 +676,12 @@ struct PullRequestBadge: View {
 /// The ✓ ✱ ○ checklist a thread keeps.
 struct ChecklistView: View {
     var text: String
+    /// The thread's title, shown right above: a header line that only
+    /// repeats it is dropped.
+    var threadTitle: String? = nil
 
     var body: some View {
-        let lines = text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let lines = Self.lines(text, threadTitle: threadTitle)
         Panel(padding: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
@@ -656,6 +700,15 @@ struct ChecklistView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    static func lines(_ text: String, threadTitle: String?) -> [String] {
+        var lines = text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        if let first = lines.first, let threadTitle,
+           first.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(threadTitle.trimmingCharacters(in: .whitespaces)) == .orderedSame {
+            lines.removeFirst()
+        }
+        return lines
     }
 
     static func color(_ mark: String) -> Color {

@@ -124,7 +124,7 @@ private struct PathRow: View {
             }
         } label: {
             HStack(spacing: 9) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: expanded)).resizable().frame(width: 20, height: 20)
+                Image(nsImage: FileIcon.image(for: path, folder: folder)).resizable().frame(width: 20, height: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text((path as NSString).lastPathComponent).font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     Text((path as NSString).deletingLastPathComponent).font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
