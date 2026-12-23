@@ -99,7 +99,15 @@ private struct ModelsPage: View {
 
     var body: some View {
         Page {
-            PageHeader(title: "Models", subtitle: "Other places models come from, and the list Meshvy picks from.")
+            PageHeader(title: "Models", subtitle: "Which models new projects start on, other places models come from, and the list Meshvy picks from.")
+
+            VStack(alignment: .leading, spacing: 10) {
+                GroupTitle(title: "Defaults for new projects", detail: "New projects start on these. You can still change them in each project's settings.")
+                DefaultModelRow(model: model, title: "Coordinator", detail: "Talks to you, plans, and starts threads.", coordinator: true)
+                DefaultModelRow(model: model, title: "Threads", detail: "Does the work the coordinator hands out.", coordinator: false)
+            }
+
+            Divider().overlay(Theme.hairline)
 
             VStack(alignment: .leading, spacing: 10) {
                 GroupTitle(title: "Other providers", detail: "One OpenRouter key reaches hundreds of models from every lab. Keys are kept in your login keychain; a key set in the environment is used when none is saved here.")
@@ -115,18 +123,185 @@ private struct ModelsPage: View {
 
             Divider().overlay(Theme.hairline)
 
-            VStack(alignment: .leading, spacing: 10) {
-                SettingRow(title: "Model list", detail: "\(model.catalog.usable.count) models with tool use") {
-                    Button(model.refreshingCatalog ? "Refreshing…" : "Refresh") { model.refreshCatalog() }
+            ModelList(model: model)
+        }
+    }
+}
+
+/// One default model for new projects: a picker, and a way back to the
+/// built-in choice.
+private struct DefaultModelRow: View {
+    var model: ProjectsModel
+    var title: String
+    var detail: String
+    var coordinator: Bool
+
+    var body: some View {
+        let picked = coordinator ? model.defaultCoordinatorModel : model.defaultThreadModel
+        let current = coordinator ? model.defaultModels().0 : model.defaultModels().1
+        SettingRow(title: title, detail: detail) {
+            HStack(spacing: 8) {
+                if picked != nil {
+                    Button("Use built-in") { model.setDefaultModel(nil, coordinator: coordinator) }
+                        .buttonStyle(.plain)
+                        .font(Theme.ui(12))
+                        .foregroundStyle(Theme.textTertiary)
                         .pointingHandCursor()
-                        .disabled(model.refreshingCatalog)
+                        .help("Go back to Meshvy's pick: Claude Code when it is installed")
                 }
-                ForEach(model.catalog.failures.keys.sorted { $0.rawValue < $1.rawValue }, id: \.self) { provider in
-                    Label("\(provider.displayName): \(model.catalog.failures[provider] ?? "")", systemImage: "exclamationmark.triangle")
-                        .font(Theme.ui(11)).foregroundStyle(Theme.dirty)
-                }
+                ModelMenu(model: model, current: current) { model.setDefaultModel($0, coordinator: coordinator) }
             }
         }
+    }
+}
+
+/// Every model Meshvy can run, grouped by how it runs, with a switch to
+/// hide each one from the model picker.
+private struct ModelList: View {
+    var model: ProjectsModel
+    @State private var query = ""
+    @State private var scope: Scope = .available
+    @State private var expanded: Set<String> = []
+
+    enum Scope: String, CaseIterable, Identifiable {
+        case available = "Ready to run", all = "All", hidden = "Hidden"
+        var id: String { rawValue }
+    }
+
+    private struct Group: Identifiable {
+        var id: String
+        var title: String
+        var models: [CatalogModel]
+    }
+
+    /// Rows shown in a group before "Show all".
+    private static let preview = 8
+
+    private var groups: [Group] {
+        let found = model.catalog.search(query).filter { item in
+            switch scope {
+            case .available: return model.isAvailable(item.choice)
+            case .all: return true
+            case .hidden: return model.isHidden(item.choice)
+            }
+        }
+        var order: [String] = []
+        var byKey: [String: Group] = [:]
+        for item in found {
+            let key = item.choice.runtime == .api ? "api-\(item.choice.provider.rawValue)" : item.choice.runtime.rawValue
+            if byKey[key] == nil {
+                let title = item.choice.runtime == .api ? "\(item.choice.provider.displayName) API" : item.choice.runtime.displayName
+                byKey[key] = Group(id: key, title: title, models: [])
+                order.append(key)
+            }
+            byKey[key]?.models.append(item)
+        }
+        return order.compactMap { byKey[$0] }
+    }
+
+    var body: some View {
+        let usable = model.catalog.usable
+        let ready = usable.filter { model.isAvailable($0.choice) }.count
+        let hidden = usable.filter { model.isHidden($0.choice) }.count
+        VStack(alignment: .leading, spacing: 12) {
+            SettingRow(title: "Model list",
+                       detail: "\(usable.count) models with tool use, \(ready) ready to run\(hidden > 0 ? ", \(hidden) hidden" : ""). Hidden models stay out of the model picker until you search for them.") {
+                Button(model.refreshingCatalog ? "Refreshing…" : "Refresh") { model.refreshCatalog() }
+                    .pointingHandCursor()
+                    .disabled(model.refreshingCatalog)
+            }
+            ForEach(model.catalog.failures.keys.sorted { $0.rawValue < $1.rawValue }, id: \.self) { provider in
+                Label("\(provider.displayName): \(model.catalog.failures[provider] ?? "")", systemImage: "exclamationmark.triangle")
+                    .font(Theme.ui(11)).foregroundStyle(Theme.dirty)
+            }
+            HStack(spacing: 10) {
+                SearchField(text: $query, prompt: "Search \(usable.count) models")
+                Picker("Show", selection: $scope) {
+                    ForEach(Scope.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .pointingHandCursor()
+            }
+
+            let groups = self.groups
+            if groups.isEmpty {
+                Text(emptyText).font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
+                    .padding(.vertical, 6)
+            }
+            ForEach(groups) { group in
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text(group.title).font(Theme.ui(12, .semibold)).foregroundStyle(Theme.textSecondary)
+                        Text("\(group.models.count)").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    let showAll = expanded.contains(group.id) || !query.isEmpty
+                    let rows = showAll ? group.models : Array(group.models.prefix(Self.preview))
+                    LazyVStack(spacing: 0) {
+                        ForEach(rows) { item in
+                            Divider().overlay(Theme.hairline)
+                            ModelRow(model: model, item: item)
+                        }
+                    }
+                    if !showAll && group.models.count > Self.preview {
+                        Divider().overlay(Theme.hairline)
+                        Button("Show all \(group.models.count)") { expanded.insert(group.id) }
+                            .buttonStyle(.plain)
+                            .font(Theme.ui(12))
+                            .foregroundStyle(Theme.textSecondary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .pointingHandCursor()
+                    }
+                }
+                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 1))
+            }
+        }
+    }
+
+    private var emptyText: String {
+        if !query.isEmpty { return "No model matches “\(query)”." }
+        switch scope {
+        case .available: return "No model is ready to run. Connect an account or add a key, or look at All."
+        case .all: return "No models yet. Refresh to fetch each provider's list."
+        case .hidden: return "No hidden models. Turn a model off to keep it out of the picker."
+        }
+    }
+}
+
+/// One model: its name and details, and whether the picker shows it.
+private struct ModelRow: View {
+    var model: ProjectsModel
+    var item: CatalogModel
+
+    var body: some View {
+        let available = model.isAvailable(item.choice)
+        let hidden = model.isHidden(item.choice)
+        HStack(spacing: 10) {
+            Circle().fill(ModelBadge.tint(item.choice)).frame(width: 7, height: 7)
+                .opacity(hidden ? 0.4 : 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name).font(Theme.ui(12.5, .medium))
+                    .foregroundStyle(available && !hidden ? Theme.textPrimary : Theme.textTertiary)
+                    .lineLimit(1)
+                Text(ModelPicker.detail(item, available: available))
+                    .font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Toggle("", isOn: Binding(get: { !hidden }, set: { model.setHidden(!$0, item.choice) }))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                .pointingHandCursor()
+                .help(hidden ? "Show in the model picker" : "Hide from the model picker")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
     }
 }
 
@@ -179,10 +354,14 @@ private struct TextSizeRow: View {
     }
 }
 
-/// One lab: its subscription sign-in through its CLI, and its API key.
+/// One lab: its subscription sign-in through its CLI, and its API key. A
+/// connected lab folds to one line until it is opened.
 private struct AccountCard: View {
     var model: ProjectsModel
     var vendor: AccountVendor
+    /// nil until the person opens or closes it: then a connected lab is folded.
+    @State private var expandedChoice: Bool?
+    @State private var hovering = false
     @Environment(\.openURL) private var openURL
 
     private var state: SignInState { model.accounts[vendor] ?? .checking }
@@ -190,41 +369,75 @@ private struct AccountCard: View {
         _ = model.keysChanged
         return model.credentials.apiKey(for: vendor.provider) != nil
     }
+    private var connected: Bool { state.isSignedIn || hasKey }
+    private var expanded: Bool { expandedChoice ?? !connected }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 9) {
-                VendorMark(vendor: vendor)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(vendor.displayName).font(Theme.ui(13.5, .semibold)).foregroundStyle(Theme.textPrimary)
-                    Text(summary).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) { expandedChoice = !expanded }
+            } label: {
+                HStack(spacing: 9) {
+                    VendorMark(vendor: vendor)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(vendor.displayName).font(Theme.ui(13.5, .semibold)).foregroundStyle(Theme.textPrimary)
+                        Text(expanded ? summary : foldedSummary).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    StatusPill(connected: connected)
+                    Image(systemName: "chevron.right")
+                        .font(Theme.ui(10, .semibold))
+                        .foregroundStyle(hovering ? Theme.textSecondary : Theme.textTertiary)
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .frame(width: 14)
                 }
-                Spacer()
-                StatusPill(connected: state.isSignedIn || hasKey)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+            .onHover { hovering = $0 }
+            .help(expanded ? "Fold" : "Show the subscription and key")
 
-            row(icon: "person.crop.circle", title: "Subscription") {
-                Text(subscriptionText).font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            } actions: {
-                subscriptionActions
+            if expanded {
+                row(icon: "person.crop.circle", title: "Subscription") {
+                    Text(subscriptionText).font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                } actions: {
+                    subscriptionActions
+                }
+
+                row(icon: "key", title: "API key") {
+                    Text(keyStatus).font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
+                } actions: {
+                    KeyButton(model: model, provider: vendor.provider, keyURL: vendor.keyURL)
+                }
+
+                Text(vendor.policyNote).font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 33)
             }
-
-            row(icon: "key", title: "API key") {
-                EmptyView()
-            } actions: {
-                KeyField(model: model, provider: vendor.provider, keyURL: vendor.keyURL)
-            }
-
-            Text(vendor.policyNote).font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 33)
         }
         .padding(.vertical, 2)
     }
 
     private var summary: String {
         "\(vendor.runtime.displayName) for \(vendor.plans)"
+    }
+
+    /// What a folded card says: how the lab is connected.
+    private var foldedSummary: String {
+        var parts: [String] = []
+        if case .signedIn(let detail) = state { parts.append(detail ?? "Signed in") }
+        if hasKey { parts.append("API key") }
+        return parts.isEmpty ? summary : parts.joined(separator: " · ")
+    }
+
+    private var keyStatus: String {
+        _ = model.keysChanged
+        if model.credentials.hasStoredKey(for: vendor.provider) { return "In the keychain" }
+        if hasKey { return "From the environment" }
+        return "None"
     }
 
     private var subscriptionText: String {
@@ -237,6 +450,8 @@ private struct AccountCard: View {
         }
     }
 
+    // One button at most: Meshvy checks again when it is back in front, so
+    // there is no separate Check again.
     @ViewBuilder private var subscriptionActions: some View {
         switch state {
         case .checking:
@@ -244,8 +459,7 @@ private struct AccountCard: View {
         case .notInstalled:
             Button("Install \(vendor.runtime.displayName)…") { openURL(vendor.installURL) }
                 .pointingHandCursor()
-            Button("Check again") { model.refreshAccounts() }
-                .pointingHandCursor()
+                .help("Opens the install guide. Meshvy looks again when you come back.")
         case .signedOut, .unknown:
             Button(vendor.signInLabel) { model.signIn(vendor) }
                 .pointingHandCursor()
@@ -307,85 +521,100 @@ private struct StatusPill: View {
     }
 }
 
-/// A lab's API key: its status and buttons, or a field while editing.
-private struct KeyField: View {
+/// A lab's API key: one button, Add key or Change, that opens a sheet with
+/// the field, where to get a key, and Remove.
+private struct KeyButton: View {
     var model: ProjectsModel
     var provider: Provider
-    var keyURL: URL
-    @State private var draft = ""
+    var keyURL: URL?
     @State private var editing = false
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        HStack(spacing: 6) {
-            if editing {
-                SecureField("Paste a \(provider.displayName) key", text: $draft).boxedField()
-                    .frame(width: 220)
-                    .onSubmit(save)
-                Button("Save", action: save)
-                    .pointingHandCursor()
-                Button("Cancel") { draft = ""; editing = false }
-                    .pointingHandCursor()
-            } else {
-                Text(status).font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
-                if !stored {
-                    Button("Get a key…") { openURL(keyURL) }
-                        .pointingHandCursor()
-                }
-                Button(stored ? "Change" : "Add key") { editing = true }
-                    .pointingHandCursor()
-                if stored {
-                    Button("Remove") { model.setKey(nil, for: provider) }
-                        .pointingHandCursor()
-                }
+        Button(stored ? "Change…" : "Add key…") { editing = true }
+            .pointingHandCursor()
+            .sheet(isPresented: $editing) {
+                KeySheet(model: model, provider: provider, keyURL: keyURL)
             }
-        }
     }
 
     private var stored: Bool {
         _ = model.keysChanged
         return model.credentials.hasStoredKey(for: provider)
     }
+}
 
-    private var status: String {
+/// Adds, changes or removes one provider's API key.
+struct KeySheet: View {
+    var model: ProjectsModel
+    var provider: Provider
+    var keyURL: URL?
+    @State private var draft = ""
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    private var stored: Bool {
         _ = model.keysChanged
-        if stored { return "In the keychain" }
-        if model.credentials.apiKey(for: provider) != nil { return "From the environment" }
-        return "None"
+        return model.credentials.hasStoredKey(for: provider)
+    }
+
+    var body: some View {
+        SheetFrame(
+            title: stored ? "Change your \(provider.displayName) key" : "Add a \(provider.displayName) API key",
+            subtitle: "Kept in your login keychain. Meshvy sends it only to \(provider.displayName)."
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                SecureField("Paste a \(provider.displayName) key", text: $draft)
+                    .boxedField()
+                    .onSubmit(save)
+                if let keyURL {
+                    Button {
+                        openURL(keyURL)
+                    } label: {
+                        Label("Get a key on \(keyURL.host ?? provider.displayName)", systemImage: "arrow.up.right.square")
+                            .font(Theme.ui(12))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.accent)
+                    .pointingHandCursor()
+                }
+            }
+        } footer: {
+            if stored {
+                Button("Remove key", role: .destructive) {
+                    model.setKey(nil, for: provider)
+                    dismiss()
+                }
+                .pointingHandCursor()
+            }
+            Spacer()
+            SecondaryButton(title: "Cancel") { dismiss() }
+            PrimaryButton(title: "Save", isEnabled: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, action: save)
+        }
     }
 
     private func save() {
-        model.setKey(draft, for: provider)
-        draft = ""
-        editing = false
+        let key = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        model.setKey(key, for: provider)
+        dismiss()
     }
 }
 
 private struct KeyRow: View {
     var model: ProjectsModel
     var provider: Provider
-    @State private var draft = ""
-    @State private var editing = false
 
     var body: some View {
         HStack(spacing: 8) {
             Text(provider.displayName).font(Theme.ui(12.5, .medium)).frame(width: Theme.scaled(90), alignment: .leading)
-            if editing {
-                SecureField("Paste a key", text: $draft).boxedField()
-                    .onSubmit(save)
-                Button("Save", action: save)
-                    .pointingHandCursor()
-            } else {
-                Text(status).font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
-                Spacer()
-                Button(model.credentials.hasStoredKey(for: provider) ? "Change" : "Add") { editing = true }
-                    .pointingHandCursor()
-                if model.credentials.hasStoredKey(for: provider) {
-                    Button("Remove") { model.setKey(nil, for: provider) }
-                        .pointingHandCursor()
-                }
-            }
+            Text(status).font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
+            Spacer()
+            KeyButton(model: model, provider: provider, keyURL: keyURL)
         }
+    }
+
+    private var keyURL: URL? {
+        provider == .openrouter ? URL(string: "https://openrouter.ai/settings/keys") : nil
     }
 
     private var status: String {
@@ -393,12 +622,6 @@ private struct KeyRow: View {
         if model.credentials.hasStoredKey(for: provider) { return "Saved in the keychain" }
         if model.credentials.apiKey(for: provider) != nil { return "From the environment" }
         return "No key"
-    }
-
-    private func save() {
-        model.setKey(draft, for: provider)
-        draft = ""
-        editing = false
     }
 }
 

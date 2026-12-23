@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- **Projects fill the page.** Project cards stretch to fill each row instead
+  of leaving half the page empty, and the second New project button in the
+  header is replaced by a sort menu (Recent activity, Name, Waiting on you).
+  New project stays in the sidebar, in ⌘K and on ⇧⌘N.
+- **Tidier Accounts.** Each lab shows at most two buttons: one for the
+  subscription and one for the API key. Add key and Change open a small
+  sheet with the field, a link to get a key, and Remove. Connected labs fold
+  to one line saying how they are connected; click to open one.
+- **See and choose models.** Settings ▸ Models now lists every model, grouped
+  by how it runs, with a search and Ready to run, All and Hidden views. A
+  switch on each model hides it from the model picker (search still finds
+  it). New **Defaults for new projects** pick the coordinator and thread
+  models every new project starts on.
+- **⌘K starts with what's waiting.** With an empty search, Search now opens on
+  the threads waiting on you (and project chats with a question), then
+  recent threads and projects, with quick actions last.
+
 ## [1.4.0] - 2026-12-23
 
 - **Settings looks like Project settings.** Settings (⌘,) now opens as a
