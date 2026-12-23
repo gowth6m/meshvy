@@ -139,7 +139,7 @@ struct SidebarToggle: View {
         }
         .buttonStyle(HoverButtonStyle())
         .pointingHandCursor()
-        .help(open ? "Close sidebar (⌃⌘S)" : "Open sidebar (⌃⌘S)")
+        .help(AppShortcut.toggleSidebar.help(open ? "Close sidebar" : "Open sidebar"))
         .accessibilityLabel(open ? "Close sidebar" : "Open sidebar")
     }
 }
@@ -159,8 +159,8 @@ struct TitlebarControls: View {
         HStack(spacing: 4) {
             SidebarToggle(open: sidebarOpen, action: toggleSidebar)
             if sidebarOpen { Spacer(minLength: 4) } else { Spacer().frame(width: 8) }
-            TitlebarIconButton(systemName: "chevron.left", help: "Back (⌘[)", enabled: model.canGoBack) { model.goBack() }
-            TitlebarIconButton(systemName: "chevron.right", help: "Forward (⌘])", enabled: model.canGoForward) { model.goForward() }
+            TitlebarIconButton(systemName: "chevron.left", help: AppShortcut.goBack.help("Back"), enabled: model.canGoBack) { model.goBack() }
+            TitlebarIconButton(systemName: "chevron.right", help: AppShortcut.goForward.help("Forward"), enabled: model.canGoForward) { model.goForward() }
         }
     }
 }

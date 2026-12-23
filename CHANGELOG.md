@@ -17,6 +17,15 @@
   cannot install (the old version then), checks that the relaunch took, cleans
   up its temporary files, and writes what it did to
   `~/Library/Logs/Meshvy/update.log`.
+- **⌘B opens and closes the sidebar**, as in Claude and Codex (it was ⌃⌘S).
+  More shortcuts: ⌥⌘B shows or hides the Threads and Context panel, ⌘T
+  starts a thread, ⌘1 to ⌘9 open your recent projects, and ⌘/ lists every
+  shortcut (Help > Keyboard Shortcuts).
+- **Every icon button has a tooltip.** Hover one to see what it does, with
+  its shortcut where it has one.
+- **Click outside a dialog to close it.** New project, Search, Project
+  settings, Keyboard shortcuts, the update window and All artifacts now close
+  when you click the window behind them, or press Escape.
 
 ## [1.2.0] - 2026-12-23
 

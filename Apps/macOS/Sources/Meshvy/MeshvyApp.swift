@@ -60,25 +60,34 @@ struct MeshvyCommands: Commands {
         }
         CommandGroup(replacing: .newItem) {
             Button("New Project…") { post(.meshvyNewProject) }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .keyboardShortcut(.newProject)
             Button("Project Settings…") { post(.meshvyProjectSettings) }
-                .keyboardShortcut(",", modifiers: [.command, .shift])
+                .keyboardShortcut(.projectSettings)
             Button("Search…") { post(.meshvySearch) }
-                .keyboardShortcut("k", modifiers: .command)
+                .keyboardShortcut(.search)
         }
         CommandGroup(replacing: .sidebar) {
             Button("Toggle Sidebar") { post(.meshvyToggleSidebar) }
-                .keyboardShortcut("s", modifiers: [.command, .control])
+                .keyboardShortcut(.toggleSidebar)
+            Button("Toggle Threads Panel") { post(.meshvyTogglePanel) }
+                .keyboardShortcut(.togglePanel)
             Divider()
             Button("Back") { post(.meshvyBack) }
-                .keyboardShortcut("[", modifiers: .command)
+                .keyboardShortcut(.goBack)
             Button("Forward") { post(.meshvyForward) }
-                .keyboardShortcut("]", modifiers: .command)
+                .keyboardShortcut(.goForward)
         }
         CommandMenu("Threads") {
+            Button("Start a Thread…") { post(.meshvyNewThread) }
+                .keyboardShortcut(.newThread)
             Button("Next Thread Waiting on Me") { post(.meshvyNextWaiting) }
-                .keyboardShortcut("n", modifiers: [.command, .option])
+                .keyboardShortcut(.nextWaiting)
+            Divider()
             Button("Refresh Model List") { MainActor.assumeIsolated { AppModel.projects.refreshCatalog() } }
+        }
+        CommandGroup(replacing: .help) {
+            Button("Keyboard Shortcuts") { post(.meshvyShortcuts) }
+                .keyboardShortcut(.shortcuts)
         }
     }
 
@@ -89,6 +98,9 @@ struct MeshvyCommands: Commands {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // One window, no tabs: macOS would otherwise add tab items that
+        // compete with ⌘T (Start a Thread).
+        NSWindow.allowsAutomaticWindowTabbing = false
         let stored = UserDefaults.standard.string(forKey: AppTheme.defaultsKey).flatMap(AppTheme.init(rawValue:))
         NSApp.appearance = (stored ?? .system).appearance
         NSApp.setActivationPolicy(.regular)

@@ -68,7 +68,7 @@ struct ProjectSettingsView: View {
                 .buttonStyle(.plain)
                 .pointingHandCursor()
                 .keyboardShortcut(.cancelAction)
-                .help("Close")
+                .help("Close (esc)")
             }
             .padding(.horizontal, 18)
             .frame(height: 48)
@@ -525,6 +525,7 @@ private struct MemoryPage: View {
             .buttonStyle(.plain)
             .disabled(request.trimmingCharacters(in: .whitespaces).isEmpty)
             .pointingHandCursor()
+            .help("Send (↩)")
         }
         .padding(.leading, 16)
         .padding(.trailing, 7)
@@ -1107,6 +1108,7 @@ private struct AdvancedPage: View {
                         }
                         .buttonStyle(.plain)
                         .pointingHandCursor()
+                        .help("Remove \(ModelBadge.name(choice))")
                     }
                 }
                 AddModelButton(model: model) { choice in

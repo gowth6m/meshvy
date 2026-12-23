@@ -152,6 +152,7 @@ struct SearchField: View {
                 }
                 .buttonStyle(.plain)
                 .pointingHandCursor()
+                .help("Clear")
             }
         }
         .padding(.horizontal, 10)
