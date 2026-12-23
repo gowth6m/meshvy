@@ -219,7 +219,7 @@ private struct AccountCard: View {
             Image(systemName: icon).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                 .frame(width: 16).padding(.leading, 9)
             Text(title).font(Theme.ui(12, .medium)).foregroundStyle(Theme.textSecondary)
-                .frame(width: 84, alignment: .leading)
+                .frame(width: Theme.scaled(84), alignment: .leading)
             detail()
             Spacer(minLength: 8)
             actions()
@@ -321,7 +321,7 @@ private struct KeyRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(provider.displayName).font(Theme.ui(12.5, .medium)).frame(width: 90, alignment: .leading)
+            Text(provider.displayName).font(Theme.ui(12.5, .medium)).frame(width: Theme.scaled(90), alignment: .leading)
             if editing {
                 SecureField("Paste a key", text: $draft).boxedField()
                     .onSubmit(save)
