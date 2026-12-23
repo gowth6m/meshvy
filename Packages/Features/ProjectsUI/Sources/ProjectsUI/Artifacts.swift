@@ -63,7 +63,7 @@ struct ArtifactsSection: View {
     @Binding var expanded: Bool
     @State private var showAll = false
 
-    static let shown = 3
+    static let shown = 2
 
     var body: some View {
         let artifacts = Artifact.all(in: project.state)
