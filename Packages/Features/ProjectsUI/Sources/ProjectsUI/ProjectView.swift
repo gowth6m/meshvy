@@ -55,43 +55,34 @@ struct ProjectView: View {
         }
     }
 
-    /// Over the coordinator's chat only: the project, its menu, and settings.
+    /// Over the coordinator's chat only: the project and its settings.
     private var header: some View {
         HStack(spacing: 8) {
             ProjectIcon(name: project.state.settings.icon, size: 24, tint: ModelBadge.tint(project.state.coordinator.model))
             Text(project.name).font(Theme.ui(13.5, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 .help(project.state.settings.goal)
-            Menu {
-                Button("Project Settings…") { openSettings(.general) }
-                Button("Instructions and Context") {
-                    model.openThreadID = nil
-                    model.panelTab = .context
-                    if model.panelLayout == .hidden { model.panelLayout = .split }
-                }
-                Button("Memory…") { openSettings(.memory) }
-                Button("Usage…") { openSettings(.usage) }
-                Divider()
-                Button(project.isArchived ? "Restore Project" : "Archive Project") {
-                    model.setArchived(!project.isArchived, project: project)
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(Theme.ui(13, .medium))
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .pointingHandCursor()
-            .help("Project menu")
             Spacer(minLength: 8)
             ActivityLine(
                 activity: project.activities[Conversation.coordinatorID],
                 running: project.busy.contains(Conversation.coordinatorID)
             )
+            // One control for the project: click for settings, right-click
+            // for the shortcuts the old "…" menu held.
             PanelIconButton(systemName: "gearshape", help: AppShortcut.projectSettings.help("Project settings")) { openSettings(.general) }
+                .contextMenu {
+                    Button("Project Settings…") { openSettings(.general) }
+                    Button("Instructions and Context") {
+                        model.openThreadID = nil
+                        model.panelTab = .context
+                        if model.panelLayout == .hidden { model.panelLayout = .split }
+                    }
+                    Button("Memory…") { openSettings(.memory) }
+                    Button("Usage…") { openSettings(.usage) }
+                    Divider()
+                    Button(project.isArchived ? "Restore Project" : "Archive Project") {
+                        model.setArchived(!project.isArchived, project: project)
+                    }
+                }
             if model.panelLayout == .hidden {
                 PanelIconButton(systemName: "sidebar.right", help: AppShortcut.togglePanel.help("Show threads and context")) {
                     withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .split }

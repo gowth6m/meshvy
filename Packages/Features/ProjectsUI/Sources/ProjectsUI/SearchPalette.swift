@@ -171,25 +171,64 @@ struct SearchPalette: View {
 
     // MARK: Results
 
+    /// With no query, what to pick up next comes first: threads waiting on
+    /// the person, then recent threads and projects, then actions. With a
+    /// query, matching actions lead, since typing a verb is the quick way.
     private var sections: [Section] {
         let needle = query.trimmingCharacters(in: .whitespaces)
         let limit = filter == .all ? (needle.isEmpty ? 5 : 8) : 40
         var sections: [Section] = []
-        if filter == .all || filter == .actions {
-            let actions = actions.filter { needle.isEmpty || $0.title.localizedCaseInsensitiveContains(needle) }
-            if !actions.isEmpty { sections.append(Section(title: "Quick actions", items: actions)) }
-        }
-        if filter == .all || filter == .projects {
-            let projects = Self.projects(matching: needle, in: model).prefix(limit)
-            if !projects.isEmpty { sections.append(Section(title: "Projects", items: Array(projects))) }
-        }
-        if filter == .all || filter == .threads {
-            let threads = Self.threads(matching: needle, in: model).prefix(limit)
-            if !threads.isEmpty {
-                sections.append(Section(title: needle.isEmpty ? "Recent threads" : "Threads", items: Array(threads)))
+        let actions = (filter == .all || filter == .actions)
+            ? self.actions.filter { needle.isEmpty || $0.title.localizedCaseInsensitiveContains(needle) } : []
+        if !needle.isEmpty, !actions.isEmpty { sections.append(Section(title: "Quick actions", items: actions)) }
+
+        var shownThreads: Set<String> = []
+        if needle.isEmpty, filter == .all || filter == .threads {
+            let waiting = Self.waiting(in: model)
+            if !waiting.isEmpty {
+                sections.append(Section(title: "Waiting on you", items: waiting))
+                shownThreads = Set(waiting.map(\.id))
             }
         }
+        let threads = (filter == .all || filter == .threads)
+            ? Array(Self.threads(matching: needle, in: model).filter { !shownThreads.contains($0.id) }.prefix(limit)) : []
+        let projects = (filter == .all || filter == .projects)
+            ? Array(Self.projects(matching: needle, in: model).prefix(needle.isEmpty && filter == .all ? 4 : limit)) : []
+        let threadSection = Section(title: needle.isEmpty ? "Recent threads" : "Threads", items: threads)
+        let projectSection = Section(title: "Projects", items: projects)
+        // With no query, threads are where work is; with one, a project name
+        // is the likelier match.
+        for section in needle.isEmpty ? [threadSection, projectSection] : [projectSection, threadSection] where !section.items.isEmpty {
+            sections.append(section)
+        }
+        if needle.isEmpty, !actions.isEmpty { sections.append(Section(title: "Quick actions", items: actions)) }
         return sections
+    }
+
+    /// Every thread, and every project chat, with a question or card waiting
+    /// on the person: the oldest wait first.
+    static func waiting(in model: ProjectsModel) -> [Item] {
+        var found: [(project: ProjectHandle, thread: Conversation?, since: Date)] = []
+        for handle in model.recents {
+            if handle.state.coordinator.pendingDecision != nil {
+                found.append((handle, nil, handle.state.coordinator.lastActivity))
+            }
+            for thread in handle.state.threads where handle.threadState(thread.id) == .waitingOnYou {
+                found.append((handle, thread, thread.lastActivity))
+            }
+        }
+        found.sort { $0.since < $1.since }
+        return found.map { entry in
+            let handle = entry.project
+            if let thread = entry.thread {
+                return Item(id: "t.\(handle.id).\(thread.id)", kind: .thread, title: thread.title, icon: "bell.badge",
+                            iconTint: Theme.needsYou, trailing: handle.name,
+                            run: { model.show(project: handle.id, thread: thread.id) })
+            }
+            return Item(id: "c.\(handle.id)", kind: .thread, title: "Project chat", icon: "bell.badge",
+                        iconTint: Theme.needsYou, trailing: handle.name,
+                        run: { model.show(project: handle.id) })
+        }
     }
 
     private var actions: [Item] {

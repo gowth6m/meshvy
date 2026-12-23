@@ -56,6 +56,11 @@ public actor ProjectEngine {
     private var observers: [UUID: AsyncStream<EngineEvent>.Continuation] = [:]
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     private var directory: ProjectDirectory?
+    /// The running turn's tool calls, and when and where in the chat it began.
+    private var turnSteps: [String: StepLog] = [:]
+    private var turnStarts: [String: (at: Date, index: Int)] = [:]
+    /// A failed turn's wakes, kept so the person can retry it.
+    private var failedWakes: [String: [Wake]] = [:]
     /// Turns stopped by a usage limit, waiting for it to reset.
     private var resumes: [String: Task<Void, Never>] = [:]
     /// When each waiting conversation runs again.
@@ -116,6 +121,27 @@ public actor ProjectEngine {
     public func activities() -> [String: RuntimeActivity] { currentActivity }
 
     public func activity(_ id: String) -> RuntimeActivity? { currentActivity[id] }
+
+    /// For each running turn: when it began and how many tools it has used.
+    public func progress() -> [String: TurnProgress] {
+        turnStarts.reduce(into: [:]) { out, entry in
+            out[entry.key] = TurnProgress(started: entry.value.at, steps: turnSteps[entry.key]?.steps.count ?? 0)
+        }
+    }
+
+    /// Conversations whose last turn failed and can be run again.
+    public func retryable() -> Set<String> { Set(failedWakes.keys) }
+
+    /// Runs a failed turn again, with the same wakes. The error stays in
+    /// the chat, so what happened is still there to read.
+    public func retry(_ id: String) {
+        guard let wakes = failedWakes.removeValue(forKey: id), state.conversation(id) != nil else { return }
+        cancelResume(id)
+        state.update(id) { $0.failed = false }
+        note("Trying again.", in: id)
+        pending[id, default: []].insert(contentsOf: wakes, at: 0)
+        startIfPossible(id)
+    }
 
     public func threadState(_ id: String) -> ThreadState? {
         state.conversation(id)?.state(running: running[id] != nil || pending[id]?.isEmpty == false)
@@ -459,6 +485,9 @@ public actor ProjectEngine {
         if id != Conversation.coordinatorID && runningThreads >= max(1, state.settings.maxRunningThreads) { return }
         pending[id] = nil
         replied.remove(id)
+        failedWakes[id] = nil
+        turnSteps[id] = StepLog()
+        turnStarts[id] = (clock(), state.conversation(id)?.messages.count ?? 0)
         running[id] = Task { await self.turn(id, wakes) }
         changed(id)
     }
@@ -484,7 +513,12 @@ public actor ProjectEngine {
                     guard let self else { return .error("The project closed.") }
                     return await self.handleTool(name, input, from: id)
                 },
-                activity: { [weak self] activity in
+                activity: { [weak self, steps = turnSteps[id]] activity in
+                    // Kept at once, so no step is lost if the turn ends
+                    // before the actor catches up.
+                    if case let .tool(name, summary) = activity, !Self.isProjectTool(name) {
+                        steps?.append(TurnStep(name: name, summary: summary))
+                    }
                     Task { await self?.setActivity(id, activity) }
                 }
             )
@@ -509,6 +543,7 @@ public actor ProjectEngine {
     }
 
     private func finish(_ id: String) {
+        logTurn(id)
         running[id] = nil
         currentActivity[id] = nil
         emit(.activity(id, nil))
@@ -527,6 +562,30 @@ public actor ProjectEngine {
         guard running[id] != nil else { return }
         currentActivity[id] = activity
         emit(.activity(id, activity))
+    }
+
+    /// Meshvy's own tools (post_message, checklist, …) show as what they
+    /// do in the chat, so the turn log leaves them out. CLIs name them
+    /// mcp__meshvy__post_message.
+    private static let projectToolNames: Set<String> = Set(
+        (ProjectTools.specs(for: .coordinator) + ProjectTools.specs(for: .thread)).map(\.name)
+    )
+
+    static func isProjectTool(_ name: String) -> Bool {
+        let bare = name.components(separatedBy: "__").last ?? name
+        return projectToolNames.contains(bare) || projectToolNames.contains(name)
+    }
+
+    /// Adds the finished turn's log above what the turn posted.
+    private func logTurn(_ id: String) {
+        let steps = turnSteps.removeValue(forKey: id)?.steps ?? []
+        guard let start = turnStarts.removeValue(forKey: id), !steps.isEmpty else { return }
+        let duration = clock().timeIntervalSince(start.at)
+        let log = ChatMessage(at: start.at, author: .system, kind: .turnLog,
+                              text: TurnStep.summary(steps), steps: steps, duration: duration)
+        state.update(id) {
+            $0.messages.insert(log, at: min(start.index, $0.messages.count))
+        }
     }
 
     private func brief(for conversation: Conversation) -> String {
@@ -877,6 +936,7 @@ public actor ProjectEngine {
             $0.messages.append(ChatMessage(at: now, author: .system, kind: .error, text: reason))
             $0.failed = true
         }
+        if !wakes.isEmpty { failedWakes[id] = wakes }
         changed(id)
         if state.settings.continueAfterLimits, let reset = UsageLimit.reset(in: reason, now: now) {
             scheduleResume(id, at: reset, wakes: wakes)
@@ -925,4 +985,14 @@ public struct ProjectStore: Sendable {
     public func load() throws -> ProjectState {
         return try JSONDecoder().decode(ProjectState.self, from: Data(contentsOf: url))
     }
+}
+
+/// A turn's tool calls, written from the runtime's callback.
+final class StepLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _steps: [TurnStep] = []
+
+    var steps: [TurnStep] { lock.withLock { _steps } }
+
+    func append(_ step: TurnStep) { lock.withLock { _steps.append(step) } }
 }

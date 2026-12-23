@@ -222,6 +222,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         /// thread to coordinator.
         case relay
         case error
+        /// What a turn did with its tools ("Ran 3 commands, edited 2
+        /// files"), shown folded above the turn's reply.
+        case turnLog
     }
 
     public var id: String
@@ -235,6 +238,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     public var threadID: String?
     /// For the person's messages: the files they attached.
     public var attachments: [String]
+    /// For `.turnLog`: each tool call, in order, and how long the turn took.
+    public var steps: [TurnStep]
+    public var duration: TimeInterval?
 
     public init(
         id: String = Identifier.make("m"),
@@ -245,7 +251,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         update: UpdateType? = nil,
         decision: Decision? = nil,
         threadID: String? = nil,
-        attachments: [String] = []
+        attachments: [String] = [],
+        steps: [TurnStep] = [],
+        duration: TimeInterval? = nil
     ) {
         self.id = id
         self.at = at
@@ -256,10 +264,12 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.decision = decision
         self.threadID = threadID
         self.attachments = attachments
+        self.steps = steps
+        self.duration = duration
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, at, author, kind, text, update, decision, threadID, attachments
+        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration
     }
 
     public init(from decoder: Decoder) throws {
@@ -273,6 +283,59 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         decision = c.optional(Decision.self, .decision)
         threadID = c.optional(String.self, .threadID)
         attachments = c.value(.attachments, or: [])
+        steps = c.value(.steps, or: [])
+        duration = c.optional(TimeInterval.self, .duration)
+    }
+}
+
+/// One tool call in a turn, as the turn log lists it.
+public struct TurnStep: Codable, Hashable, Sendable {
+    public enum Group: String, Sendable, CaseIterable {
+        case command, edit, read, search, web, other
+    }
+
+    /// The tool's name as the runtime gave it: "run_command", "Bash", "Edit".
+    public var name: String
+    /// What it was called on: a command, a path, a query.
+    public var summary: String
+
+    public init(name: String, summary: String) {
+        self.name = name
+        self.summary = summary
+    }
+
+    public var group: Group {
+        switch name.lowercased() {
+        case "run_command", "shell", "bash", "command_execution", "exec", "local_shell_call", "run_shell_command":
+            return .command
+        case "write_file", "edit_file", "edit", "write", "multiedit", "apply_patch", "file_change", "replace", "notebookedit":
+            return .edit
+        case "read_file", "read", "list_files", "ls", "list_directory", "read_many_files":
+            return .read
+        case "search", "grep", "glob", "search_file_content", "find":
+            return .search
+        case "webfetch", "websearch", "web_fetch", "web_search", "google_web_search":
+            return .web
+        default:
+            return .other
+        }
+    }
+
+    /// "Ran 3 commands, edited 2 files", for the folded log's one line.
+    public static func summary(_ steps: [TurnStep]) -> String {
+        var counts: [Group: Int] = [:]
+        for step in steps { counts[step.group, default: 0] += 1 }
+        func n(_ count: Int, _ one: String, _ many: String) -> String { "\(count) \(count == 1 ? one : many)" }
+        var parts: [String] = []
+        if let c = counts[.command] { parts.append("ran " + n(c, "command", "commands")) }
+        if let c = counts[.edit] { parts.append("edited " + n(c, "file", "files")) }
+        if let c = counts[.read] { parts.append("read " + n(c, "file", "files")) }
+        if let c = counts[.search] { parts.append(n(c, "search", "searches")) }
+        if let c = counts[.web] { parts.append("looked up " + n(c, "page", "pages")) }
+        if let c = counts[.other] { parts.append("used " + n(c, "tool", "tools")) }
+        guard var text = parts.first.map({ _ in parts.joined(separator: ", ") }) else { return "Worked" }
+        text = text.prefix(1).uppercased() + text.dropFirst()
+        return text
     }
 }
 

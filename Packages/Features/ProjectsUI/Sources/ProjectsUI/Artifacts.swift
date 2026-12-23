@@ -1,7 +1,6 @@
 import AppKit
 import DesignSystem
 import ProjectKit
-import QuickLookThumbnailing
 import SwiftUI
 
 /// Something the project made or was given that you may want to open again:
@@ -56,7 +55,8 @@ struct Artifact: Identifiable, Hashable {
     }
 }
 
-/// "Artifacts ⌄" and a few cards, then View all.
+/// "Artifacts ⌄" and the newest two as a compact row, with View all. It
+/// sits under "Waiting on you", so it never pushes a question down.
 struct ArtifactsSection: View {
     var model: ProjectsModel
     var project: ProjectHandle
@@ -68,30 +68,41 @@ struct ArtifactsSection: View {
     var body: some View {
         let artifacts = Artifact.all(in: project.state)
         if !artifacts.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Button {
-                    withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("Artifacts")
-                        Image(systemName: "chevron.down")
-                            .font(Theme.ui(9, .semibold))
-                            .rotationEffect(.degrees(expanded ? 0 : -90))
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text("Artifacts")
+                            Text("\(artifacts.count)").foregroundStyle(Theme.textTertiary)
+                            Image(systemName: "chevron.down")
+                                .font(Theme.ui(9, .semibold))
+                                .rotationEffect(.degrees(expanded ? 0 : -90))
+                        }
+                        .font(Theme.ui(12, .medium))
+                        .foregroundStyle(Theme.textSecondary)
+                        .contentShape(Rectangle())
                     }
-                    .font(Theme.ui(12.5, .medium))
-                    .foregroundStyle(Theme.textSecondary)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .pointingHandCursor()
+                    Spacer()
+                    if artifacts.count > Self.shown || !expanded {
+                        Button("View all") { showAll = true }
+                            .buttonStyle(.plain)
+                            .font(Theme.ui(11.5))
+                            .foregroundStyle(Theme.textTertiary)
+                            .pointingHandCursor()
+                            .help("Every artifact in this project")
+                    }
                 }
-                .buttonStyle(.plain)
-                .pointingHandCursor()
 
                 if expanded {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 128, maximum: 168), spacing: 10, alignment: .top)],
-                              alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
                         ForEach(artifacts.prefix(Self.shown)) { artifact in
-                            ArtifactCard(model: model, project: project, artifact: artifact)
+                            ArtifactChip(model: model, project: project, artifact: artifact)
                         }
-                        ViewAllCard(count: artifacts.count) { showAll = true }
+                        if artifacts.count < Self.shown { Spacer(minLength: 0).frame(maxWidth: .infinity) }
                     }
                 }
             }
@@ -102,8 +113,8 @@ struct ArtifactsSection: View {
     }
 }
 
-/// A preview over a name and an age, like a document thumbnail.
-private struct ArtifactCard: View {
+/// One artifact on a line: its icon, name and age.
+private struct ArtifactChip: View {
     var model: ProjectsModel
     var project: ProjectHandle
     var artifact: Artifact
@@ -111,22 +122,18 @@ private struct ArtifactCard: View {
 
     var body: some View {
         Button { artifact.open(model: model) } label: {
-            VStack(spacing: 0) {
-                ArtifactPreview(artifact: artifact)
-                    .frame(height: 70)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
-                HStack(spacing: 4) {
-                    Text(artifact.title).font(Theme.ui(12, .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                    Spacer(minLength: 2)
-                    Text(artifact.date.shortAge).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
-                }
-                .padding(.horizontal, 9)
-                .frame(height: Theme.scaled(32))
+            HStack(spacing: 7) {
+                ArtifactIcon(artifact: artifact).frame(width: 16, height: 16)
+                Text(artifact.title).font(Theme.ui(11.5, .medium)).foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 2)
+                Text(artifact.date.shortAge).font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary).fixedSize()
             }
-            .background(Theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(hovering ? Theme.hairlineStrong : Theme.hairline, lineWidth: 0.75))
+            .padding(.horizontal, 9)
+            .frame(height: Theme.scaled(30))
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 8).fill(hovering ? Theme.fill : Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(hovering ? Theme.hairlineStrong : Theme.hairline, lineWidth: 0.75))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -144,95 +151,19 @@ private struct ArtifactCard: View {
     }
 }
 
-/// The top of a card: a little page for a pull request, a Quick Look
-/// thumbnail for a file.
-private struct ArtifactPreview: View {
+/// A pull request's state icon, or the file's icon for its kind.
+private struct ArtifactIcon: View {
     var artifact: Artifact
-    @State private var thumbnail: NSImage?
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Theme.surfaceSunken
-            switch artifact.kind {
-            case .pullRequest(let pullRequest):
-                page {
-                    HStack(spacing: 4) {
-                        Image(systemName: PullRequestRow.icon(pullRequest.state)).font(.system(size: 8, weight: .bold))
-                        Text("#\(pullRequest.number)").font(Self.fixed(8.5, .semibold))
-                        Text(pullRequest.state.title).font(Self.fixed(8))
-                    }
-                    .foregroundStyle(PullRequestBadge.color(pullRequest.state))
-                    Text(pullRequest.title).font(Self.fixed(9, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(2)
-                    HStack(spacing: 4) {
-                        Text("+\(pullRequest.additions)").foregroundStyle(Theme.clean)
-                        Text("−\(pullRequest.deletions)").foregroundStyle(Theme.danger)
-                        Text(pullRequest.branch).foregroundStyle(Theme.textTertiary).lineLimit(1).truncationMode(.middle)
-                    }
-                    .font(.system(size: 7.5, design: .monospaced))
-                }
-            case .file(let path):
-                if let thumbnail {
-                    Image(nsImage: thumbnail).resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: (path as NSString).expandingTildeInPath))
-                        .resizable().frame(width: 40, height: 40)
-                        .frame(maxHeight: .infinity)
-                }
-            }
+        switch artifact.kind {
+        case .pullRequest(let pullRequest):
+            Image(systemName: PullRequestRow.icon(pullRequest.state))
+                .font(Theme.ui(11, .semibold))
+                .foregroundStyle(PullRequestBadge.color(pullRequest.state))
+        case .file(let path):
+            Image(nsImage: FileIcon.image(for: path)).resizable().aspectRatio(contentMode: .fit)
         }
-        .task(id: artifact.id) { await loadThumbnail() }
-    }
-
-    /// The thumbnail is a picture of a page, so its type stays the same size
-    /// whatever the text size, like the page's own box.
-    private static func fixed(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight)
-    }
-
-    /// A small white sheet rising from the bottom of the preview.
-    private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 3) { content() }
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .frame(height: 58, alignment: .top)
-            .background(UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5).fill(Theme.surface))
-            .overlay(UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5).stroke(Theme.hairline, lineWidth: 0.5))
-            .padding(.horizontal, 12)
-    }
-
-    private func loadThumbnail() async {
-        guard case .file(let path) = artifact.kind else { return }
-        let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 320, height: 140),
-                                                   scale: 2, representationTypes: .thumbnail)
-        if let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) {
-            thumbnail = representation.nsImage
-        }
-    }
-}
-
-private struct ViewAllCard: View {
-    var count: Int
-    var action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Text("View all").font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textSecondary)
-                Text("\(count)").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 70 + Theme.scaled(32)) // as tall as an ArtifactCard
-            .background(RoundedRectangle(cornerRadius: 9).fill(hovering ? Theme.fill : .clear))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.hairline, lineWidth: 0.75))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .pointingHandCursor()
-        .onHover { hovering = $0 }
-        .help("Every artifact in this project")
     }
 }
 
@@ -321,14 +252,7 @@ private struct ArtifactListRow: View {
     }
 
     @ViewBuilder private var icon: some View {
-        switch artifact.kind {
-        case .pullRequest(let pullRequest):
-            Image(systemName: PullRequestRow.icon(pullRequest.state))
-                .font(Theme.ui(13, .semibold))
-                .foregroundStyle(PullRequestBadge.color(pullRequest.state))
-        case .file(let path):
-            Image(nsImage: NSWorkspace.shared.icon(forFile: (path as NSString).expandingTildeInPath)).resizable()
-        }
+        ArtifactIcon(artifact: artifact)
     }
 
     private var origin: String {

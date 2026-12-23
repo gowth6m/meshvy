@@ -75,6 +75,7 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/thread-$theme.png" --thread t-audit -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/pull-request-$theme.png" --thread t-payments -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/turn-log-$theme.png" --thread t-payments --panel expanded -meshvy.theme "$theme" -meshvy.expandTurnLogs YES
             "$BIN" --snapshot "$RUNNER_TEMP/projects-$theme.png" --page projects -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/plugins-$theme.png" --page plugins -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/sidebar-closed-$theme.png" -meshvy.theme "$theme" --sidebar-closed

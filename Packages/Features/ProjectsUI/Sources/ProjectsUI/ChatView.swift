@@ -12,6 +12,10 @@ struct ChatView: View {
 
     @State private var draft = ""
     @State private var attachments: [String] = []
+    /// Whether the end of the chat is on screen. New messages only pull the
+    /// chat down when it is; otherwise they wait behind a pill.
+    @State private var atBottom = true
+    @State private var unseen = 0
 
     private var conversation: Conversation? { project.conversation(conversationID) }
     private var running: Bool { project.busy.contains(conversationID) }
@@ -29,20 +33,50 @@ struct ChatView: View {
                                        edit: { putBack([$0]) })
                                 .id(message.id)
                         }
-                        ActivityLine(activity: project.activities[conversationID], running: running)
-                            .id("activity")
+                        ActivityLine(activity: project.activities[conversationID],
+                                     progress: project.progress[conversationID], running: running)
+                        Color.clear.frame(height: 1)
+                            .id("bottom")
+                            .onAppear { atBottom = true; unseen = 0 }
+                            .onDisappear { atBottom = false }
                     }
                     .padding(.horizontal, 22)
                     .padding(.vertical, 18)
                     .frame(maxWidth: 820, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 }
-                .onChange(of: conversation?.messages.count ?? 0) { _, _ in
-                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("activity", anchor: .bottom) }
+                .onChange(of: conversation?.messages.count ?? 0) { old, new in
+                    // The person's own message always brings them down.
+                    if atBottom || conversation?.messages.last?.author.kind == .person {
+                        scrollDown(proxy)
+                    } else if new > old {
+                        unseen += new - old
+                    }
                 }
-                .onAppear { proxy.scrollTo("activity", anchor: .bottom) }
+                .onChange(of: running) { _, _ in if atBottom { scrollDown(proxy) } }
+                .onChange(of: conversationID) { _, _ in
+                    unseen = 0
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
+                .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
                 // The box floats on glass and the chat scrolls on under it.
-                .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+                // Over the box: a pill for messages that arrived while the
+                // person read further up, and in the project chat, the
+                // threads waiting on them.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 0) {
+                        if unseen > 0 {
+                            NewMessagesPill(count: unseen) { scrollDown(proxy) }
+                                .padding(.bottom, 8)
+                                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        }
+                        if conversationID == Conversation.coordinatorID {
+                            WaitingBar(model: model, project: project)
+                        }
+                        composer
+                    }
+                    .animation(.easeOut(duration: 0.15), value: unseen > 0)
+                }
             }
         }
         .background(Theme.canvas)
@@ -64,6 +98,11 @@ struct ChatView: View {
                 }
             }
         }
+    }
+
+    private func scrollDown(_ proxy: ScrollViewProxy) {
+        unseen = 0
+        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
     }
 
     /// Messages taken back from the queue go back into the box, as in Claude.
@@ -247,7 +286,7 @@ struct AttachmentChip: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+            Image(nsImage: FileIcon.image(for: path))
                 .resizable()
                 .frame(width: 14, height: 14)
             Text((path as NSString).lastPathComponent)
@@ -314,16 +353,24 @@ struct MessageRow: View {
         case .decision:
             DecisionCard(model: model, project: project, conversationID: conversationID, message: message)
         case .error:
-            Label { Text(message.text).font(Theme.ui(12)).textSelection(.enabled) } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
+            ErrorRow(message: message, canRetry: canRetry) {
+                model.retry(conversationID, in: project)
             }
-            .foregroundStyle(Theme.danger)
+        case .turnLog:
+            TurnLogRow(message: message)
         case .text:
             if message.author.kind == .person {
+                let queued = project.queued[conversationID]?.contains(message.id) ?? false
                 PersonBubble(
                     message: message,
-                    queued: project.queued[conversationID]?.contains(message.id) ?? false,
-                    edit: { model.withdraw(message.id, in: project, conversation: conversationID) { edit($0) } },
+                    queued: queued,
+                    edit: {
+                        if queued {
+                            model.withdraw(message.id, in: project, conversation: conversationID) { edit($0) }
+                        } else {
+                            edit(message)
+                        }
+                    },
                     remove: { model.withdraw(message.id, in: project, conversation: conversationID) }
                 )
             } else if message.author.kind == .system {
@@ -333,6 +380,146 @@ struct MessageRow: View {
             }
         }
     }
+
+    /// Only the newest error offers Retry, and only while the engine still
+    /// holds the turn that failed.
+    private var canRetry: Bool {
+        guard project.retryable.contains(conversationID),
+              let conversation = project.conversation(conversationID) else { return false }
+        return conversation.messages.last(where: { $0.kind == .error })?.id == message.id
+    }
+}
+
+/// A turn that stopped: what went wrong, and Retry while the turn is kept.
+private struct ErrorRow: View {
+    var message: ChatMessage
+    var canRetry: Bool
+    var retry: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill").font(Theme.ui(11.5))
+            Text(message.text).font(Theme.ui(12)).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            CopyButton(text: message.text)
+            if canRetry {
+                Button(action: retry) {
+                    Label("Retry", systemImage: "arrow.clockwise")
+                        .font(Theme.ui(11, .medium))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.fill))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.textPrimary)
+                .pointingHandCursor()
+                .help("Run this turn again")
+            }
+        }
+        .foregroundStyle(Theme.danger)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.danger.opacity(0.07)))
+    }
+}
+
+/// What a turn did with its tools, folded to one line ("Ran 3 commands,
+/// edited 2 files · 48s") and opened to each step, as in Claude and Codex.
+private struct TurnLogRow: View {
+    var message: ChatMessage
+    /// Folded at first. `-meshvy.expandTurnLogs YES` opens them, for snapshots.
+    @State private var expanded = UserDefaults.standard.bool(forKey: "meshvy.expandTurnLogs")
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(Theme.ui(8.5, .bold))
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                    Text(message.text).font(Theme.ui(11.5, .medium))
+                    if let duration = message.duration {
+                        Text("· \(TurnLogRow.format(duration))").font(Theme.ui(11.5))
+                            .foregroundStyle(Theme.textTertiary)
+                    }
+                }
+                .foregroundStyle(Theme.textSecondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+            .help(expanded ? "Hide steps" : "Show each step")
+            if expanded {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(Array(message.steps.enumerated()), id: \.offset) { _, step in
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Image(systemName: Self.icon(step.group))
+                                .font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
+                                .frame(width: Theme.scaled(14))
+                            Text(ActivityLine.verb(step.name)).font(Theme.ui(11.5, .medium))
+                                .foregroundStyle(Theme.textSecondary)
+                            if !step.summary.isEmpty {
+                                Text(step.summary).font(Theme.mono(11)).foregroundStyle(Theme.textTertiary)
+                                    .lineLimit(1).truncationMode(.middle)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                    }
+                }
+                .padding(.leading, 6)
+                .padding(.vertical, 2)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Theme.hairline).frame(width: 1).offset(x: 1)
+                }
+                .transition(.opacity)
+            }
+        }
+    }
+
+    static func icon(_ group: TurnStep.Group) -> String {
+        switch group {
+        case .command: return "terminal"
+        case .edit: return "pencil"
+        case .read: return "doc.text"
+        case .search: return "magnifyingglass"
+        case .web: return "globe"
+        case .other: return "wrench.and.screwdriver"
+        }
+    }
+
+    static func format(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds.rounded())
+        if total < 60 { return "\(max(1, total))s" }
+        if total < 3600 { return "\(total / 60)m \(total % 60)s" }
+        return "\(total / 3600)h \(total % 3600 / 60)m"
+    }
+}
+
+/// Shown over the message box when replies arrive while the person reads
+/// further up.
+private struct NewMessagesPill: View {
+    var count: Int
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(count == 1 ? "1 new message" : "\(count) new messages")
+                Image(systemName: "arrow.down")
+            }
+            .font(Theme.ui(11.5, .medium))
+            .foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .glassSurface(in: Capsule(), prominence: .thick, interactive: true)
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .help("Jump to the newest message")
+    }
 }
 
 private struct PersonBubble: View {
@@ -341,6 +528,8 @@ private struct PersonBubble: View {
     var queued: Bool
     var edit: () -> Void
     var remove: () -> Void
+
+    @State private var hovering = false
 
     var body: some View {
         HStack {
@@ -360,19 +549,38 @@ private struct PersonBubble: View {
                     HStack(spacing: 10) {
                         Label("Queued for the next turn", systemImage: "clock")
                             .font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
-                        Button("Edit", action: edit).buttonStyle(.link).font(Theme.ui(10.5))
-                            .pointingHandCursor()
-                        Button("Remove", action: remove).buttonStyle(.link).font(Theme.ui(10.5))
-                            .pointingHandCursor()
+                        QuietButton(title: "Edit", help: "Take it back into the box", action: edit)
+                        QuietButton(title: "Remove", help: "Don't send it", action: remove)
                     }
+                } else if !message.text.isEmpty {
+                    // Room is kept, so the chat doesn't shift under the pointer.
+                    HStack(spacing: 2) {
+                        Text(message.at.shortTime).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
+                            .padding(.trailing, 4)
+                        CopyButton(text: message.text)
+                        Button(action: edit) {
+                            Image(systemName: "pencil")
+                                .font(Theme.ui(10.5, .medium))
+                                .foregroundStyle(Theme.textSecondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(HoverFillStyle())
+                        .pointingHandCursor()
+                        .help("Edit: put this back in the message box to change and send again")
+                    }
+                    .opacity(hovering ? 1 : 0)
                 }
             }
         }
+        .onHover { hovering = $0 }
     }
 }
 
 private struct AgentMessage: View {
     var message: ChatMessage
+    @State private var hovering = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -384,10 +592,13 @@ private struct AgentMessage: View {
                         .foregroundStyle(update == .needsYou ? Theme.needsYou : Theme.accent)
                 }
                 Spacer()
+                CopyButton(text: message.text)
+                    .opacity(hovering ? 1 : 0)
                 Text(message.at.shortTime).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
             }
             MarkdownText(text: message.text)
         }
+        .onHover { hovering = $0 }
     }
 
     static func label(_ update: UpdateType) -> String {
@@ -413,9 +624,11 @@ private struct ThreadChip: View {
             model.openThreadID = threadID
         } label: {
             HStack(spacing: 8) {
-                StateDot(state: project.threadState(threadID))
                 Text(thread?.title ?? title).font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                StatusLabel(state: project.threadState(threadID))
                 if let model = thread?.model { ModelBadge(model: model, compact: true) }
+                if let pullRequest = thread?.pullRequests.last { PullRequestBadge(pullRequest: pullRequest) }
                 Image(systemName: "chevron.right").font(Theme.ui(9, .bold)).foregroundStyle(Theme.textTertiary)
             }
             .padding(.horizontal, 10)
@@ -426,6 +639,28 @@ private struct ThreadChip: View {
         .pointingHandCursor()
         .buttonStyle(.plain)
         .help("Open this thread")
+    }
+}
+
+/// A small text button in the app's own grey, not the system's link blue.
+private struct QuietButton: View {
+    var title: String
+    var help: String
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .underline(hovering)
+                .font(Theme.ui(10.5, .medium))
+                .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .onHover { hovering = $0 }
+        .help(help)
     }
 }
 
