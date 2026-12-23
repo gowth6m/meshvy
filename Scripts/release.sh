@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Cuts a release: bumps VERSION, commits, tags and pushes. The Release workflow
-# builds and publishes the artifacts from the tag.
+# Cuts a release by hand: bumps VERSION, commits and tags. Usually unnecessary:
+# merging a VERSION + CHANGELOG bump to main publishes the release on its own
+# once CI passes (see .github/workflows/release.yml).
 #
 #   ./Scripts/release.sh 0.7.0
 set -euo pipefail

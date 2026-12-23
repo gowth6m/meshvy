@@ -1,7 +1,15 @@
 name: Release
 
-# Tag a version to publish it:
-#   ./Scripts/release.sh 0.7.0
+# Releases publish themselves. Merge a PR that bumps VERSION and adds a
+# matching `## [x.y.z]` section to CHANGELOG.md; once CI passes on that commit
+# of main, this workflow sees that vX.Y.Z does not exist yet, builds, signs,
+# notarises, and publishes the release, which creates the tag.
+#
+# A main commit whose VERSION is already tagged, or has no CHANGELOG section,
+# does nothing, so ordinary merges never publish anything.
+#
+# Still works by hand: push a v* tag (./Scripts/release.sh), draft a release
+# on GitHub, or run this workflow from the Actions tab with "publish" ticked.
 #
 # Signing and notarisation are optional. Without the secrets below the release
 # still builds, but macOS warns on first open and the install note in the
@@ -16,20 +24,110 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # After CI, not on the push itself: the release build only compiles, and
+  # CI is what runs the tests. Publishing before CI went green is how 0.10.0
+  # failed after the fact.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
         description: "Version to build (defaults to the VERSION file)"
         required: false
+      publish:
+        description: "Publish a GitHub Release (and tag) for this version if it is not out yet"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  # Decides whether this run builds, whether it publishes, and under which
+  # tag. Cheap, on Linux, so the common case (a merge that is not a release)
+  # never starts a macOS runner.
+  plan:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+          has_changelog() { grep -q "^## \[$1\]" CHANGELOG.md; }
+          tag_exists() { gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$1" >/dev/null 2>&1; }
+
+          case "$EVENT" in
+            push)
+              # A v* tag. The build job checks it matches VERSION.
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+              echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+              ;;
+            workflow_run)
+              TAG="v$VERSION"
+              if tag_exists "$TAG"; then
+                echo "$TAG is already out; nothing to release."
+                echo "build=false" >> "$GITHUB_OUTPUT"
+              elif ! has_changelog "$VERSION"; then
+                echo "::warning::VERSION is $VERSION but CHANGELOG.md has no '## [$VERSION]' section, so it is not released."
+                echo "build=false" >> "$GITHUB_OUTPUT"
+              else
+                echo "Releasing $TAG from $SHA."
+                echo "build=true" >> "$GITHUB_OUTPUT"
+                echo "publish=true" >> "$GITHUB_OUTPUT"
+                echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+            workflow_dispatch)
+              V="${INPUT_VERSION:-$VERSION}"
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "tag=v$V" >> "$GITHUB_OUTPUT"
+              if [ "$INPUT_PUBLISH" = "true" ]; then
+                if [ "$V" != "$VERSION" ]; then
+                  echo "::error::Asked to publish $V but VERSION at this ref is $VERSION."
+                  exit 1
+                fi
+                if tag_exists "v$V"; then
+                  echo "::error::v$V already exists; bump VERSION for a new release."
+                  exit 1
+                fi
+                echo "publish=true" >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+          esac
+
   release:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
 
       - name: Toolchain
         run: swift --version
@@ -49,8 +147,9 @@ jobs:
         id: version
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
-          TAG="${GITHUB_REF_NAME#v}"
-          if [ -n "$TAG" ] && [ "$TAG" != "$GITHUB_REF_NAME" ] && [ "$TAG" != "$VERSION" ]; then
+          RELEASE_TAG="${{ needs.plan.outputs.tag }}"
+          TAG="${RELEASE_TAG#v}"
+          if [ "${{ needs.plan.outputs.publish }}" = "true" ] && [ "$TAG" != "$VERSION" ]; then
             echo "::error::Tag v$TAG does not match VERSION ($VERSION)."
             exit 1
           fi
@@ -124,10 +223,12 @@ jobs:
             dist/*SHA256.txt
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: needs.plan.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          SHA: ${{ needs.plan.outputs.sha }}
         run: |
           SIGNED="${{ steps.verify.outputs.notarised }}"
           # What changed, taken from the CHANGELOG section for this version so
@@ -175,14 +276,17 @@ jobs:
 
           # Drafting a release on GitHub creates the tag and the release page
           # before this runs, so fill that page in rather than fail on it.
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" \
+          # A release created here (no tag yet) makes the tag at the commit CI
+          # passed on.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
               --title "Meshvy $VERSION" \
               --notes-file /tmp/notes.md
-            gh release upload "$GITHUB_REF_NAME" --clobber \
+            gh release upload "$TAG" --clobber \
               dist/*.dmg dist/*.zip dist/*SHA256.txt
           else
-            gh release create "$GITHUB_REF_NAME" \
+            gh release create "$TAG" \
+              --target "$SHA" \
               --title "Meshvy $VERSION" \
               --notes-file /tmp/notes.md \
               dist/*.dmg dist/*.zip dist/*SHA256.txt
