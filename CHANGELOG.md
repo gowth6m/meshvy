@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+- **Answer questions from the project chat.** Threads waiting on you now
+  show above the project chat's message box, one at a time with ‹ › to step
+  through them. A thread's question shows its options, so one click answers
+  it; any other wait shows the thread's last words and an Open thread button.
+- **Statuses are icons and words, not dots.** A thread's status (Needs you,
+  Working, Ready, Idle, Resolved) is now an icon, and a labelled chip on the
+  thread links in the project chat and the open thread's header. Coloured
+  dots now only ever mean a model's lab. Thread links also show their pull
+  request number.
+- **Waiting on you comes first** in the Threads panel. Artifacts sit under it
+  as a compact row of the newest two, with View all.
+- **Proper icons for folders and files** in the Context tab and Artifacts,
+  even when the path isn't on this Mac (a folder icon, a JSON icon), instead
+  of a blank page.
+- **A clearer pull request card.** The state (Open, Merged) is a label and
+  Open on GitHub is an icon, so neither looks like the other. Merge is the
+  one filled button, and it asks before squash-merging since it can't be
+  undone. "Checks passed" no longer wraps.
+- The checklist no longer repeats the thread's title, the project header
+  keeps only the gear (right-click it for Memory, Usage and Archive), and
+  Edit and Remove on queued messages use the app's colours instead of
+  system blue.
+
 ## [1.4.0] - 2026-12-23
 
 - **Settings looks like Project settings.** Settings (⌘,) now opens as a

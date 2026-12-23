@@ -76,25 +76,6 @@ struct ModelBadge: View {
     }
 }
 
-/// Where a thread stands, as a coloured dot.
-struct StateDot: View {
-    var state: ThreadState
-
-    var body: some View {
-        Circle().fill(Self.color(state)).frame(width: 7, height: 7)
-    }
-
-    static func color(_ state: ThreadState) -> Color {
-        switch state {
-        case .waitingOnYou: return Theme.needsYou
-        case .ready: return Theme.accent
-        case .working: return Theme.busy
-        case .idle: return Theme.idle
-        case .resolved: return Theme.ended
-        }
-    }
-}
-
 /// A rounded panel surface.
 struct Panel<Content: View>: View {
     var padding: CGFloat = 12
