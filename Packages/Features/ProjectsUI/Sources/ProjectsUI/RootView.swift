@@ -92,19 +92,7 @@ public struct ProjectsRootView: View {
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyNewProject)) { _ in showNewProject = true }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { note in
-            settingsTab = (note.object as? String).flatMap(ProjectSettingsTab.init(rawValue:)) ?? .general
-            settingsFor = model.selected
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyAppSettings)) { note in
-            appSettingsTab = (note.object as? String).flatMap(AppSettingsTab.init(rawValue:)) ?? .appearance
-            showAppSettings = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyCheckForUpdates)) { _ in
-            updates.check(announceNoUpdate: true)
-            showUpdate = true
-        }
+        .apply { opensDialogs($0) }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNextWaiting)) { _ in model.openNextWaiting() }
         .onReceive(NotificationCenter.default.publisher(for: .meshvySearch)) { note in
             // ⌘K again closes it. The note can carry a query to start from.
@@ -123,6 +111,25 @@ public struct ProjectsRootView: View {
         .onChange(of: updates.availableRelease) { _, release in
             if release != nil { showUpdate = true }
         }
+    }
+
+    /// The menu commands that open a dialog: New project, the two settings
+    /// dialogs and Check for Updates.
+    private func opensDialogs(_ content: some View) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyNewProject)) { _ in showNewProject = true }
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { note in
+                settingsTab = (note.object as? String).flatMap(ProjectSettingsTab.init(rawValue:)) ?? .general
+                settingsFor = model.selected
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyAppSettings)) { note in
+                appSettingsTab = (note.object as? String).flatMap(AppSettingsTab.init(rawValue:)) ?? .appearance
+                showAppSettings = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyCheckForUpdates)) { _ in
+                updates.check(announceNoUpdate: true)
+                showUpdate = true
+            }
     }
 
     /// The window's sheets. Every sheet closes when you click the window
