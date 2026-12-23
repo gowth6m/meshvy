@@ -96,6 +96,13 @@ public final class ProjectHandle: Identifiable {
     }
 }
 
+/// Where the person is in the window, for Back and Forward.
+public struct WindowLocation: Hashable, Sendable {
+    public var page: SidebarPage
+    public var projectID: String?
+    public var threadID: String?
+}
+
 /// What the window shows beside the sidebar.
 public enum SidebarPage: String, Hashable, Sendable {
     /// The selected project's chat and threads.
@@ -362,6 +369,53 @@ public final class ProjectsModel {
     public func open(project id: String, thread: String?) {
         guard projects.contains(where: { $0.id == id }) else { return }
         show(project: id, thread: thread == Conversation.coordinatorID ? nil : thread)
+    }
+
+    // MARK: Back and forward
+
+    public private(set) var backStack: [WindowLocation] = []
+    public private(set) var forwardStack: [WindowLocation] = []
+    @ObservationIgnored private var restoring = false
+
+    /// Where the window is now.
+    public var location: WindowLocation {
+        WindowLocation(page: page, projectID: page == .project ? selected?.id : nil,
+                       threadID: page == .project ? openThreadID : nil)
+    }
+
+    public var canGoBack: Bool { !backStack.isEmpty }
+    public var canGoForward: Bool { !forwardStack.isEmpty }
+
+    /// Called by the window whenever `location` changes, so the old place
+    /// can be gone back to. Moves made by Back and Forward are not recorded.
+    public func moved(from old: WindowLocation, to new: WindowLocation) {
+        guard old != new else { return }
+        if restoring { return }
+        backStack.append(old)
+        if backStack.count > 100 { backStack.removeFirst() }
+        forwardStack.removeAll()
+    }
+
+    public func goBack() {
+        guard let previous = backStack.popLast() else { return }
+        forwardStack.append(location)
+        go(to: previous)
+    }
+
+    public func goForward() {
+        guard let next = forwardStack.popLast() else { return }
+        backStack.append(location)
+        go(to: next)
+    }
+
+    private func go(to location: WindowLocation) {
+        restoring = true
+        page = location.page
+        if let id = location.projectID, projects.contains(where: { $0.id == id }) { selectedProjectID = id }
+        openThreadID = location.threadID
+        // The window's onChange runs after this returns; it must not record
+        // this move, so the flag is cleared on the next turn of the run loop.
+        DispatchQueue.main.async { [weak self] in self?.restoring = false }
     }
 
     /// Shows a project's page, with one of its threads open or none.

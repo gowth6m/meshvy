@@ -11,6 +11,8 @@ extension Notification.Name {
     public static let meshvyNextWaiting = Notification.Name("meshvy.nextWaiting")
     public static let meshvySearch = Notification.Name("meshvy.search")
     public static let meshvyToggleSidebar = Notification.Name("meshvy.toggleSidebar")
+    public static let meshvyBack = Notification.Name("meshvy.back")
+    public static let meshvyForward = Notification.Name("meshvy.forward")
 }
 
 /// The window: the sidebar with its places and recent projects, then the
@@ -49,10 +51,10 @@ public struct ProjectsRootView: View {
             }
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .environment(\.titlebarInset, sidebarVisible ? 0 : lights + 36)
+                .environment(\.titlebarInset, sidebarVisible ? 0 : lights + TitlebarControls.closedWidth)
                 .overlay(alignment: .topLeading) {
                     if !sidebarVisible {
-                        SidebarToggle(open: false, action: toggleSidebar)
+                        TitlebarControls(model: model, sidebarOpen: false, toggleSidebar: toggleSidebar)
                             .frame(height: WindowChrome.barHeight)
                             .padding(.leading, lights)
                     }
@@ -86,6 +88,9 @@ public struct ProjectsRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNextWaiting)) { _ in model.openNextWaiting() }
         .onReceive(NotificationCenter.default.publisher(for: .meshvySearch)) { _ in showSearch = true }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyToggleSidebar)) { _ in toggleSidebar() }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvyBack)) { _ in model.goBack() }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvyForward)) { _ in model.goForward() }
+        .onChange(of: model.location) { old, new in model.moved(from: old, to: new) }
         .onAppear { NSApp.appearance = theme.appearance }
         .onChange(of: theme) { _, theme in NSApp.appearance = theme.appearance }
         .onChange(of: updates.availableRelease) { _, release in

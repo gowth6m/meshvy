@@ -2,9 +2,11 @@
 
 ## [Unreleased]
 
-- In full screen, the sidebar's logo and the open-sidebar button move to the
-  left edge, lined up with the items below, since the traffic lights are
-  hidden there.
+- **A title bar like the Claude and Codex apps.** The Meshvy logo is gone
+  from the top of the sidebar. Beside the traffic lights sit the sidebar
+  button, then **Back** and **Forward** (⌘[ and ⌘]), which step through the
+  projects, threads and pages you opened. In full screen they move to the
+  left edge, where the traffic lights were.
 
 ## [1.2.0] - 2026-12-23
 

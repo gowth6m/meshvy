@@ -69,6 +69,11 @@ struct MeshvyCommands: Commands {
         CommandGroup(replacing: .sidebar) {
             Button("Toggle Sidebar") { post(.meshvyToggleSidebar) }
                 .keyboardShortcut("s", modifiers: [.command, .control])
+            Divider()
+            Button("Back") { post(.meshvyBack) }
+                .keyboardShortcut("[", modifiers: .command)
+            Button("Forward") { post(.meshvyForward) }
+                .keyboardShortcut("]", modifiers: .command)
         }
         CommandMenu("Threads") {
             Button("Next Thread Waiting on Me") { post(.meshvyNextWaiting) }

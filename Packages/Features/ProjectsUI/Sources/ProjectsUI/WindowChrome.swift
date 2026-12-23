@@ -140,6 +140,51 @@ struct SidebarToggle: View {
         .buttonStyle(HoverButtonStyle())
         .pointingHandCursor()
         .help(open ? "Close sidebar (⌃⌘S)" : "Open sidebar (⌃⌘S)")
+        .accessibilityLabel(open ? "Close sidebar" : "Open sidebar")
+    }
+}
+
+/// The controls beside the traffic lights, as in the Claude and Codex apps:
+/// the sidebar button, then Back and Forward. With the sidebar open the
+/// arrows sit at its trailing edge; with it closed they follow the button.
+struct TitlebarControls: View {
+    var model: ProjectsModel
+    var sidebarOpen: Bool
+    var toggleSidebar: () -> Void
+
+    /// How wide the controls are when the sidebar is closed.
+    static let closedWidth: CGFloat = 28 * 3 + 4 * 2 + 12
+
+    var body: some View {
+        HStack(spacing: 4) {
+            SidebarToggle(open: sidebarOpen, action: toggleSidebar)
+            if sidebarOpen { Spacer(minLength: 4) } else { Spacer().frame(width: 8) }
+            TitlebarIconButton(systemName: "chevron.left", help: "Back (⌘[)", enabled: model.canGoBack) { model.goBack() }
+            TitlebarIconButton(systemName: "chevron.right", help: "Forward (⌘])", enabled: model.canGoForward) { model.goForward() }
+        }
+    }
+}
+
+/// A small square button in the title bar, dimmed when it can't be used.
+struct TitlebarIconButton: View {
+    var systemName: String
+    var help: String
+    var enabled = true
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(enabled ? Theme.textSecondary : Theme.textTertiary.opacity(0.6))
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle())
+        .disabled(!enabled)
+        .pointingHandCursor()
+        .help(help)
+        .accessibilityLabel(help)
     }
 }
 
