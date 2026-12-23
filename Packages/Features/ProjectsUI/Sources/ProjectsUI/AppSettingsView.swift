@@ -3,80 +3,128 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// Meshvy ▸ Settings: the theme, the accounts for each lab, other model keys,
-/// the local server, and the model list.
+/// The pages of Settings, in sidebar order.
+public enum AppSettingsTab: String, SettingsTab, Sendable {
+    case appearance, accounts, models
+
+    public var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .appearance: return "Appearance"
+        case .accounts: return "Accounts"
+        case .models: return "Models"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .appearance: return "paintbrush"
+        case .accounts: return "person.crop.circle"
+        case .models: return "cpu"
+        }
+    }
+
+    var startsGroup: Bool { false }
+}
+
+/// Meshvy ▸ Settings: the same dialog as Project settings, with pages for the
+/// theme and text size, the accounts for each lab, and the other model
+/// sources and the model list.
 public struct AppSettingsView: View {
     var model: ProjectsModel
-    @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
+    @State private var tab: AppSettingsTab
+    @Environment(\.dismiss) private var dismiss
 
-    public init(model: ProjectsModel) {
+    public init(model: ProjectsModel, tab: AppSettingsTab = .appearance) {
         self.model = model
+        _tab = State(initialValue: tab)
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                section("Appearance", hint: nil) {
-                    Picker("Theme", selection: $theme) {
-                        ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pointingHandCursor()
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    Divider().overlay(Theme.hairline)
-                    TextSizeRow()
-                }
-
-                section("Accounts", hint: "Connect a subscription through the lab's own app, or add an API key. Either one makes that lab's models available to the coordinator and threads.") {
-                    ForEach(Array(AccountVendor.allCases.enumerated()), id: \.element) { index, vendor in
-                        if index > 0 { Divider().overlay(Theme.hairline) }
-                        AccountCard(model: model, vendor: vendor)
-                    }
-                }
-
-                section("Other providers", hint: "One OpenRouter key reaches hundreds of models from every lab. Keys are kept in your login keychain; a key set in the environment is used when none is saved here.") {
-                    KeyRow(model: model, provider: .openrouter)
-                }
-
-                section("Local models", hint: "Any OpenAI-compatible server, such as Ollama or LM Studio.") {
-                    LocalURLRow(model: model)
-                }
-
-                section("Model list", hint: nil) {
-                    HStack {
-                        Text("\(model.catalog.usable.count) models with tool use")
-                            .font(Theme.ui(12)).foregroundStyle(Theme.textSecondary)
-                        Spacer()
-                        Button(model.refreshingCatalog ? "Refreshing…" : "Refresh") { model.refreshCatalog() }
-                            .pointingHandCursor()
-                            .disabled(model.refreshingCatalog)
-                    }
-                    ForEach(model.catalog.failures.keys.sorted { $0.rawValue < $1.rawValue }, id: \.self) { provider in
-                        Label("\(provider.displayName): \(model.catalog.failures[provider] ?? "")", systemImage: "exclamationmark.triangle")
-                            .font(Theme.ui(11)).foregroundStyle(Theme.dirty)
-                    }
-                }
+        SettingsDialog(title: "Settings", tab: $tab, close: { dismiss() }) { tab in
+            switch tab {
+            case .appearance: AppearancePage()
+            case .accounts: AccountsPage(model: model)
+            case .models: ModelsPage(model: model)
             }
-            .padding(22)
         }
-        .frame(width: 600, height: 720)
-        .background(Theme.surfaceSunken)
-        .tint(Theme.accent)
         .onAppear { model.refreshAccounts() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Back from a sign-in in Terminal and the browser.
             model.refreshAccounts()
         }
     }
+}
 
-    private func section<Content: View>(_ title: String, hint: String?, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title.uppercased()).font(Theme.ui(10, .heavy)).tracking(0.7).foregroundStyle(Theme.textTertiary)
-            if let hint {
-                Text(.init(hint)).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
+// MARK: - Pages
+
+private struct AppearancePage: View {
+    @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
+
+    var body: some View {
+        Page {
+            PageHeader(title: "Appearance", subtitle: "How Meshvy looks. Changes apply right away.")
+            SettingRow(title: "Theme", detail: "System follows your Mac's light or dark setting.") {
+                Picker("Theme", selection: $theme) {
+                    ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
+                }
+                .pointingHandCursor()
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
             }
-            Panel(padding: 12) {
-                VStack(alignment: .leading, spacing: 10) { content() }
+            Divider().overlay(Theme.hairline)
+            TextSizeRow()
+        }
+    }
+}
+
+private struct AccountsPage: View {
+    var model: ProjectsModel
+
+    var body: some View {
+        Page {
+            PageHeader(title: "Accounts", subtitle: "Connect a subscription through the lab's own app, or add an API key. Either one makes that lab's models available to the coordinator and threads.")
+            ForEach(Array(AccountVendor.allCases.enumerated()), id: \.element) { index, vendor in
+                if index > 0 { Divider().overlay(Theme.hairline) }
+                AccountCard(model: model, vendor: vendor)
+            }
+        }
+    }
+}
+
+private struct ModelsPage: View {
+    var model: ProjectsModel
+
+    var body: some View {
+        Page {
+            PageHeader(title: "Models", subtitle: "Other places models come from, and the list Meshvy picks from.")
+
+            VStack(alignment: .leading, spacing: 10) {
+                GroupTitle(title: "Other providers", detail: "One OpenRouter key reaches hundreds of models from every lab. Keys are kept in your login keychain; a key set in the environment is used when none is saved here.")
+                KeyRow(model: model, provider: .openrouter)
+            }
+
+            Divider().overlay(Theme.hairline)
+
+            VStack(alignment: .leading, spacing: 10) {
+                GroupTitle(title: "Local models", detail: "Any OpenAI-compatible server, such as Ollama or LM Studio.")
+                LocalURLRow(model: model)
+            }
+
+            Divider().overlay(Theme.hairline)
+
+            VStack(alignment: .leading, spacing: 10) {
+                SettingRow(title: "Model list", detail: "\(model.catalog.usable.count) models with tool use") {
+                    Button(model.refreshingCatalog ? "Refreshing…" : "Refresh") { model.refreshCatalog() }
+                        .pointingHandCursor()
+                        .disabled(model.refreshingCatalog)
+                }
+                ForEach(model.catalog.failures.keys.sorted { $0.rawValue < $1.rawValue }, id: \.self) { provider in
+                    Label("\(provider.displayName): \(model.catalog.failures[provider] ?? "")", systemImage: "exclamationmark.triangle")
+                        .font(Theme.ui(11)).foregroundStyle(Theme.dirty)
+                }
             }
         }
     }
@@ -91,7 +139,7 @@ private struct TextSizeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Text size").font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary)
+                Text("Text size").font(Theme.ui(13)).foregroundStyle(Theme.textPrimary)
                 Spacer()
                 Text(size.percentLabel)
                     .font(Theme.ui(12).monospacedDigit()).foregroundStyle(Theme.textSecondary)

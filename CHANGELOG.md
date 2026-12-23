@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **Settings looks like Project settings.** Settings (⌘,) now opens as a
+  dialog over the window, with the same title bar, close button and sidebar
+  of pages as Project settings, instead of a separate window. Its pages are
+  **Appearance** (theme and text size), **Accounts** (each lab's
+  subscription and API key) and **Models** (OpenRouter, local models and the
+  model list). Escape or a click outside closes it.
+
 ## [1.3.0] - 2026-12-23
 
 - **A new Search (⌘K).** It floats over the window on glass instead of

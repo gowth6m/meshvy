@@ -9,7 +9,6 @@ struct Sidebar: View {
     var newProject: () -> Void
     var search: () -> Void
     var close: () -> Void
-    @Environment(\.openSettings) private var openSettings
     @Environment(\.trafficLightsInset) private var trafficLightsInset
 
     var body: some View {
@@ -25,7 +24,9 @@ struct Sidebar: View {
                 NavRow(icon: "magnifyingglass", title: "Search", shortcut: AppShortcut.search.label, action: search)
                 NavRow(icon: "folder", title: "Projects", selected: model.page == .projects) { model.page = .projects }
                 NavRow(icon: "puzzlepiece.extension", title: "Plugins", selected: model.page == .plugins) { model.page = .plugins }
-                NavRow(icon: "gearshape", title: "Settings", shortcut: AppShortcut.settings.label) { openSettings() }
+                NavRow(icon: "gearshape", title: "Settings", shortcut: AppShortcut.settings.label) {
+                    NotificationCenter.default.post(name: .meshvyAppSettings, object: nil)
+                }
             }
             .padding(.horizontal, 8)
             .padding(.top, 2)

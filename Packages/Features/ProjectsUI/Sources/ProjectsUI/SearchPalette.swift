@@ -15,7 +15,6 @@ struct SearchPalette: View {
     @State private var filter: Filter = .all
     @State private var highlighted = 0
     @FocusState private var focused: Bool
-    @Environment(\.openSettings) private var openSettings
 
     init(model: ProjectsModel, query: String = "", close: @escaping () -> Void) {
         self.model = model
@@ -198,7 +197,6 @@ struct SearchPalette: View {
             { NotificationCenter.default.post(name: name, object: nil) }
         }
         let model = self.model
-        let openSettings = self.openSettings
         var actions: [Item] = [
             Item(id: "a.new", kind: .action, title: "New project", icon: "square.and.pencil", trailing: AppShortcut.newProject.label,
                  run: post(.meshvyNewProject)),
@@ -221,7 +219,7 @@ struct SearchPalette: View {
             Item(id: "a.plugins", kind: .action, title: "Plugins", icon: "puzzlepiece.extension",
                  run: { model.page = .plugins }),
             Item(id: "a.settings", kind: .action, title: "Settings", icon: "gearshape", trailing: AppShortcut.settings.label,
-                 run: { openSettings() }),
+                 run: post(.meshvyAppSettings)),
             Item(id: "a.updates", kind: .action, title: "Check for updates", icon: "arrow.down.circle",
                  run: post(.meshvyCheckForUpdates)),
         ]

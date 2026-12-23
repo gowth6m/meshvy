@@ -7,6 +7,8 @@ import UpdateKit
 extension Notification.Name {
     public static let meshvyNewProject = Notification.Name("meshvy.newProject")
     public static let meshvyProjectSettings = Notification.Name("meshvy.projectSettings")
+    /// Opens Settings; the object can name an `AppSettingsTab` raw value.
+    public static let meshvyAppSettings = Notification.Name("meshvy.appSettings")
     public static let meshvyCheckForUpdates = Notification.Name("meshvy.checkForUpdates")
     public static let meshvyNextWaiting = Notification.Name("meshvy.nextWaiting")
     public static let meshvySearch = Notification.Name("meshvy.search")
@@ -29,6 +31,8 @@ public struct ProjectsRootView: View {
     @State private var searchQuery = ""
     @State private var settingsFor: ProjectHandle?
     @State private var settingsTab: ProjectSettingsTab = .general
+    @State private var showAppSettings = false
+    @State private var appSettingsTab: AppSettingsTab = .appearance
     @State private var showUpdate = false
     @State private var showShortcuts = false
     @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
@@ -83,6 +87,9 @@ public struct ProjectsRootView: View {
         .sheet(item: $settingsFor) {
             ProjectSettingsView(model: model, project: $0, tab: settingsTab).closesOnOutsideClick()
         }
+        .sheet(isPresented: $showAppSettings) {
+            AppSettingsView(model: model, tab: appSettingsTab).closesOnOutsideClick()
+        }
         .sheet(isPresented: $showUpdate) {
             UpdateSheet(updates: updates).closesOnOutsideClick {
                 updates.dismiss()
@@ -102,6 +109,10 @@ public struct ProjectsRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { note in
             settingsTab = (note.object as? String).flatMap(ProjectSettingsTab.init(rawValue:)) ?? .general
             settingsFor = model.selected
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvyAppSettings)) { note in
+            appSettingsTab = (note.object as? String).flatMap(AppSettingsTab.init(rawValue:)) ?? .appearance
+            showAppSettings = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyCheckForUpdates)) { _ in
             updates.check(announceNoUpdate: true)
