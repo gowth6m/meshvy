@@ -17,7 +17,9 @@ public enum Demo {
                 name: "Checkout revamp",
                 icon: "cart",
                 goal: "Ship the one-page checkout before the January sale",
+                instructions: "Branch from main and open a pull request for every change. Keep the old checkout working behind `one_page_checkout` until the sale ends. Ask before touching payment provider settings.",
                 folders: ["~/code/shop-web", "~/code/shop-api"],
+                contextFiles: ["~/Documents/checkout-spec.pdf"],
                 coordinatorModel: opus,
                 threadModel: sonnet,
                 allowedThreadModels: [gpt, gemini]

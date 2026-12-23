@@ -8,6 +8,7 @@ import SwiftUI
 ///
 ///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
 ///     Meshvy --snapshot out.png [--thread ID] [--page projects|plugins]
+///                                [--panel context|expanded|hidden] [--sidebar-closed]
 ///                                             the window, on the demo project
 ///     Meshvy --snapshot-settings out.png      the Settings window, on the demo accounts
 ///     Meshvy --snapshot-project-settings out.png [--tab usage]
@@ -53,7 +54,8 @@ enum DevTools {
                 UserDefaults.standard.setVolatileDomain(overrides, forName: UserDefaults.argumentDomain)
             }
             Snapshot.run(to: path, thread: value("--thread", in: arguments),
-                         page: value("--page", in: arguments).flatMap(SidebarPage.init(rawValue:)) ?? .project)
+                         page: value("--page", in: arguments).flatMap(SidebarPage.init(rawValue:)) ?? .project,
+                         panel: value("--panel", in: arguments))
             return true
         }
         return false
@@ -128,11 +130,19 @@ enum MCPTest {
 /// Draws the window on the demo project and saves it as a PNG.
 @MainActor
 enum Snapshot {
-    static func run(to path: String, thread: String?, page: SidebarPage) {
+    static func run(to path: String, thread: String?, page: SidebarPage = .project, panel: String? = nil) {
         let model = AppModel.projects
         model.loadDemo(Demo.projects(), busy: Demo.busy, queued: Demo.queued)
         model.openThreadID = thread
         model.page = page
+        switch panel {
+        case "context":
+            model.panelTab = .context
+            if let project = model.selected { Demo.writeMemory(to: project.memory) }
+        case "expanded": model.panelLayout = .expanded
+        case "hidden": model.panelLayout = .hidden
+        default: break
+        }
         // The window a person gets, not whatever fits the CI runner's screen.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             MainActor.assumeIsolated {

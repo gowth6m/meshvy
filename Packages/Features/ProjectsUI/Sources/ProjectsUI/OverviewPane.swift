@@ -3,69 +3,363 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// Beside the project chat: every thread grouped by what it wants from you,
-/// or the one thread you opened.
+/// Beside the project chat: the Threads and Context tabs, or the one thread
+/// you opened.
 struct OverviewPane: View {
     var model: ProjectsModel
     var project: ProjectHandle
 
     var body: some View {
-        if let id = model.openThreadID, project.conversation(id) != nil {
-            ThreadView(model: model, project: project, threadID: id)
-        } else {
-            ThreadList(model: model, project: project)
+        VStack(spacing: 0) {
+            // In the title bar, beside the project header: the tabs stay put
+            // while a thread is open, with the thread's own row under them.
+            PanelHeader(model: model, project: project)
+            Divider().overlay(Theme.hairline)
+            if let id = model.openThreadID, project.conversation(id) != nil {
+                ThreadView(model: model, project: project, threadID: id)
+            } else {
+                switch model.panelTab {
+                case .threads: ThreadsTab(model: model, project: project)
+                case .context: ContextTab(project: project)
+                }
+                UsageFooter(project: project)
+            }
+        }
+        .background(Theme.chrome)
+    }
+}
+
+/// Threads · Context · + on the left, expand and close on the right.
+private struct PanelHeader: View {
+    var model: ProjectsModel
+    var project: ProjectHandle
+    @State private var newThread = false
+    @Environment(\.titlebarInset) private var titlebarInset
+
+    var body: some View {
+        let threadOpen = model.openThreadID != nil
+        HStack(spacing: 4) {
+            PanelTabButton(title: "Threads", icon: "list.bullet.rectangle",
+                           selected: model.panelTab == .threads || threadOpen) {
+                model.openThreadID = nil
+                model.panelTab = .threads
+            }
+            PanelTabButton(title: "Context", icon: "book", selected: model.panelTab == .context && !threadOpen) {
+                model.openThreadID = nil
+                model.panelTab = .context
+            }
+            PanelIconButton(systemName: "plus", help: "Start a thread") { newThread = true }
+                .popover(isPresented: $newThread, arrowEdge: .bottom) {
+                    NewThreadPopover(model: model, project: project) { newThread = false }
+                }
+                .padding(.leading, 2)
+            Spacer(minLength: 8)
+            PanelControls(model: model)
+        }
+        .padding(.horizontal, 10)
+        // With the chat hidden, the panel's header is the one by the traffic lights.
+        .padding(.leading, model.panelLayout == .expanded ? titlebarInset : 0)
+        .frame(height: WindowChrome.barHeight)
+        .background(WindowDragArea())
+        .background(Theme.chrome)
+    }
+}
+
+/// One pill in the panel's tab bar: an icon and a name, filled when chosen.
+private struct PanelTabButton: View {
+    var title: String
+    var icon: String
+    var selected: Bool
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 12, weight: .medium))
+                Text(title).font(Theme.ui(12.5, selected ? .semibold : .medium))
+            }
+            .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(selected ? Theme.fillStrong : hovering ? Theme.fill : .clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7)
+                    .stroke(selected ? Theme.hairlineStrong : .clear, lineWidth: 0.5)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A borderless square icon button with a hover fill.
+struct PanelIconButton: View {
+    var systemName: String
+    var help: String
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Theme.fill : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .onHover { hovering = $0 }
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
+/// Expand the panel over the chat, or close it.
+struct PanelControls: View {
+    var model: ProjectsModel
+
+    var body: some View {
+        HStack(spacing: 2) {
+            let expanded = model.panelLayout == .expanded
+            PanelIconButton(
+                systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                help: expanded ? "Show the project chat beside it" : "Expand"
+            ) {
+                withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = expanded ? .split : .expanded }
+            }
+            PanelIconButton(systemName: "sidebar.right", help: "Close panel") {
+                withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .hidden }
+            }
         }
     }
 }
 
-private struct ThreadList: View {
+/// The + popover: say what a new thread should do, and it starts on the
+/// project's thread model with that as your first message.
+private struct NewThreadPopover: View {
     var model: ProjectsModel
     var project: ProjectHandle
-    @State private var showResolved = false
+    var done: () -> Void
+    @State private var task = ""
+    @FocusState private var focused: Bool
+
+    private var empty: Bool { task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Threads").font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("New thread").font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary)
+            TextField("What should this thread do?", text: $task, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(Theme.ui(13))
+                .lineLimit(3...8)
+                .focused($focused)
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 0.5))
+                .onSubmit(start)
+            HStack(spacing: 6) {
+                Text("Runs on").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                ModelBadge(model: project.state.settings.threadModel, compact: true)
                 Spacer()
-                Text("\(project.state.threads.filter { $0.resolvedAt == nil }.count) open")
-                    .font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                Button("Cancel", action: done).keyboardShortcut(.cancelAction).pointingHandCursor()
+                Button("Start thread", action: start)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(empty)
+                    .pointingHandCursor()
             }
-            .padding(.horizontal, 16)
-            .frame(height: 44)
-            Divider().overlay(Theme.hairline)
+        }
+        .padding(14)
+        .frame(width: 360)
+        .onAppear { focused = true }
+    }
 
+    private func start() {
+        guard !empty else { return }
+        model.startThread(task, in: project)
+        done()
+    }
+}
+
+/// Search, the artifacts threads made, then every open thread grouped by
+/// what it wants from you, with resolved ones folded away.
+private struct ThreadsTab: View {
+    var model: ProjectsModel
+    var project: ProjectHandle
+    @State private var query = ""
+    @State private var stateFilter: ThreadState?
+    @State private var modelFilter: String?
+    @State private var showArtifacts = true
+    @State private var showResolved = false
+
+    private var filtering: Bool { !query.isEmpty || stateFilter != nil || modelFilter != nil }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            searchBar
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 18) {
                     if project.state.threads.isEmpty {
-                        Text("Threads the coordinator starts show up here, grouped by whether they need you.")
+                        Text("Threads you or the coordinator start show up here, grouped by whether they need you.")
                             .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    ForEach(project.groups, id: \.state) { group in
-                        if group.state != .resolved || showResolved {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(group.state.title.uppercased())
-                                    .font(Theme.ui(10, .semibold)).foregroundStyle(Theme.textTertiary)
-                                    .padding(.bottom, 2)
-                                ForEach(group.threads) { thread in
+                    if !filtering {
+                        ArtifactsSection(model: model, project: project, expanded: $showArtifacts)
+                    }
+                    let groups = filteredGroups
+                    ForEach(groups.filter { $0.state != .resolved }, id: \.state) { group in
+                        VStack(alignment: .leading, spacing: 2) {
+                            SectionLabel(title: group.state.title, count: group.threads.count)
+                            ForEach(group.threads) { thread in
+                                ThreadRow(model: model, project: project, thread: thread)
+                            }
+                        }
+                    }
+                    if let resolved = groups.first(where: { $0.state == .resolved }) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.15)) { showResolved.toggle() }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Text("Resolved · \(resolved.threads.count)")
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .rotationEffect(.degrees(showResolved || filtering ? 90 : 0))
+                                }
+                                .font(Theme.ui(12.5, .medium))
+                                .foregroundStyle(Theme.textSecondary)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .pointingHandCursor()
+                            .padding(.bottom, 4)
+                            if showResolved || filtering {
+                                ForEach(resolved.threads) { thread in
                                     ThreadRow(model: model, project: project, thread: thread)
                                 }
                             }
                         }
                     }
-                    if project.state.threads.contains(where: { $0.resolvedAt != nil }) {
-                        Button(showResolved ? "Hide resolved" : "Show resolved") { showResolved.toggle() }
-                            .pointingHandCursor()
-                            .buttonStyle(.link)
-                            .font(Theme.ui(11))
+                    if filtering && groups.isEmpty {
+                        Text("No threads match.")
+                            .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            UsageFooter(project: project)
         }
-        .background(Theme.chrome)
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Theme.textTertiary)
+                TextField("Search threads", text: $query)
+                    .textFieldStyle(.plain)
+                    .font(Theme.ui(12.5))
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .pointingHandCursor()
+                    .help("Clear")
+                }
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Theme.fill))
+            filterMenu
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 2)
+    }
+
+    private var filterMenu: some View {
+        let models = Dictionary(grouping: project.state.threads, by: { $0.model.spec })
+            .compactMap { $0.value.first?.model }
+            .sorted { ModelBadge.name($0) < ModelBadge.name($1) }
+        return Menu {
+            Picker("Status", selection: $stateFilter) {
+                Text("Any status").tag(ThreadState?.none)
+                ForEach(ThreadState.allCases, id: \.self) { state in
+                    Text(state.title).tag(ThreadState?.some(state))
+                }
+            }
+            .pickerStyle(.inline)
+            if models.count > 1 {
+                Picker("Model", selection: $modelFilter) {
+                    Text("Any model").tag(String?.none)
+                    ForEach(models, id: \.spec) { choice in
+                        Text(ModelBadge.name(choice)).tag(String?.some(choice.spec))
+                    }
+                }
+                .pickerStyle(.inline)
+            }
+            if stateFilter != nil || modelFilter != nil {
+                Divider()
+                Button("Clear Filters") {
+                    stateFilter = nil
+                    modelFilter = nil
+                }
+            }
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(stateFilter != nil || modelFilter != nil ? Theme.accent : Theme.textSecondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .pointingHandCursor()
+        .help("Filter threads")
+    }
+
+    /// The Overview's groups, narrowed by the search and filters.
+    private var filteredGroups: [(state: ThreadState, threads: [Conversation])] {
+        let words = query.lowercased().split(separator: " ").map(String.init)
+        return project.groups.compactMap { group in
+            if let stateFilter, group.state != stateFilter { return nil }
+            let threads = group.threads.filter { thread in
+                if let modelFilter, thread.model.spec != modelFilter { return false }
+                guard !words.isEmpty else { return true }
+                let haystack = ([thread.title, ModelBadge.name(thread.model)]
+                    + thread.pullRequests.map { "#\($0.number) \($0.title)" }
+                    + thread.messages.suffix(20).map(\.text)).joined(separator: "\n").lowercased()
+                return words.allSatisfy { haystack.contains($0) }
+            }
+            return threads.isEmpty ? nil : (group.state, threads)
+        }
+    }
+}
+
+/// A small grey section heading with a count.
+struct SectionLabel: View {
+    var title: String
+    var count: Int?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(title)
+            if let count { Text("\(count)").foregroundStyle(Theme.textTertiary) }
+        }
+        .font(Theme.ui(12, .medium))
+        .foregroundStyle(Theme.textSecondary)
+        .padding(.bottom, 4)
     }
 }
 
@@ -73,17 +367,19 @@ private struct ThreadRow: View {
     var model: ProjectsModel
     var project: ProjectHandle
     var thread: Conversation
+    @State private var hovering = false
 
     var body: some View {
         Button {
             model.openThreadID = thread.id
         } label: {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 7) {
                     StateDot(state: project.threadState(thread.id))
                     Text(thread.title).font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                    Spacer()
-                    Text(thread.lastActivity.shortTime).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
+                    Spacer(minLength: 6)
+                    Text(thread.lastActivity.shortAge).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                        .help(thread.lastActivity.shortTime)
                 }
                 HStack(spacing: 6) {
                     ModelBadge(model: thread.model, compact: true)
@@ -94,14 +390,18 @@ private struct ThreadRow: View {
                         Text(last.text).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
                 }
+                .padding(.leading, 14)
             }
-            .padding(9)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
+            .background(RoundedRectangle(cornerRadius: 8).fill(hovering ? Theme.fill : .clear))
             .contentShape(Rectangle())
         }
         .pointingHandCursor()
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .padding(.horizontal, -8)
         .contextMenu {
             Button(thread.resolvedAt == nil ? "Resolve" : "Reopen") {
                 model.setResolved(thread.id, thread.resolvedAt == nil, in: project)
@@ -187,7 +487,7 @@ struct ThreadView: View {
                     .fixedSize()
                 }
                 .padding(.horizontal, 14)
-                .frame(height: 44)
+                .frame(height: 38)
                 .background(Theme.chrome)
                 Divider().overlay(Theme.hairline)
 
@@ -232,7 +532,7 @@ struct PullRequestsPanel: View {
     }
 }
 
-private struct PullRequestRow: View {
+struct PullRequestRow: View {
     var pullRequest: PullRequest
     var merging: Bool
     var merge: () -> Void

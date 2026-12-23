@@ -116,6 +116,10 @@ public final class ProjectsModel {
     public var page: SidebarPage = .project
     /// The thread open in the Overview pane, if any.
     public var openThreadID: String?
+    /// Which tab the panel beside the project chat shows.
+    public var panelTab: PanelTab = .threads
+    /// Whether that panel is shown, and whether it fills the window.
+    public var panelLayout: PanelLayout = .split
     /// Pull requests whose Merge is in flight, by URL.
     public private(set) var merging: Set<String> = []
     public private(set) var catalog = ModelCatalog()
@@ -424,6 +428,20 @@ public final class ProjectsModel {
         }
     }
 
+    /// The person starts a thread from the panel's +, and it opens.
+    public func startThread(_ task: String, in project: ProjectHandle) {
+        Task {
+            do {
+                let id = try await project.engine.personStartsThread(task)
+                await project.refresh()
+                panelTab = .threads
+                openThreadID = id
+            } catch {
+                lastError = "Could not start the thread: \(error.localizedDescription)"
+            }
+        }
+    }
+
     public func setModel(_ model: ModelChoice, for conversation: String, in project: ProjectHandle) {
         Task {
             if conversation == Conversation.coordinatorID {
@@ -469,4 +487,19 @@ public final class ProjectsModel {
             await project.refresh()
         }
     }
+}
+
+/// The tabs of the panel beside the project chat.
+public enum PanelTab: String, CaseIterable, Sendable {
+    case threads, context
+}
+
+/// How the panel beside the project chat is laid out.
+public enum PanelLayout: String, Sendable {
+    /// Beside the chat.
+    case split
+    /// Filling the project, with the chat hidden.
+    case expanded
+    /// Closed, with the chat filling the project.
+    case hidden
 }
