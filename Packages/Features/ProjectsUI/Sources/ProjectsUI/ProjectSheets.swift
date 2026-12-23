@@ -44,7 +44,7 @@ struct NewProjectSheet: View {
 
             label("Name")
             HStack(spacing: 8) {
-                IconButton(icon: $icon)
+                ProjectIconButton(icon: $icon)
                 TextField("API performance", text: $name)
                     .textFieldStyle(.plain)
                     .font(Theme.ui(14))
@@ -238,7 +238,7 @@ struct ProjectIcon: View {
 }
 
 /// The icon in a field; click to choose another.
-struct IconButton: View {
+struct ProjectIconButton: View {
     @Binding var icon: String
     @State private var open = false
 

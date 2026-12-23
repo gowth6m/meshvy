@@ -319,7 +319,7 @@ private struct GeneralPage: View {
 
             SettingRow(title: "Name and icon") {
                 HStack(spacing: 6) {
-                    IconButton(icon: $settings.icon)
+                    ProjectIconButton(icon: $settings.icon)
                     TextField("Project name", text: $settings.name)
                         .textFieldStyle(.plain)
                         .font(Theme.ui(13))
@@ -1131,6 +1131,7 @@ private struct AdvancedPage: View {
 // MARK: - Snapshots
 
 /// The project windows on their own, for the `--snapshot-*` harnesses.
+@MainActor
 public enum ProjectWindows {
     public static func settings(model: ProjectsModel, tab: String) -> some View {
         let project = model.selected!
