@@ -41,24 +41,29 @@ struct ChatView: View {
                     withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("activity", anchor: .bottom) }
                 }
                 .onAppear { proxy.scrollTo("activity", anchor: .bottom) }
-            }
-            Composer(draft: $draft, attachments: $attachments,
-                     placeholder: running ? "Queue a message for the next turn…" : placeholder,
-                     running: running,
-                     send: {
-                         model.send(draft, attachments: attachments, in: project, to: conversationID)
-                         draft = ""
-                         attachments = []
-                     },
-                     stop: { model.stop(conversationID, in: project) { putBack($0) } }) {
-                if let current = conversation?.model {
-                    ModelMenu(model: model, current: current) { choice in
-                        model.setModel(choice, for: conversationID, in: project)
-                    }
-                }
+                // The box floats on glass and the chat scrolls on under it.
+                .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             }
         }
         .background(Theme.canvas)
+    }
+
+    private var composer: some View {
+        Composer(draft: $draft, attachments: $attachments,
+                 placeholder: running ? "Queue a message for the next turn…" : placeholder,
+                 running: running,
+                 send: {
+                     model.send(draft, attachments: attachments, in: project, to: conversationID)
+                     draft = ""
+                     attachments = []
+                 },
+                 stop: { model.stop(conversationID, in: project) { putBack($0) } }) {
+            if let current = conversation?.model {
+                ModelMenu(model: model, current: current) { choice in
+                    model.setModel(choice, for: conversationID, in: project)
+                }
+            }
+        }
     }
 
     /// Messages taken back from the queue go back into the box, as in Claude.
@@ -152,11 +157,12 @@ struct Composer<Accessory: View>: View {
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(dropTargeted ? Theme.accent : Theme.hairlineStrong, lineWidth: dropTargeted ? 1.5 : 0.75)
-        )
+        .glassSurface(cornerRadius: 18)
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5)
+            }
+        }
         .dropDestination(for: URL.self) { urls, _ in
             add(urls.filter(\.isFileURL).map(\.path))
             return true

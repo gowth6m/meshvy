@@ -51,7 +51,7 @@ struct Sidebar: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.chrome)
+        .sidebarGlass()
     }
 }
 

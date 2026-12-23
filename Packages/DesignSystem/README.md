@@ -17,6 +17,8 @@ Nothing in the package.
 
 - `BrandMark.swift`
 - `Sheets.swift`
+- `Glass.swift`: Liquid Glass on macOS 26, frosted materials before it
+- `PointerCursor.swift`
 - `Theme.swift`
 
 ## Tests

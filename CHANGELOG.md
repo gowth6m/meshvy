@@ -4,6 +4,19 @@
 
 ## [1.3.0] - 2026-12-23
 
+- **A new Search (⌘K).** It floats over the window on glass instead of
+  opening as a sheet: a field on top, then **Quick actions** with their
+  shortcuts (New project, Next thread waiting on me, Project settings, Toggle
+  sidebar, Settings and more), your **Projects**, and **Recent threads**. The
+  filters along the bottom (All, Projects, Threads, Actions) narrow it, and
+  Tab moves between them. Escape, ⌘K again or a click outside closes it.
+- **Liquid Glass on macOS 26.** The search panel, the message box and error
+  banners are drawn in Apple's Liquid Glass, and the message box now floats
+  over the chat, which scrolls on under it. The sidebar sits on the system
+  sidebar material, so the desktop shows through it faintly as in Apple's
+  own apps. On macOS 14 and 15 the same places use frosted materials.
+- Builds now use Xcode 26 (the `macos-26` runner), which has the Liquid
+  Glass SDK. Meshvy still runs on macOS 14 and later.
 - **A title bar like the Claude and Codex apps.** The Meshvy logo is gone
   from the top of the sidebar. Beside the traffic lights sit the sidebar
   button, then **Back** and **Forward** (⌘[ and ⌘]), which step through the

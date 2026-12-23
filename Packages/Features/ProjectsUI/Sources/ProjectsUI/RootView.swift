@@ -26,6 +26,7 @@ public struct ProjectsRootView: View {
 
     @State private var showNewProject = false
     @State private var showSearch = false
+    @State private var searchQuery = ""
     @State private var settingsFor: ProjectHandle?
     @State private var settingsTab: ProjectSettingsTab = .general
     @State private var showUpdate = false
@@ -47,7 +48,8 @@ public struct ProjectsRootView: View {
         let lights = fullScreen ? WindowChrome.fullScreenInset : WindowChrome.trafficLights
         HStack(spacing: 0) {
             if sidebarVisible {
-                Sidebar(model: model, newProject: { showNewProject = true }, search: { showSearch = true },
+                Sidebar(model: model, newProject: { showNewProject = true },
+                        search: { withAnimation(.easeOut(duration: 0.14)) { showSearch = true } },
                         close: toggleSidebar)
                     .frame(width: width)
                     .transition(.move(edge: .leading))
@@ -55,6 +57,7 @@ public struct ProjectsRootView: View {
             }
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.canvas)
                 .environment(\.titlebarInset, sidebarVisible ? 0 : lights + TitlebarControls.closedWidth)
                 .overlay(alignment: .topLeading) {
                     if !sidebarVisible {
@@ -73,12 +76,10 @@ public struct ProjectsRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { _ in
             fullScreen = false
         }
-        .background(Theme.canvas)
         .tint(Theme.accent)
         .background { RecentProjectShortcuts(model: model) }
         // Every sheet closes when you click the window behind it, as popovers do.
         .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model).closesOnOutsideClick() }
-        .sheet(isPresented: $showSearch) { SearchSheet(model: model).closesOnOutsideClick() }
         .sheet(item: $settingsFor) {
             ProjectSettingsView(model: model, project: $0, tab: settingsTab).closesOnOutsideClick()
         }
@@ -90,6 +91,13 @@ public struct ProjectsRootView: View {
         }
         .sheet(isPresented: $showShortcuts) { ShortcutsSheet().closesOnOutsideClick() }
         .overlay(alignment: .bottom) { ErrorBanner(model: model) }
+        .overlay {
+            if showSearch {
+                SearchOverlay(model: model, query: searchQuery) {
+                    withAnimation(.easeOut(duration: 0.12)) { showSearch = false }
+                }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNewProject)) { _ in showNewProject = true }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { note in
             settingsTab = (note.object as? String).flatMap(ProjectSettingsTab.init(rawValue:)) ?? .general
@@ -100,7 +108,11 @@ public struct ProjectsRootView: View {
             showUpdate = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNextWaiting)) { _ in model.openNextWaiting() }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvySearch)) { _ in showSearch = true }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvySearch)) { note in
+            // ⌘K again closes it. The note can carry a query to start from.
+            searchQuery = note.object as? String ?? ""
+            withAnimation(.easeOut(duration: 0.14)) { showSearch.toggle() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyToggleSidebar)) { _ in toggleSidebar() }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyBack)) { _ in model.goBack() }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyForward)) { _ in model.goForward() }
@@ -216,8 +228,9 @@ private struct ErrorBanner: View {
                 .buttonStyle(.borderless)
                 .help("Dismiss")
             }
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surfaceRaised))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .glassSurface(cornerRadius: 14, prominence: .thick)
             .padding(16)
         }
     }
