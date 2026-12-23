@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **A title bar like the Claude and Codex apps.** The Meshvy logo is gone
+  from the top of the sidebar. Beside the traffic lights sit the sidebar
+  button, then **Back** and **Forward** (⌘[ and ⌘]), which step through the
+  projects, threads and pages you opened. In full screen they move to the
+  left edge, where the traffic lights were.
+- The lines between the sidebar, the chat and the threads panel light up in
+  the accent colour when you hover or drag them.
 - **Text size.** Settings ▸ Appearance has a Text size slider, from 80% to
   140%, that scales every bit of text in the app as you drag it. View ▸ Make
   Text Bigger (⌘+), Make Text Smaller (⌘−) and Actual Text Size (⌘0) do the

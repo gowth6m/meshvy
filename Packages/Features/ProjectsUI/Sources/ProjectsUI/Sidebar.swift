@@ -2,26 +2,21 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// Down the left of the window: the logo with the button that closes the
-/// sidebar, the app's places, then recent projects.
+/// Down the left of the window: the title bar controls beside the traffic
+/// lights, the app's places, then recent projects.
 struct Sidebar: View {
     var model: ProjectsModel
     var newProject: () -> Void
     var search: () -> Void
     var close: () -> Void
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.trafficLightsInset) private var trafficLightsInset
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 7) {
-                BrandMark(size: 18)
-                Text("Meshvy").font(Theme.ui(14, .bold)).foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                SidebarToggle(open: true, action: close)
-            }
-            .padding(.leading, WindowChrome.trafficLights)
-            .padding(.trailing, 10)
+            TitlebarControls(model: model, sidebarOpen: true, toggleSidebar: close)
+                .padding(.leading, trafficLightsInset)
+                .padding(.trailing, 8)
             .frame(height: WindowChrome.barHeight)
             .background(WindowDragArea())
 
