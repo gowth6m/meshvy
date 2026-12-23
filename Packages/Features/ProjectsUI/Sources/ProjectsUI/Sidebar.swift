@@ -10,6 +10,7 @@ struct Sidebar: View {
     var search: () -> Void
     var close: () -> Void
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.trafficLightsInset) private var trafficLightsInset
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -20,7 +21,7 @@ struct Sidebar: View {
                 Spacer(minLength: 4)
                 SidebarToggle(open: true, action: close)
             }
-            .padding(.leading, WindowChrome.trafficLights)
+            .padding(.leading, trafficLightsInset)
             .padding(.trailing, 10)
             .frame(height: WindowChrome.barHeight)
             .background(WindowDragArea())

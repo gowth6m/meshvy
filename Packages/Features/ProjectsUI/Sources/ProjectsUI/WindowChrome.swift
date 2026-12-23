@@ -15,6 +15,8 @@ struct WindowChrome: NSViewRepresentable {
     static let barHeight: CGFloat = 52
     /// Room the traffic lights take at the window's leading edge.
     static let trafficLights: CGFloat = 78
+    /// The leading margin in full screen, where there are no traffic lights.
+    static let fullScreenInset: CGFloat = 14
 
     func makeNSView(context: Context) -> NSView { ChromeView() }
     func updateNSView(_ nsView: NSView, context: Context) {
@@ -96,11 +98,22 @@ struct WindowDragArea: NSViewRepresentable {
     }
 }
 
+private struct TrafficLightsInsetKey: EnvironmentKey {
+    static let defaultValue: CGFloat = WindowChrome.trafficLights
+}
+
 private struct TitlebarInsetKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
 extension EnvironmentValues {
+    /// Room left for the traffic lights at the window's leading edge: none
+    /// to speak of in full screen, where macOS hides them.
+    var trafficLightsInset: CGFloat {
+        get { self[TrafficLightsInsetKey.self] }
+        set { self[TrafficLightsInsetKey.self] = newValue }
+    }
+
     /// How far a header under the title bar keeps its content from the
     /// leading edge: room for the traffic lights and the show-sidebar button
     /// when the sidebar is closed, otherwise nothing.

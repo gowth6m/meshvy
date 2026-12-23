@@ -27,6 +27,7 @@ public struct ProjectsRootView: View {
     @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
     @AppStorage("meshvy.sidebarVisible") private var sidebarVisible = true
     @AppStorage("meshvy.sidebarWidth") private var sidebarWidth: Double = 248
+    @State private var fullScreen = false
 
     static let sidebarRange: ClosedRange<CGFloat> = 200...480
 
@@ -37,6 +38,7 @@ public struct ProjectsRootView: View {
 
     public var body: some View {
         let width = min(max(CGFloat(sidebarWidth), Self.sidebarRange.lowerBound), Self.sidebarRange.upperBound)
+        let lights = fullScreen ? WindowChrome.fullScreenInset : WindowChrome.trafficLights
         HStack(spacing: 0) {
             if sidebarVisible {
                 Sidebar(model: model, newProject: { showNewProject = true }, search: { showSearch = true },
@@ -47,17 +49,24 @@ public struct ProjectsRootView: View {
             }
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .environment(\.titlebarInset, sidebarVisible ? 0 : WindowChrome.trafficLights + 36)
+                .environment(\.titlebarInset, sidebarVisible ? 0 : lights + 36)
                 .overlay(alignment: .topLeading) {
                     if !sidebarVisible {
                         SidebarToggle(open: false, action: toggleSidebar)
                             .frame(height: WindowChrome.barHeight)
-                            .padding(.leading, WindowChrome.trafficLights)
+                            .padding(.leading, lights)
                     }
                 }
         }
         .ignoresSafeArea(.container, edges: .top)
+        .environment(\.trafficLightsInset, lights)
         .background(WindowChrome())
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
+            fullScreen = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { _ in
+            fullScreen = false
+        }
         .background(Theme.canvas)
         .tint(Theme.accent)
         .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model) }
