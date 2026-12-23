@@ -208,6 +208,7 @@ private struct IconButton: View {
                 .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Theme.fill : Color.clear))
                 .contentShape(Rectangle())
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(help)
@@ -234,6 +235,7 @@ struct AttachmentChip: View {
                 Button(action: remove) {
                     Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.textTertiary)
                 }
+                .pointingHandCursor()
                 .buttonStyle(.plain)
                 .help("Remove")
             }
@@ -263,6 +265,7 @@ private struct RoundButton: View {
                 .background(Circle().fill(enabled ? Theme.accent : Theme.fill))
                 .contentShape(Circle())
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
         .disabled(!enabled)
         .help(help)
@@ -333,7 +336,9 @@ private struct PersonBubble: View {
                         Label("Queued for the next turn", systemImage: "clock")
                             .font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
                         Button("Edit", action: edit).buttonStyle(.link).font(Theme.ui(10.5))
+                            .pointingHandCursor()
                         Button("Remove", action: remove).buttonStyle(.link).font(Theme.ui(10.5))
+                            .pointingHandCursor()
                     }
                 }
             }
@@ -393,6 +398,7 @@ private struct ThreadChip: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 0.5))
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
         .help("Open this thread")
     }
@@ -489,6 +495,7 @@ private struct OptionButton: View {
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(recommended && enabled ? Theme.accent.opacity(0.6) : Theme.hairline, lineWidth: 1))
             .contentShape(Rectangle())
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled || chosen ? 1 : 0.55)

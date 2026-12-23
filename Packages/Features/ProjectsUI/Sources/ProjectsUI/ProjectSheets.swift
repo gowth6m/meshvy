@@ -28,10 +28,12 @@ struct ProjectForm: View {
                             } label: {
                                 Image(systemName: "minus.circle")
                             }
+                            .pointingHandCursor()
                             .buttonStyle(.borderless)
                         }
                     }
                     Button("Add Folder…") { addFolders() }
+                        .pointingHandCursor()
                         .buttonStyle(.link)
                         .font(Theme.ui(11.5))
                 }
@@ -52,6 +54,7 @@ struct ProjectForm: View {
                             } label: {
                                 Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textTertiary)
                             }
+                            .pointingHandCursor()
                             .buttonStyle(.plain)
                         }
                     }
@@ -71,6 +74,7 @@ struct ProjectForm: View {
                 Stepper("Up to \(settings.maxRunningThreads) threads at once", value: $settings.maxRunningThreads, in: 1...16)
                     .font(Theme.ui(12))
                 Toggle("API threads may run commands", isOn: $settings.allowCommands)
+                    .pointingHandCursor()
                     .toggleStyle(.checkbox)
                     .font(Theme.ui(12))
             }
@@ -97,6 +101,7 @@ private struct AddModelButton: View {
 
     var body: some View {
         Button("Add Model…") { open = true }
+            .pointingHandCursor()
             .buttonStyle(.link)
             .font(Theme.ui(11.5))
             .popover(isPresented: $open, arrowEdge: .bottom) {
@@ -204,6 +209,7 @@ struct ProjectSettingsSheet: View {
             ProjectForm(model: model, settings: $settings)
         } footer: {
             Button("Delete Project…", role: .destructive) { confirmDelete = true }
+                .pointingHandCursor()
                 .buttonStyle(.link)
                 .foregroundStyle(Theme.danger)
             Spacer()

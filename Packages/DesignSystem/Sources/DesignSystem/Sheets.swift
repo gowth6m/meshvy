@@ -147,6 +147,7 @@ public struct PrimaryButton: View {
                         .fill(isEnabled ? Theme.accent : Theme.fill)
                 )
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
         .disabled(!isEnabled)
         .keyboardShortcut(.defaultAction)
@@ -174,6 +175,7 @@ public struct SecondaryButton: View {
                 .padding(.vertical, 7)
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.fill))
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
     }
 }
