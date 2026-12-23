@@ -27,6 +27,7 @@ struct ModelMenu: View {
             .background(RoundedRectangle(cornerRadius: 7).fill(hovering || open ? Theme.fill : Color.clear))
             .contentShape(Rectangle())
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help("\(current.label): change the model")
@@ -113,6 +114,7 @@ struct ModelPicker: View {
             Divider().overlay(Theme.hairline)
             HStack {
                 Toggle("Show models without a key", isOn: $showUnavailable)
+                    .pointingHandCursor()
                     .toggleStyle(.checkbox)
                     .font(Theme.ui(11))
                 Spacer()
@@ -124,6 +126,7 @@ struct ModelPicker: View {
                     } label: {
                         Image(systemName: "arrow.clockwise")
                     }
+                    .pointingHandCursor()
                     .buttonStyle(.borderless)
                     .help("Fetch each provider's model list again")
                 }
@@ -156,6 +159,7 @@ struct ModelPicker: View {
             .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Theme.fill : Color.clear))
             .contentShape(Rectangle())
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
     }
 

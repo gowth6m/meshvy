@@ -72,6 +72,7 @@ private struct Sidebar: View {
                 Button(action: newProject) {
                     Image(systemName: "plus")
                 }
+                .pointingHandCursor()
                 .buttonStyle(.borderless)
                 .help("New project (⇧⌘N)")
             }
@@ -131,6 +132,7 @@ private struct ProjectRow: View {
             .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Theme.fill : Color.clear))
             .contentShape(Rectangle())
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
         .contextMenu {
             Button("Project Settings…") {
@@ -172,6 +174,7 @@ private struct ErrorBanner: View {
                 } label: {
                     Image(systemName: "xmark")
                 }
+                .pointingHandCursor()
                 .buttonStyle(.borderless)
             }
             .padding(10)

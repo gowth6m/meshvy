@@ -44,6 +44,7 @@ struct ProjectView: View {
             Button(action: openSettings) {
                 Image(systemName: "slider.horizontal.3")
             }
+            .pointingHandCursor()
             .buttonStyle(.borderless)
             .help("Project settings")
         }

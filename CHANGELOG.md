@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Pointer cursor on anything you can press.** Buttons, rows, links, menus,
+  toggles and the model picker now show the pointing-hand cursor on hover.
+  Disabled controls keep the arrow.
+
 ## [1.0.0] - 2026-12-23
 
 Meshvy is now Claude-style projects on any model. The board is gone.

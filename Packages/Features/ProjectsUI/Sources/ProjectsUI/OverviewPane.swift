@@ -56,6 +56,7 @@ private struct ThreadList: View {
                     }
                     if project.state.threads.contains(where: { $0.resolvedAt != nil }) {
                         Button(showResolved ? "Hide resolved" : "Show resolved") { showResolved.toggle() }
+                            .pointingHandCursor()
                             .buttonStyle(.link)
                             .font(Theme.ui(11))
                     }
@@ -99,6 +100,7 @@ private struct ThreadRow: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
             .contentShape(Rectangle())
         }
+        .pointingHandCursor()
         .buttonStyle(.plain)
         .contextMenu {
             Button(thread.resolvedAt == nil ? "Resolve" : "Reopen") {
@@ -153,6 +155,7 @@ struct ThreadView: View {
                     } label: {
                         Image(systemName: "chevron.left")
                     }
+                    .pointingHandCursor()
                     .buttonStyle(.borderless)
                     .help("All threads")
                     StateDot(state: project.threadState(threadID))
@@ -170,6 +173,7 @@ struct ThreadView: View {
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
+                    .pointingHandCursor()
                     .menuStyle(.borderlessButton)
                     .fixedSize()
                 }
@@ -251,6 +255,7 @@ private struct PullRequestRow: View {
             Spacer(minLength: 8)
             if let url = URL(string: pullRequest.url) {
                 Button("Open") { NSWorkspace.shared.open(url) }
+                    .pointingHandCursor()
                     .controlSize(.small)
                     .help("Open on GitHub")
             }
@@ -259,6 +264,7 @@ private struct PullRequestRow: View {
                     ProgressView().controlSize(.small)
                 } else {
                     Button("Merge", action: merge)
+                        .pointingHandCursor()
                         .controlSize(.small)
                         .disabled(pullRequest.state == .draft)
                         .help(pullRequest.state == .draft

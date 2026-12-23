@@ -20,6 +20,7 @@ public struct AppSettingsView: View {
                     Picker("Theme", selection: $theme) {
                         ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
                     }
+                    .pointingHandCursor()
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 }
@@ -45,6 +46,7 @@ public struct AppSettingsView: View {
                             .font(Theme.ui(12)).foregroundStyle(Theme.textSecondary)
                         Spacer()
                         Button(model.refreshingCatalog ? "Refreshing…" : "Refresh") { model.refreshCatalog() }
+                            .pointingHandCursor()
                             .disabled(model.refreshingCatalog)
                     }
                     ForEach(model.catalog.failures.keys.sorted { $0.rawValue < $1.rawValue }, id: \.self) { provider in
@@ -142,13 +144,17 @@ private struct AccountCard: View {
             ProgressView().controlSize(.small)
         case .notInstalled:
             Button("Install \(vendor.runtime.displayName)…") { openURL(vendor.installURL) }
+                .pointingHandCursor()
             Button("Check again") { model.refreshAccounts() }
+                .pointingHandCursor()
         case .signedOut, .unknown:
             Button(vendor.signInLabel) { model.signIn(vendor) }
+                .pointingHandCursor()
                 .buttonStyle(.borderedProminent)
         case .signedIn:
             if vendor.signOutArguments != nil {
                 Button("Sign out") { model.signOut(vendor) }
+                    .pointingHandCursor()
             }
         }
     }
@@ -218,15 +224,20 @@ private struct KeyField: View {
                     .frame(width: 220)
                     .onSubmit(save)
                 Button("Save", action: save)
+                    .pointingHandCursor()
                 Button("Cancel") { draft = ""; editing = false }
+                    .pointingHandCursor()
             } else {
                 Text(status).font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
                 if !stored {
                     Button("Get a key…") { openURL(keyURL) }
+                        .pointingHandCursor()
                 }
                 Button(stored ? "Change" : "Add key") { editing = true }
+                    .pointingHandCursor()
                 if stored {
                     Button("Remove") { model.setKey(nil, for: provider) }
+                        .pointingHandCursor()
                 }
             }
         }
@@ -264,12 +275,15 @@ private struct KeyRow: View {
                 SecureField("Paste a key", text: $draft).boxedField()
                     .onSubmit(save)
                 Button("Save", action: save)
+                    .pointingHandCursor()
             } else {
                 Text(status).font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
                 Spacer()
                 Button(model.credentials.hasStoredKey(for: provider) ? "Change" : "Add") { editing = true }
+                    .pointingHandCursor()
                 if model.credentials.hasStoredKey(for: provider) {
                     Button("Remove") { model.setKey(nil, for: provider) }
+                        .pointingHandCursor()
                 }
             }
         }
@@ -298,6 +312,7 @@ private struct LocalURLRow: View {
             TextField(OpenAICompatibleClient.defaultLocalURL.absoluteString, text: $url).boxedField()
                 .onSubmit(save)
             Button("Save", action: save)
+                .pointingHandCursor()
         }
         .onAppear { url = model.credentials.localServerURL.absoluteString }
     }
