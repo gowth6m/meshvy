@@ -7,24 +7,39 @@ struct ProjectView: View {
     var model: ProjectsModel
     var project: ProjectHandle
     var openSettings: (ProjectSettingsTab) -> Void
+    @Environment(\.titlebarInset) private var titlebarInset
+    @AppStorage("meshvy.threadsWidth") private var threadsWidth: Double = 420
+
+    /// The chat keeps at least this much; the threads panel takes the rest.
+    static let chatMinimum: CGFloat = 320
+    static let threadsMinimum: CGFloat = 280
 
     var body: some View {
         VStack(spacing: 0) {
             header
             Divider().overlay(Theme.hairline)
             if project.isArchived { archivedBanner }
-            HSplitView {
-                ChatView(
-                    model: model,
-                    project: project,
-                    conversationID: Conversation.coordinatorID,
-                    placeholder: "Ask the coordinator…"
-                )
-                .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.canvas)
+            GeometryReader { geometry in
+                let maximum = max(Self.threadsMinimum, geometry.size.width - Self.chatMinimum - 1)
+                let width = min(max(CGFloat(threadsWidth), Self.threadsMinimum), maximum)
+                HStack(spacing: 0) {
+                    ChatView(
+                        model: model,
+                        project: project,
+                        conversationID: Conversation.coordinatorID,
+                        placeholder: "Ask the coordinator…"
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.canvas)
 
-                OverviewPane(model: model, project: project)
-                    .frame(minWidth: 320, idealWidth: 420, maxWidth: 640, maxHeight: .infinity)
+                    ColumnDivider(width: width, range: Self.threadsMinimum...maximum, grows: .leading) {
+                        threadsWidth = Double($0)
+                    }
+
+                    OverviewPane(model: model, project: project)
+                        .frame(width: width)
+                        .frame(maxHeight: .infinity)
+                }
             }
         }
     }
@@ -51,7 +66,9 @@ struct ProjectView: View {
             .help("Project settings")
         }
         .padding(.horizontal, 16)
-        .frame(height: 52)
+        .padding(.leading, titlebarInset)
+        .frame(height: WindowChrome.barHeight)
+        .background(WindowDragArea())
         .background(Theme.chrome)
     }
 

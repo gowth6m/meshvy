@@ -89,6 +89,21 @@ public final class ProjectHandle: Identifiable {
     public var usage: Usage { state.usage }
 
     public var isArchived: Bool { state.isArchived }
+
+    /// When anything last happened in the project: its chat or any thread.
+    public var lastActivity: Date {
+        ([state.coordinator] + state.threads).map(\.lastActivity).max() ?? state.coordinator.createdAt
+    }
+}
+
+/// What the window shows beside the sidebar.
+public enum SidebarPage: String, Hashable, Sendable {
+    /// The selected project's chat and threads.
+    case project
+    /// Every project, to browse or open one.
+    case projects
+    /// The tools and MCP servers the models can use.
+    case plugins
 }
 
 /// Every project, the model catalog, and the keys: what the window shows.
@@ -97,6 +112,8 @@ public final class ProjectHandle: Identifiable {
 public final class ProjectsModel {
     public private(set) var projects: [ProjectHandle] = []
     public var selectedProjectID: String?
+    /// The page beside the sidebar. Opening a project goes back to `.project`.
+    public var page: SidebarPage = .project
     /// The thread open in the Overview pane, if any.
     public var openThreadID: String?
     /// Pull requests whose Merge is in flight, by URL.
@@ -131,6 +148,8 @@ public final class ProjectsModel {
 
     /// Projects in the list, oldest first.
     public var active: [ProjectHandle] { projects.filter { !$0.isArchived } }
+    /// Projects in the list, most recently active first, for the sidebar.
+    public var recents: [ProjectHandle] { active.sorted { $0.lastActivity > $1.lastActivity } }
     /// Projects the person archived, most recently archived first.
     public var archived: [ProjectHandle] {
         projects.filter(\.isArchived).sorted { ($0.state.archivedAt ?? .distantPast) > ($1.state.archivedAt ?? .distantPast) }
@@ -309,8 +328,7 @@ public final class ProjectsModel {
             lastError = "Could not save the project: \(error)"
         }
         open(state)
-        selectedProjectID = state.id
-        openThreadID = nil
+        show(project: state.id)
         return state.id
     }
 
@@ -339,8 +357,14 @@ public final class ProjectsModel {
     /// Opens a thread, or the project chat, from a notification.
     public func open(project id: String, thread: String?) {
         guard projects.contains(where: { $0.id == id }) else { return }
+        show(project: id, thread: thread == Conversation.coordinatorID ? nil : thread)
+    }
+
+    /// Shows a project's page, with one of its threads open or none.
+    public func show(project id: String, thread: String? = nil) {
         selectedProjectID = id
-        openThreadID = thread == Conversation.coordinatorID ? nil : thread
+        openThreadID = thread
+        page = .project
     }
 
     public func update(_ settings: ProjectSettings, in project: ProjectHandle) {
@@ -354,9 +378,8 @@ public final class ProjectsModel {
     public func openNextWaiting() {
         for project in projects {
             if let thread = project.state.threads.first(where: { project.threadState($0.id) == .waitingOnYou }),
-               !(project.id == selected?.id && openThreadID == thread.id) {
-                selectedProjectID = project.id
-                openThreadID = thread.id
+               !(project.id == selected?.id && openThreadID == thread.id && page == .project) {
+                show(project: project.id, thread: thread.id)
                 return
             }
         }

@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- **A new sidebar.** The Meshvy logo sits at the top with a button beside it
+  that closes the sidebar (⌃⌘S); a button beside the traffic lights opens it
+  again. Below are **New project**, **Search** (⌘K: find any project or
+  thread by name and open it), **Projects** (every project as a card,
+  archived ones included), **Plugins** and **Settings**, then **Recents**,
+  your projects with the most recently active first.
+- **Plugins** shows what the coordinator and threads can use: Meshvy's own
+  tools, grouped by what they are for, and the MCP servers you added to
+  Claude Code or Codex, which threads on that CLI load too.
+- **Every column resizes.** Drag the line between the sidebar, the project
+  chat and the threads panel; the widths are remembered.
+- **No empty strip at the top of the window.** The sidebar's logo row and the
+  project header now sit in the title bar, level with the traffic lights.
+
 ## [1.1.0] - 2026-12-23
 
 - **Project settings, rebuilt.** One window with a page for each part of a
