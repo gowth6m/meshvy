@@ -34,10 +34,11 @@
   (`list_projects`, `message_project`).
 - Token counts now include prompt-cache reads and writes, and pull requests
   record lines added and removed.
-
 - **Pointer cursor on anything you can press.** Buttons, rows, links, menus,
   toggles and the model picker now show the pointing-hand cursor on hover.
   Disabled controls keep the arrow.
+- **Return sends.** Press Return in the message box to send, and Shift+Return
+  for a new line, as in Claude. Cmd+Return still sends too.
 
 ## [1.0.0] - 2026-12-23
 
