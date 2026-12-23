@@ -1,4 +1,5 @@
 import AppKit
+import DesignSystem
 import ProjectKit
 import ProjectsUI
 import SwiftUI
@@ -30,6 +31,9 @@ enum DevTools {
 
     /// Runs the harness the arguments ask for; false when they ask for none.
     static func run(arguments: [String]) -> Bool {
+        // The snapshots draw through `cacheDisplay`, which cannot draw Liquid
+        // Glass, so they show the frosted look macOS 14 and 15 get.
+        GlassSettings.forceFallback = true
         if arguments.contains("--mcptest") {
             MCPTest.run()
             return true

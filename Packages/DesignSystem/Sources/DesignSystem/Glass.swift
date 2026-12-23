@@ -48,6 +48,14 @@ public struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
+/// Switches for the glass, app-wide.
+public enum GlassSettings {
+    /// Draws the frosted fallback even on macOS 26. The `--snapshot`
+    /// harnesses set it: `cacheDisplay` cannot draw Liquid Glass, and a
+    /// window holding a large piece of it comes out black.
+    @MainActor public static var forceFallback = false
+}
+
 /// How strongly a glass surface separates itself from what is behind it.
 public enum GlassProminence: Sendable {
     /// Floating panels and the message box: clear glass with a light wash.
@@ -102,7 +110,7 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
 
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !GlassSettings.forceFallback {
             content.glassEffect(glass, in: shape)
         } else {
             fallback(content)
@@ -153,7 +161,7 @@ public struct GlassGroup<Content: View>: View {
 
     public var body: some View {
         #if compiler(>=6.2)
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !GlassSettings.forceFallback {
             GlassEffectContainer(spacing: spacing) { content }
         } else {
             content
