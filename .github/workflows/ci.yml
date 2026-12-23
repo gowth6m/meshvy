@@ -82,7 +82,9 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/panel-expanded-$theme.png" --panel expanded -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-$theme.png" --search "" -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-query-$theme.png" --search "api" -meshvy.theme "$theme"
-            "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$theme.png" -meshvy.theme "$theme"
+            for tab in appearance accounts models; do
+              "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
+            done
             "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -meshvy.theme "$theme"
             for tab in general notifications memory environment usage advanced; do
               "$BIN" --snapshot-project-settings "$RUNNER_TEMP/project-settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
@@ -94,7 +96,7 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-project.png" -meshvy.theme light -meshvy.textScale "$scale"
             "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-thread.png" --thread t-audit -meshvy.theme light -meshvy.textScale "$scale"
           done
-          "$BIN" --snapshot-settings "$RUNNER_TEMP/text-1.4-settings.png" -meshvy.theme dark -meshvy.textScale 1.4
+          "$BIN" --snapshot-settings "$RUNNER_TEMP/text-1.4-settings.png" --tab accounts -meshvy.theme dark -meshvy.textScale 1.4
 
       - name: Upload the snapshots
         if: always()

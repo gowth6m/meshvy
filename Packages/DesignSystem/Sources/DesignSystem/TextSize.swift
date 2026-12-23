@@ -16,6 +16,10 @@ public final class TextSize: @unchecked Sendable {
     /// The sizes on offer, smallest first. 1 is the size the app is designed at.
     public static let steps: [Double] = [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4]
 
+    /// The size a new install starts at, and where Reset and Actual Text Size
+    /// (⌘0) go: the middle step, a little larger than the design size.
+    public static let defaultFactor: Double = steps[steps.count / 2]
+
     /// The factor every font size is multiplied by.
     public private(set) var factor: Double
 
@@ -24,15 +28,15 @@ public final class TextSize: @unchecked Sendable {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let stored = defaults.double(forKey: Self.defaultsKey)
-        factor = stored > 0 ? Self.nearestStep(to: stored) : 1
+        factor = stored > 0 ? Self.nearestStep(to: stored) : Self.defaultFactor
     }
 
     /// Where `factor` sits in `steps`.
     public var stepIndex: Int {
-        Self.steps.firstIndex(of: factor) ?? Self.steps.firstIndex(of: 1)!
+        Self.steps.firstIndex(of: factor) ?? Self.steps.count / 2
     }
 
-    public var isDefault: Bool { factor == 1 }
+    public var isDefault: Bool { factor == Self.defaultFactor }
     public var canGrow: Bool { stepIndex < Self.steps.count - 1 }
     public var canShrink: Bool { stepIndex > 0 }
 
@@ -44,7 +48,7 @@ public final class TextSize: @unchecked Sendable {
         let value = Self.steps[clamped]
         guard value != factor else { return }
         factor = value
-        if value == 1 {
+        if value == Self.defaultFactor {
             defaults.removeObject(forKey: Self.defaultsKey)
         } else {
             defaults.set(value, forKey: Self.defaultsKey)
@@ -53,9 +57,9 @@ public final class TextSize: @unchecked Sendable {
 
     public func grow() { set(step: stepIndex + 1) }
     public func shrink() { set(step: stepIndex - 1) }
-    public func reset() { set(step: Self.steps.firstIndex(of: 1)!) }
+    public func reset() { set(step: Self.steps.count / 2) }
 
     static func nearestStep(to value: Double) -> Double {
-        steps.min { abs($0 - value) < abs($1 - value) } ?? 1
+        steps.min { abs($0 - value) < abs($1 - value) } ?? defaultFactor
     }
 }

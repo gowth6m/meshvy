@@ -12,7 +12,8 @@ import SwiftUI
 ///                                [--panel context|expanded|hidden] [--sidebar-closed]
 ///                                [--search QUERY]
 ///                                             the window, on the demo project
-///     Meshvy --snapshot-settings out.png      the Settings window, on the demo accounts
+///     Meshvy --snapshot-settings out.png [--tab accounts]
+///                                             Settings, on the demo accounts, on one page
 ///     Meshvy --snapshot-project-settings out.png [--tab usage]
 ///                                             Project settings for the demo project, on one page
 ///     Meshvy --snapshot-new-project out.png   the New project window
@@ -50,7 +51,8 @@ enum DevTools {
             return true
         }
         if let path = value("--snapshot-settings", in: arguments) {
-            Snapshot.settings(to: path)
+            let tab = value("--tab", in: arguments).flatMap(AppSettingsTab.init(rawValue:)) ?? .appearance
+            Snapshot.window(to: path, title: "Settings") { model in AnyView(AppSettingsView(model: model, tab: tab)) }
             return true
         }
         if let path = value("--snapshot", in: arguments) {
@@ -163,23 +165,6 @@ enum Snapshot {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             MainActor.assumeIsolated { capture(to: path) }
-        }
-    }
-
-    /// The Settings view in a window of its own, since the Settings scene
-    /// only opens from the menu.
-    static func settings(to path: String) {
-        let model = AppModel.projects
-        model.loadDemo(Demo.projects(), busy: Demo.busy)
-        NSApp.windows.forEach { $0.orderOut(nil) }
-        let host = NSHostingView(rootView: AppSettingsView(model: model))
-        host.frame = NSRect(origin: .zero, size: host.fittingSize)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.title = "Settings"
-        window.contentView = host
-        window.makeKeyAndOrderFront(nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            MainActor.assumeIsolated { capture(to: path, window: window) }
         }
     }
 

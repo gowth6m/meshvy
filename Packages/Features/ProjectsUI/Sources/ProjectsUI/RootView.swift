@@ -7,6 +7,8 @@ import UpdateKit
 extension Notification.Name {
     public static let meshvyNewProject = Notification.Name("meshvy.newProject")
     public static let meshvyProjectSettings = Notification.Name("meshvy.projectSettings")
+    /// Opens Settings; the object can name an `AppSettingsTab` raw value.
+    public static let meshvyAppSettings = Notification.Name("meshvy.appSettings")
     public static let meshvyCheckForUpdates = Notification.Name("meshvy.checkForUpdates")
     public static let meshvyNextWaiting = Notification.Name("meshvy.nextWaiting")
     public static let meshvySearch = Notification.Name("meshvy.search")
@@ -29,6 +31,8 @@ public struct ProjectsRootView: View {
     @State private var searchQuery = ""
     @State private var settingsFor: ProjectHandle?
     @State private var settingsTab: ProjectSettingsTab = .general
+    @State private var showAppSettings = false
+    @State private var appSettingsTab: AppSettingsTab = .appearance
     @State private var showUpdate = false
     @State private var showShortcuts = false
     @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
@@ -78,18 +82,8 @@ public struct ProjectsRootView: View {
         }
         .tint(Theme.accent)
         .background { RecentProjectShortcuts(model: model) }
-        // Every sheet closes when you click the window behind it, as popovers do.
-        .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model).closesOnOutsideClick() }
-        .sheet(item: $settingsFor) {
-            ProjectSettingsView(model: model, project: $0, tab: settingsTab).closesOnOutsideClick()
-        }
-        .sheet(isPresented: $showUpdate) {
-            UpdateSheet(updates: updates).closesOnOutsideClick {
-                updates.dismiss()
-                showUpdate = false
-            }
-        }
-        .sheet(isPresented: $showShortcuts) { ShortcutsSheet().closesOnOutsideClick() }
+        // Split out so the compiler can type-check the chain in time.
+        .apply { sheets($0) }
         .overlay(alignment: .bottom) { ErrorBanner(model: model) }
         .overlay {
             if showSearch {
@@ -98,15 +92,7 @@ public struct ProjectsRootView: View {
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyNewProject)) { _ in showNewProject = true }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { note in
-            settingsTab = (note.object as? String).flatMap(ProjectSettingsTab.init(rawValue:)) ?? .general
-            settingsFor = model.selected
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyCheckForUpdates)) { _ in
-            updates.check(announceNoUpdate: true)
-            showUpdate = true
-        }
+        .apply { opensDialogs($0) }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNextWaiting)) { _ in model.openNextWaiting() }
         .onReceive(NotificationCenter.default.publisher(for: .meshvySearch)) { note in
             // ⌘K again closes it. The note can carry a query to start from.
@@ -125,6 +111,45 @@ public struct ProjectsRootView: View {
         .onChange(of: updates.availableRelease) { _, release in
             if release != nil { showUpdate = true }
         }
+    }
+
+    /// The menu commands that open a dialog: New project, the two settings
+    /// dialogs and Check for Updates.
+    private func opensDialogs(_ content: some View) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyNewProject)) { _ in showNewProject = true }
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { note in
+                settingsTab = (note.object as? String).flatMap(ProjectSettingsTab.init(rawValue:)) ?? .general
+                settingsFor = model.selected
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyAppSettings)) { note in
+                appSettingsTab = (note.object as? String).flatMap(AppSettingsTab.init(rawValue:)) ?? .appearance
+                showAppSettings = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyCheckForUpdates)) { _ in
+                updates.check(announceNoUpdate: true)
+                showUpdate = true
+            }
+    }
+
+    /// The window's sheets. Every sheet closes when you click the window
+    /// behind it, as popovers do.
+    private func sheets(_ content: some View) -> some View {
+        content
+            .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model).closesOnOutsideClick() }
+            .sheet(item: $settingsFor) {
+                ProjectSettingsView(model: model, project: $0, tab: settingsTab).closesOnOutsideClick()
+            }
+            .sheet(isPresented: $showAppSettings) {
+                AppSettingsView(model: model, tab: appSettingsTab).closesOnOutsideClick()
+            }
+            .sheet(isPresented: $showUpdate) {
+                UpdateSheet(updates: updates).closesOnOutsideClick {
+                    updates.dismiss()
+                    showUpdate = false
+                }
+            }
+            .sheet(isPresented: $showShortcuts) { ShortcutsSheet().closesOnOutsideClick() }
     }
 
     @ViewBuilder
@@ -289,4 +314,9 @@ struct UpdateSheet: View {
         guard let release else { return current }
         return current + String(format: "  Download is %.1f MB.", Double(release.sizeBytes) / 1_000_000)
     }
+}
+
+private extension View {
+    /// Hands the view to a function, so a long modifier chain can be split.
+    func apply<V: View>(_ transform: (Self) -> V) -> V { transform(self) }
 }

@@ -30,10 +30,6 @@ struct MeshvyApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)
         .commands { MeshvyCommands() }
-
-        Settings {
-            AppSettingsView(model: AppModel.projects)
-        }
     }
 }
 
@@ -57,6 +53,12 @@ struct MeshvyCommands: Commands {
             Button("Check for Updates…") { post(.meshvyCheckForUpdates) }
             Divider()
             Button("Uninstall Meshvy…") { Uninstaller.run() }
+        }
+        // Settings opens as a dialog over the window, like Project settings,
+        // not as a separate Settings window.
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { post(.meshvyAppSettings) }
+                .keyboardShortcut(.settings)
         }
         CommandGroup(replacing: .newItem) {
             Button("New Project…") { post(.meshvyNewProject) }
