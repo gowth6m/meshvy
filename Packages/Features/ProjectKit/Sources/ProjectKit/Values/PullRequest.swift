@@ -1,4 +1,5 @@
 import Foundation
+import MeshvyCore
 
 /// A pull request a thread opened for its branch, as Meshvy last saw it.
 public struct PullRequest: Codable, Hashable, Sendable, Identifiable {
@@ -41,6 +42,9 @@ public struct PullRequest: Codable, Hashable, Sendable, Identifiable {
     /// The checkout it was opened from, so the status can be read again.
     public var folder: String
     public var updatedAt: Date
+    /// Lines added and removed, as GitHub counts them.
+    public var additions: Int
+    public var deletions: Int
 
     public var id: String { url }
     public var isOpen: Bool { state == .open || state == .draft }
@@ -54,7 +58,9 @@ public struct PullRequest: Codable, Hashable, Sendable, Identifiable {
         state: State,
         checks: Checks = .none,
         folder: String,
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        additions: Int = 0,
+        deletions: Int = 0
     ) {
         self.url = url
         self.number = number
@@ -65,6 +71,27 @@ public struct PullRequest: Codable, Hashable, Sendable, Identifiable {
         self.checks = checks
         self.folder = folder
         self.updatedAt = updatedAt
+        self.additions = additions
+        self.deletions = deletions
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case url, number, title, branch, base, state, checks, folder, updatedAt, additions, deletions
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        url = try c.decode(String.self, forKey: .url)
+        number = try c.decode(Int.self, forKey: .number)
+        title = c.value(.title, or: "")
+        branch = c.value(.branch, or: "")
+        base = c.value(.base, or: "")
+        state = c.value(.state, or: .open)
+        checks = c.value(.checks, or: .none)
+        folder = c.value(.folder, or: "")
+        updatedAt = c.value(.updatedAt, or: Date(timeIntervalSince1970: 0))
+        additions = c.value(.additions, or: 0)
+        deletions = c.value(.deletions, or: 0)
     }
 
     /// `#12 Fix login bug: Open, Checks passed (meshvy/fix-login-k3j9 → main) https://…`

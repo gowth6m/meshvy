@@ -136,7 +136,7 @@ public struct ClaudeCodeRuntime: CLIRuntime {
         case "result":
             turn.finished = true
             if let usage = event["usage"] {
-                turn.usage = Usage(inputTokens: usage["input_tokens"]?.int ?? 0, outputTokens: usage["output_tokens"]?.int ?? 0)
+                turn.usage = Usage.anthropic(usage)
             }
             if event["is_error"]?.bool == true || event["subtype"]?.string?.hasPrefix("error") == true {
                 turn.error = event["result"]?.string ?? event["subtype"]?.string ?? "the turn failed"
@@ -201,7 +201,11 @@ public struct CodexRuntime: CLIRuntime {
         case "turn.completed":
             turn.finished = true
             let usage = event["usage"] ?? [:]
-            turn.usage = turn.usage + Usage(inputTokens: usage["input_tokens"]?.int ?? 0, outputTokens: usage["output_tokens"]?.int ?? 0)
+            turn.usage = turn.usage + Usage.includingCache(
+                input: usage["input_tokens"]?.int ?? 0,
+                output: usage["output_tokens"]?.int ?? 0,
+                cached: usage["cached_input_tokens"]?.int ?? 0
+            )
         case "turn.failed":
             turn.error = event["error"]?["message"]?.string ?? "the turn failed"
         case "error":

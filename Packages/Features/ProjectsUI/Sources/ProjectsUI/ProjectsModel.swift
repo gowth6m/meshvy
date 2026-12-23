@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import ProjectKit
@@ -37,12 +38,25 @@ public final class ProjectHandle: Identifiable {
         }
     }
 
+    /// Called after each refresh with the state before and after, so the
+    /// app can notify about what changed.
+    var onChange: (@MainActor (ProjectState, ProjectState, ProjectHandle) -> Void)?
+
     func refresh() async {
+        let before = state
         state = await engine.state
         busy = await engine.busy()
         activities = await engine.activities()
         queued = await engine.queued()
+        resumesAt = await engine.resumesAt
+        if before != state { onChange?(before, state, self) }
     }
+
+    /// Conversations a usage limit stopped, and when each continues.
+    public fileprivate(set) var resumesAt: [String: Date] = [:]
+
+    /// The project's memory files on disk.
+    public var memory: MemoryStore { engine.memoryStore }
 
     func close() {
         listener?.cancel()
@@ -72,9 +86,9 @@ public final class ProjectHandle: Identifiable {
             + (state.coordinator.pendingDecision == nil ? 0 : 1)
     }
 
-    public var usage: Usage {
-        state.threads.reduce(state.coordinator.usage) { $0 + $1.usage }
-    }
+    public var usage: Usage { state.usage }
+
+    public var isArchived: Bool { state.isArchived }
 }
 
 /// Every project, the model catalog, and the keys: what the window shows.
@@ -112,8 +126,19 @@ public final class ProjectsModel {
     }
 
     public var selected: ProjectHandle? {
-        projects.first { $0.id == selectedProjectID } ?? projects.first
+        projects.first { $0.id == selectedProjectID } ?? active.first ?? projects.first
     }
+
+    /// Projects in the list, oldest first.
+    public var active: [ProjectHandle] { projects.filter { !$0.isArchived } }
+    /// Projects the person archived, most recently archived first.
+    public var archived: [ProjectHandle] {
+        projects.filter(\.isArchived).sorted { ($0.state.archivedAt ?? .distantPast) > ($1.state.archivedAt ?? .distantPast) }
+    }
+
+    /// Every open engine, so coordinators can message each other's projects.
+    let directory = EngineDirectory()
+    let notifier = ProjectNotifier()
 
     // MARK: Loading
 
@@ -141,6 +166,7 @@ public final class ProjectsModel {
         for state in states {
             let engine = ProjectEngine(state: state, runtimes: StandardRuntimes(credentials: credentials), memory: library.memory(state.id))
             let handle = ProjectHandle(state: state, engine: engine)
+            directory.add(engine, id: state.id)
             handle.busy = busy[state.id] ?? []
             handle.queued = queued[state.id] ?? [:]
             projects.append(handle)
@@ -166,6 +192,12 @@ public final class ProjectsModel {
         } catch {
             lastError = "The project tools for CLI agents could not start: \(error)"
         }
+        handle.onChange = { [weak self] before, after, handle in
+            self?.notifier.changes(from: before, to: after, in: handle, model: self)
+        }
+        directory.add(engine, id: state.id)
+        let directory = self.directory
+        Task { await engine.setDirectory(directory) }
         handle.listen()
         projects.append(handle)
     }
@@ -257,6 +289,17 @@ public final class ProjectsModel {
 
     // MARK: Projects
 
+    /// Makes a project and, when the person said what to work on, sends that
+    /// to its coordinator as the first message.
+    @discardableResult
+    public func createProject(_ settings: ProjectSettings, firstMessage: String) -> String {
+        let id = createProject(settings)
+        if let project = projects.first(where: { $0.id == id }) {
+            send(firstMessage, in: project, to: Conversation.coordinatorID)
+        }
+        return id
+    }
+
     @discardableResult
     public func createProject(_ settings: ProjectSettings) -> String {
         let state = ProjectState(settings: settings)
@@ -274,10 +317,30 @@ public final class ProjectsModel {
     public func deleteProject(_ id: String) {
         guard let index = projects.firstIndex(where: { $0.id == id }) else { return }
         projects[index].close()
+        directory.remove(id)
         projects.remove(at: index)
         try? library.delete(id)
-        if selectedProjectID == id { selectedProjectID = projects.first?.id }
+        if selectedProjectID == id { selectedProjectID = active.first?.id ?? projects.first?.id }
         openThreadID = nil
+    }
+
+    /// Archives a project, or restores it to the list.
+    public func setArchived(_ archived: Bool, project: ProjectHandle) {
+        Task {
+            await project.engine.setArchived(archived)
+            await project.refresh()
+            if archived, selectedProjectID == project.id || selectedProjectID == nil {
+                selectedProjectID = active.first?.id ?? project.id
+                openThreadID = nil
+            }
+        }
+    }
+
+    /// Opens a thread, or the project chat, from a notification.
+    public func open(project id: String, thread: String?) {
+        guard projects.contains(where: { $0.id == id }) else { return }
+        selectedProjectID = id
+        openThreadID = thread == Conversation.coordinatorID ? nil : thread
     }
 
     public func update(_ settings: ProjectSettings, in project: ProjectHandle) {

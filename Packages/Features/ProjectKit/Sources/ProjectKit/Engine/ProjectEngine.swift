@@ -13,6 +13,16 @@ public struct SharedFolder: ThreadFolderProvider {
     }
 }
 
+/// The person's other projects, for coordinators that message each other.
+/// The app supplies it; an engine without one can't reach other projects.
+public protocol ProjectDirectory: Sendable {
+    /// Projects this one may message: every other one that allows it.
+    func peers(of id: String) async -> [(id: String, name: String)]
+    /// Hands a note to another project's coordinator. False when that
+    /// project is gone or doesn't take messages.
+    func deliver(_ text: String, from id: String, fromName: String, to target: String) async -> Bool
+}
+
 /// What changed, for the UI.
 public enum EngineEvent: Hashable, Sendable {
     /// A conversation's messages, state or settings changed.
@@ -45,6 +55,11 @@ public actor ProjectEngine {
     private var currentActivity: [String: RuntimeActivity] = [:]
     private var observers: [UUID: AsyncStream<EngineEvent>.Continuation] = [:]
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
+    private var directory: ProjectDirectory?
+    /// Turns stopped by a usage limit, waiting for it to reset.
+    private var resumes: [String: Task<Void, Never>] = [:]
+    /// When each waiting conversation runs again.
+    public private(set) var resumesAt: [String: Date] = [:]
 
     public init(
         state: ProjectState,
@@ -64,6 +79,13 @@ public actor ProjectEngine {
         self.pullRequests = pullRequests
         self.store = store
         self.clock = clock
+    }
+
+    /// The project's memory files, for the settings window to list and edit.
+    public nonisolated var memoryStore: MemoryStore { memory }
+
+    public func setDirectory(_ directory: ProjectDirectory?) {
+        self.directory = directory
     }
 
     // MARK: - Observing
@@ -263,6 +285,7 @@ public actor ProjectEngine {
     /// new turn.
     @discardableResult
     public func stop(_ id: String) -> [ChatMessage] {
+        cancelResume(id)
         let withdrawn = (pending[id] ?? []).compactMap(\.messageID).compactMap { withdraw($0, in: id) }
         pending[id] = nil
         running[id]?.cancel()
@@ -278,11 +301,99 @@ public actor ProjectEngine {
     }
 
     public func update(settings: ProjectSettings) {
+        if !settings.continueAfterLimits {
+            for id in Array(resumes.keys) { cancelResume(id) }
+        }
         state.settings = settings
         state.coordinator.model = settings.coordinatorModel
         state.coordinator.title = settings.name
         save()
         changed(Conversation.coordinatorID)
+    }
+
+    /// Archives or restores the project. An archived project keeps what is
+    /// waiting but starts no turn until it is restored.
+    public func setArchived(_ archived: Bool) {
+        state.archivedAt = archived ? (state.archivedAt ?? clock()) : nil
+        save()
+        changed(Conversation.coordinatorID)
+        if !archived {
+            for id in Array(pending.keys) { startIfPossible(id) }
+        }
+    }
+
+    // MARK: - Other projects
+
+    /// A note from another project's coordinator. False when this project
+    /// doesn't take messages from other projects.
+    @discardableResult
+    public func receive(fromProject name: String, _ text: String) -> Bool {
+        guard state.settings.crossProjectMessages, !state.isArchived else { return false }
+        let now = clock()
+        state.update(Conversation.coordinatorID) {
+            $0.messages.append(ChatMessage(at: now, author: .system, kind: .relay, text: "From the project \"\(name)\": \(text)"))
+        }
+        changed(Conversation.coordinatorID)
+        deliver(Wake(kind: .project, at: now, text: text, fromTitle: name), to: Conversation.coordinatorID)
+        return true
+    }
+
+    private func messageProject(_ input: JSONValue) async throws -> ToolOutput {
+        guard state.settings.crossProjectMessages else {
+            throw ToolInputError("Messaging other projects is off in this project's settings. The person can turn it on under Project settings > General.")
+        }
+        guard let directory else { throw ToolInputError("Other projects can't be reached from here.") }
+        let target: String = try input.required("project_id")
+        let text: String = try input.required("text")
+        let peers = await directory.peers(of: state.id)
+        guard let peer = peers.first(where: { $0.id == target || $0.name == target }) else {
+            throw ToolInputError("No project \(target) takes messages. Call list_projects.")
+        }
+        guard await directory.deliver(text, from: state.id, fromName: state.settings.name, to: peer.id) else {
+            throw ToolInputError("\(peer.name) doesn't take messages from other projects.")
+        }
+        note("Sent a note to the project \"\(peer.name)\".", in: Conversation.coordinatorID)
+        return ToolOutput("Sent to \(peer.name).")
+    }
+
+    private func listProjects() async throws -> ToolOutput {
+        guard state.settings.crossProjectMessages else {
+            throw ToolInputError("Messaging other projects is off in this project's settings.")
+        }
+        let peers = await directory?.peers(of: state.id) ?? []
+        guard !peers.isEmpty else { return ToolOutput("No other project takes messages.") }
+        return ToolOutput(peers.map { "\($0.id) \"\($0.name)\"" }.joined(separator: "\n"))
+    }
+
+    // MARK: - Usage limits
+
+    /// Runs the turn's wakes again once the limit resets.
+    private func scheduleResume(_ id: String, at date: Date, wakes: [Wake]) {
+        cancelResume(id)
+        resumesAt[id] = date
+        let delay = max(1, date.timeIntervalSince(clock()))
+        resumes[id] = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            await self?.resume(id, wakes: wakes)
+        }
+    }
+
+    private func resume(_ id: String, wakes: [Wake]) {
+        resumes[id] = nil
+        resumesAt[id] = nil
+        guard state.conversation(id) != nil else { return }
+        state.update(id) { $0.failed = false }
+        note("Usage limits have reset. Continuing.", in: id)
+        let notice = Wake(kind: .resume, at: clock(), text: "Your last turn stopped at a usage limit, which has now reset. Carry on where you left off.")
+        pending[id, default: []].insert(contentsOf: wakes + [notice], at: 0)
+        startIfPossible(id)
+    }
+
+    private func cancelResume(_ id: String) {
+        resumes[id]?.cancel()
+        resumes[id] = nil
+        resumesAt[id] = nil
     }
 
     /// Changes the model a thread runs on from its next turn.
@@ -311,7 +422,7 @@ public actor ProjectEngine {
     }
 
     private func startIfPossible(_ id: String) {
-        guard running[id] == nil, let wakes = pending[id], !wakes.isEmpty else { return }
+        guard running[id] == nil, !state.isArchived, let wakes = pending[id], !wakes.isEmpty else { return }
         if id != Conversation.coordinatorID && runningThreads >= max(1, state.settings.maxRunningThreads) { return }
         pending[id] = nil
         replied.remove(id)
@@ -359,7 +470,7 @@ public actor ProjectEngine {
         } catch is CancellationError {
             note("Stopped.", in: id)
         } catch {
-            fail(id, String(describing: error))
+            fail(id, String(describing: error), wakes: wakes)
         }
         finish(id)
     }
@@ -474,6 +585,12 @@ public actor ProjectEngine {
 
             case "message_thread" where conversation.isCoordinator:
                 return try messageThread(input)
+
+            case "list_projects" where conversation.isCoordinator:
+                return try await listProjects()
+
+            case "message_project" where conversation.isCoordinator:
+                return try await messageProject(input)
 
             case "update_checklist" where !conversation.isCoordinator:
                 let text: String = try input.required("text")
@@ -721,13 +838,22 @@ public actor ProjectEngine {
         changed(id)
     }
 
-    private func fail(_ id: String, _ reason: String) {
+    private func fail(_ id: String, _ reason: String, wakes: [Wake] = []) {
         let now = clock()
         state.update(id) {
             $0.messages.append(ChatMessage(at: now, author: .system, kind: .error, text: reason))
             $0.failed = true
         }
         changed(id)
+        if state.settings.continueAfterLimits, let reset = UsageLimit.reset(in: reason, now: now) {
+            scheduleResume(id, at: reset, wakes: wakes)
+            let formatter = DateFormatter()
+            formatter.timeStyle = .short
+            formatter.dateStyle = Calendar.current.isDate(reset, inSameDayAs: now) ? .none : .short
+            note("A usage limit stopped this turn. Meshvy continues it at \(formatter.string(from: reset)).", in: id)
+            // The coordinator needn't step in: the thread picks up by itself.
+            return
+        }
         if id != Conversation.coordinatorID, let thread = state.conversation(id) {
             deliver(Wake(
                 kind: .relay,

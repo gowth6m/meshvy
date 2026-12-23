@@ -6,12 +6,13 @@ import SwiftUI
 struct ProjectView: View {
     var model: ProjectsModel
     var project: ProjectHandle
-    var openSettings: () -> Void
+    var openSettings: (ProjectSettingsTab) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             header
             Divider().overlay(Theme.hairline)
+            if project.isArchived { archivedBanner }
             HSplitView {
                 ChatView(
                     model: model,
@@ -30,6 +31,7 @@ struct ProjectView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
+            ProjectIcon(name: project.state.settings.icon, size: 28, tint: ModelBadge.tint(project.state.coordinator.model))
             VStack(alignment: .leading, spacing: 1) {
                 Text(project.name).font(Theme.ui(14, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 if !project.state.settings.goal.isEmpty {
@@ -41,7 +43,7 @@ struct ProjectView: View {
                 activity: project.activities[Conversation.coordinatorID],
                 running: project.busy.contains(Conversation.coordinatorID)
             )
-            Button(action: openSettings) {
+            Button { openSettings(.general) } label: {
                 Image(systemName: "slider.horizontal.3")
             }
             .pointingHandCursor()
@@ -51,5 +53,22 @@ struct ProjectView: View {
         .padding(.horizontal, 16)
         .frame(height: 52)
         .background(Theme.chrome)
+    }
+
+    private var archivedBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "archivebox").foregroundStyle(Theme.textTertiary)
+            Text("This project is archived. Messages you send wait until you restore it.")
+                .font(Theme.ui(12)).foregroundStyle(Theme.textSecondary)
+            Spacer()
+            Button("Restore") { model.setArchived(false, project: project) }
+                .buttonStyle(.link)
+                .font(Theme.ui(12, .medium))
+                .pointingHandCursor()
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 34)
+        .background(Theme.fillSubtle)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
     }
 }

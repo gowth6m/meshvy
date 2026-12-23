@@ -16,6 +16,10 @@ public struct Wake: Hashable, Sendable {
         /// Something the person did to this thread's pull request in Meshvy,
         /// such as pressing Merge.
         case pullRequest
+        /// Another project's coordinator wrote to this one.
+        case project
+        /// A usage limit stopped the last turn and has now reset.
+        case resume
     }
 
     public var kind: Kind
@@ -71,6 +75,10 @@ public struct Wake: Hashable, Sendable {
                 return "<message from=\"person\" trust=\"principal\" time=\"\(time)\">\n\(body)\n</message>"
             case .decision:
                 return "<decision-answered from=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</decision-answered>"
+            case .project:
+                return "<relay from=\"project\" project=\"\(wake.fromTitle ?? "")\" trust=\"relay\" time=\"\(time)\">\n\(wake.text)\n</relay>"
+            case .resume:
+                return "<notice from=\"meshvy\" time=\"\(time)\">\n\(wake.text)\n</notice>"
             case .pullRequest:
                 return "<pull-request-event by=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</pull-request-event>"
             case .spawn:
