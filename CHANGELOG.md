@@ -2,13 +2,13 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-23
+
+Meshvy is now Claude-style projects on any model. The board is gone.
+
 - **New app icon colours.** The icon now uses the app's warm charcoal, off-white
   and clay instead of the old navy and mint. Same mark. The inverse variant is
   now `app-icon-clay`.
-
-## [1.0.0] - 2026-12-21
-
-Meshvy is now Claude-style projects on any model. The board is gone.
 
 - **Pull requests.** A thread pushes its branch and opens a pull request when
   its work is ready, and the pull request shows on the thread with its state
