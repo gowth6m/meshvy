@@ -166,19 +166,19 @@ There are no package dependencies. Brand assets are in `Resources/brand/`;
 
 ## Releasing
 
-`VERSION` is the source of truth. Write the notes in `CHANGELOG.md` under a
-matching `## [x.y.z]` heading, then:
+`VERSION` is the source of truth. To release, merge a pull request that bumps
+`VERSION` and adds a matching `## [x.y.z]` section to `CHANGELOG.md`. That is
+all: once CI passes on that commit of `main`, `.github/workflows/release.yml`
+sees that `vX.Y.Z` does not exist yet, builds a universal app, packages a DMG
+and a zip with checksums, signs and notarises them, and publishes the GitHub
+Release, which creates the tag. Merges that leave `VERSION` alone, or bump it
+without a changelog section, publish nothing.
 
-```sh
-./Scripts/release.sh 0.9.0
-git push origin HEAD && git push origin v0.9.0
-```
-
-The tag triggers `.github/workflows/release.yml`, which builds a universal app,
-packages a DMG and a zip with checksums, and publishes a GitHub Release.
-`release.sh` refuses to tag on a dirty tree, an existing tag, or a missing
-changelog section. `ci.yml` builds every push, checks the module graph, runs the tests
-and the self-tests, and fails on warnings in `Packages/` or `Apps/`.
+The manual routes still work: `./Scripts/release.sh 0.9.0` and push the tag,
+draft a release on GitHub, or run the Release workflow from the Actions tab
+with **publish** ticked. `ci.yml` builds every push, checks the module graph,
+runs the tests and the self-tests, and fails on warnings in `Packages/` or
+`Apps/`.
 
 To build artifacts locally without tagging: `./Scripts/package-release.sh`.
 
