@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **New app icon colours.** The icon now uses the app's warm charcoal, off-white
+  and clay instead of the old navy and mint. Same mark. The inverse variant is
+  now `app-icon-clay`.
+
 ## [1.0.0] - 2026-12-21
 
 Meshvy is now Claude-style projects on any model. The board is gone.
