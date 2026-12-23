@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
+Meshvy is now Claude-style projects on any model. The board is gone.
+
 - **Pull requests.** A thread pushes its branch and opens a pull request when
   its work is ready, and the pull request shows on the thread with its state
   and CI checks, and as a badge in the Overview. Press **Merge** to merge it,
@@ -15,10 +19,6 @@
   which plan, and Meshvy checks again when you come back from signing in.
 - **Grok.** Threads can run on Grok through the Grok Build CLI on a SuperGrok
   or X Premium+ sign-in, or through xAI's API with a key.
-
-## [1.0.0] - 2026-12-21
-
-Meshvy is now Claude-style projects on any model. The board is gone.
 
 - **Projects, with a coordinator and threads.** You talk to a coordinator in
   the project chat. It answers quick questions itself and starts a thread for
