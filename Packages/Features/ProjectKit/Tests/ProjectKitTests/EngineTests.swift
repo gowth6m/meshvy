@@ -173,6 +173,35 @@ struct EngineTests {
         #expect(text.contains("no client"))
     }
 
+    @Test("a thread the person starts runs on the thread model with their task as their own words")
+    func personStartsThread() async throws {
+        let thread = ScriptedClient { request in
+            if !request.afterTool { return call("post_message", ["text": "On it.", "update_type": "progress"]) }
+            return .assistant("")
+        }
+        let engine = makeEngine(clients: [Self.claude: ScriptedClient { _ in .assistant("") }, Self.gemini: thread])
+        let id = try await engine.personStartsThread("Write release notes for 2.0.\nKeep them short.")
+        await engine.waitUntilIdle()
+
+        let state = await engine.state
+        let started = try #require(state.conversation(id))
+        #expect(started.title == "Write release notes for 2.0")
+        #expect(started.model == Self.gemini)
+        #expect(started.messages.first?.author.kind == .person)
+        #expect(started.messages.last?.text == "On it.")
+        #expect(thread.requests.first?.lastWake.contains("from=\"person\" trust=\"principal\"") == true)
+        #expect(state.coordinator.messages.last?.kind == .threadStarted)
+        #expect(state.coordinator.messages.last?.threadID == id)
+    }
+
+    @Test("titles for person-started threads come from the task's first line, cut at a word")
+    func threadTitles() {
+        #expect(ProjectEngine.title(for: "Fix the login bug.") == "Fix the login bug")
+        let long = ProjectEngine.title(for: "Look into why the checkout page takes four seconds to load on slow phones")
+        #expect(long.hasSuffix("…"))
+        #expect(long.count <= 49)
+    }
+
     @Test("memory written by one turn is in the next turn's brief")
     func memory() async {
         let coordinator = ScriptedClient { request in

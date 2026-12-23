@@ -7,7 +7,9 @@ import SwiftUI
 /// Each prints "<NAME> OK" and exits 0, or says what broke and exits 1.
 ///
 ///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
-///     Meshvy --snapshot out.png [--thread ID] the window, on the demo project
+///     Meshvy --snapshot out.png [--thread ID] [--page projects|plugins]
+///                                [--panel context|expanded|hidden] [--sidebar-closed]
+///                                             the window, on the demo project
 ///     Meshvy --snapshot-settings out.png      the Settings window, on the demo accounts
 ///     Meshvy --snapshot-project-settings out.png [--tab usage]
 ///                                             Project settings for the demo project, on one page
@@ -15,6 +17,7 @@ import SwiftUI
 ///
 /// Add `-meshvy.theme light` or `dark` to pick the theme for one run: an
 /// argument of that form overrides the saved setting without changing it.
+/// `--sidebar-closed` draws the window with its sidebar closed.
 @MainActor
 enum DevTools {
     static var isRunning: Bool {
@@ -44,7 +47,15 @@ enum DevTools {
             return true
         }
         if let path = value("--snapshot", in: arguments) {
-            Snapshot.run(to: path, thread: value("--thread", in: arguments))
+            if arguments.contains("--sidebar-closed") {
+                // For this run only: the argument domain is never saved.
+                var overrides = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+                overrides["meshvy.sidebarVisible"] = false
+                UserDefaults.standard.setVolatileDomain(overrides, forName: UserDefaults.argumentDomain)
+            }
+            Snapshot.run(to: path, thread: value("--thread", in: arguments),
+                         page: value("--page", in: arguments).flatMap(SidebarPage.init(rawValue:)) ?? .project,
+                         panel: value("--panel", in: arguments))
             return true
         }
         return false
@@ -119,10 +130,19 @@ enum MCPTest {
 /// Draws the window on the demo project and saves it as a PNG.
 @MainActor
 enum Snapshot {
-    static func run(to path: String, thread: String?) {
+    static func run(to path: String, thread: String?, page: SidebarPage = .project, panel: String? = nil) {
         let model = AppModel.projects
         model.loadDemo(Demo.projects(), busy: Demo.busy, queued: Demo.queued)
         model.openThreadID = thread
+        model.page = page
+        switch panel {
+        case "context":
+            model.panelTab = .context
+            if let project = model.selected { Demo.writeMemory(to: project.memory) }
+        case "expanded": model.panelLayout = .expanded
+        case "hidden": model.panelLayout = .hidden
+        default: break
+        }
         // The window a person gets, not whatever fits the CI runner's screen.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             MainActor.assumeIsolated {

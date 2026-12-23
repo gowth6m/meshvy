@@ -1,0 +1,211 @@
+import AppKit
+import DesignSystem
+import SwiftUI
+
+// MARK: - Window
+
+/// Lets the window's content run to the top edge, under the traffic lights,
+/// with no title bar strip above it, and moves the traffic lights down so
+/// they sit centred on the 52-point sidebar logo row and project header.
+///
+/// There is no toolbar on purpose: a toolbar draws its own material over
+/// the top of the content, which hid the project header.
+struct WindowChrome: NSViewRepresentable {
+    /// Headers that run under the title bar are this tall.
+    static let barHeight: CGFloat = 52
+    /// Room the traffic lights take at the window's leading edge.
+    static let trafficLights: CGFloat = 78
+
+    func makeNSView(context: Context) -> NSView { ChromeView() }
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? ChromeView)?.placeTrafficLights()
+    }
+
+    final class ChromeView: NSView {
+        private var observers: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            guard let window else { return }
+            window.styleMask.insert(.fullSizeContentView)
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.titlebarSeparatorStyle = .none
+            window.toolbar = nil
+            // AppKit puts the buttons back whenever it lays out the title
+            // bar, so they are moved again after each of those.
+            let names: [Notification.Name] = [
+                NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
+                NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification,
+                NSWindow.didResignKeyNotification,
+            ]
+            observers = names.map { name in
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.placeTrafficLights() }
+                }
+            }
+            placeTrafficLights()
+            DispatchQueue.main.async { [weak self] in self?.placeTrafficLights() }
+        }
+
+        override func layout() {
+            super.layout()
+            placeTrafficLights()
+        }
+
+        func placeTrafficLights() {
+            guard let window, !window.styleMask.contains(.fullScreen),
+                  let close = window.standardWindowButton(.closeButton),
+                  let titlebar = close.superview, let container = titlebar.superview else { return }
+            let height = WindowChrome.barHeight
+            var frame = container.frame
+            if frame.height != height {
+                frame.size.height = height
+                frame.origin.y = window.frame.height - height
+                container.frame = frame
+            }
+            let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+            for (index, type) in buttons.enumerated() {
+                guard let button = window.standardWindowButton(type) else { continue }
+                let origin = NSPoint(x: 20 + CGFloat(index) * 20, y: ((height - button.frame.height) / 2).rounded())
+                if button.frame.origin != origin { button.setFrameOrigin(origin) }
+            }
+        }
+    }
+}
+
+/// Behind a header that runs under the title bar: dragging moves the window
+/// and a double-click zooms it, as the title bar would.
+struct WindowDragArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { DragView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class DragView: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+
+        override func mouseDown(with event: NSEvent) {
+            guard let window else { return }
+            if event.clickCount == 2 {
+                window.performZoom(nil)
+            } else {
+                window.performDrag(with: event)
+            }
+        }
+    }
+}
+
+private struct TitlebarInsetKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// How far a header under the title bar keeps its content from the
+    /// leading edge: room for the traffic lights and the show-sidebar button
+    /// when the sidebar is closed, otherwise nothing.
+    var titlebarInset: CGFloat {
+        get { self[TitlebarInsetKey.self] }
+        set { self[TitlebarInsetKey.self] = newValue }
+    }
+}
+
+/// The sidebar button: closes the sidebar from its logo row, or opens it
+/// again from beside the traffic lights.
+struct SidebarToggle: View {
+    var open: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "sidebar.left")
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle())
+        .pointingHandCursor()
+        .help(open ? "Close sidebar (⌃⌘S)" : "Open sidebar (⌃⌘S)")
+    }
+}
+
+/// A borderless button that shows a soft fill on hover and press.
+struct HoverButtonStyle: ButtonStyle {
+    var cornerRadius: CGFloat = 6
+
+    func makeBody(configuration: Configuration) -> some View {
+        HoverBody(configuration: configuration, cornerRadius: cornerRadius)
+    }
+
+    private struct HoverBody: View {
+        var configuration: Configuration
+        var cornerRadius: CGFloat
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .background(RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(configuration.isPressed ? Theme.fillStrong : hovering ? Theme.fill : Color.clear))
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+// MARK: - Resizable columns
+
+/// The line between two columns. Dragging it resizes the column on the
+/// side it `grows` toward; the cursor shows it can be dragged.
+struct ColumnDivider: View {
+    /// The column's width now, already clamped to `range`.
+    var width: CGFloat
+    var range: ClosedRange<CGFloat>
+    /// `.trailing` for a column left of the line (dragging right widens it),
+    /// `.leading` for a column right of it.
+    var grows: HorizontalEdge
+    var onChange: (CGFloat) -> Void
+
+    @State private var start: CGFloat?
+    @State private var cursorPushed = false
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.hairline)
+            .frame(width: 1)
+            .frame(maxHeight: .infinity)
+            .overlay {
+                Color.clear
+                    .frame(width: 9)
+                    .contentShape(Rectangle())
+                    .onHover { inside in
+                        if inside { pushCursor() } else if start == nil { popCursor() }
+                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                            .onChanged { value in
+                                let from = start ?? width
+                                start = from
+                                let delta = grows == .trailing ? value.translation.width : -value.translation.width
+                                onChange(min(max(from + delta, range.lowerBound), range.upperBound))
+                            }
+                            .onEnded { _ in
+                                start = nil
+                                popCursor()
+                            }
+                    )
+            }
+            .onDisappear { popCursor() }
+    }
+
+    private func pushCursor() {
+        guard !cursorPushed else { return }
+        NSCursor.resizeLeftRight.push()
+        cursorPushed = true
+    }
+
+    private func popCursor() {
+        guard cursorPushed else { return }
+        NSCursor.pop()
+        cursorPushed = false
+    }
+}

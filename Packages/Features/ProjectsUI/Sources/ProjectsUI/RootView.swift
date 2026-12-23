@@ -9,18 +9,26 @@ extension Notification.Name {
     public static let meshvyProjectSettings = Notification.Name("meshvy.projectSettings")
     public static let meshvyCheckForUpdates = Notification.Name("meshvy.checkForUpdates")
     public static let meshvyNextWaiting = Notification.Name("meshvy.nextWaiting")
+    public static let meshvySearch = Notification.Name("meshvy.search")
+    public static let meshvyToggleSidebar = Notification.Name("meshvy.toggleSidebar")
 }
 
-/// The window: projects down the side, the open project beside them.
+/// The window: the sidebar with its places and recent projects, then the
+/// open project's chat and threads. All three columns can be resized.
 public struct ProjectsRootView: View {
     var model: ProjectsModel
     var updates: UpdateService
 
     @State private var showNewProject = false
+    @State private var showSearch = false
     @State private var settingsFor: ProjectHandle?
     @State private var settingsTab: ProjectSettingsTab = .general
     @State private var showUpdate = false
     @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
+    @AppStorage("meshvy.sidebarVisible") private var sidebarVisible = true
+    @AppStorage("meshvy.sidebarWidth") private var sidebarWidth: Double = 248
+
+    static let sidebarRange: ClosedRange<CGFloat> = 200...480
 
     public init(model: ProjectsModel, updates: UpdateService) {
         self.model = model
@@ -28,23 +36,32 @@ public struct ProjectsRootView: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
-            Sidebar(model: model, newProject: { showNewProject = true })
-                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
-        } detail: {
-            if let project = model.selected {
-                ProjectView(model: model, project: project, openSettings: { tab in
-                    settingsTab = tab
-                    settingsFor = project
-                })
-                    .id(project.id)
-            } else {
-                Welcome(newProject: { showNewProject = true })
+        let width = min(max(CGFloat(sidebarWidth), Self.sidebarRange.lowerBound), Self.sidebarRange.upperBound)
+        HStack(spacing: 0) {
+            if sidebarVisible {
+                Sidebar(model: model, newProject: { showNewProject = true }, search: { showSearch = true },
+                        close: toggleSidebar)
+                    .frame(width: width)
+                    .transition(.move(edge: .leading))
+                ColumnDivider(width: width, range: Self.sidebarRange, grows: .trailing) { sidebarWidth = Double($0) }
             }
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .environment(\.titlebarInset, sidebarVisible ? 0 : WindowChrome.trafficLights + 36)
+                .overlay(alignment: .topLeading) {
+                    if !sidebarVisible {
+                        SidebarToggle(open: false, action: toggleSidebar)
+                            .frame(height: WindowChrome.barHeight)
+                            .padding(.leading, WindowChrome.trafficLights)
+                    }
+                }
         }
+        .ignoresSafeArea(.container, edges: .top)
+        .background(WindowChrome())
         .background(Theme.canvas)
         .tint(Theme.accent)
         .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model) }
+        .sheet(isPresented: $showSearch) { SearchSheet(model: model) }
         .sheet(item: $settingsFor) { ProjectSettingsView(model: model, project: $0, tab: settingsTab) }
         .sheet(isPresented: $showUpdate) { UpdateSheet(updates: updates) }
         .overlay(alignment: .bottom) { ErrorBanner(model: model) }
@@ -58,123 +75,37 @@ public struct ProjectsRootView: View {
             showUpdate = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .meshvyNextWaiting)) { _ in model.openNextWaiting() }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvySearch)) { _ in showSearch = true }
+        .onReceive(NotificationCenter.default.publisher(for: .meshvyToggleSidebar)) { _ in toggleSidebar() }
         .onAppear { NSApp.appearance = theme.appearance }
         .onChange(of: theme) { _, theme in NSApp.appearance = theme.appearance }
         .onChange(of: updates.availableRelease) { _, release in
             if release != nil { showUpdate = true }
         }
     }
-}
 
-private struct Sidebar: View {
-    var model: ProjectsModel
-    var newProject: () -> Void
-    @State private var showArchived = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                BrandMark(size: 20)
-                Text("Meshvy").font(Theme.ui(14, .bold)).foregroundStyle(Theme.textPrimary)
-                Spacer()
-                Button(action: newProject) {
-                    Image(systemName: "plus")
-                }
-                .pointingHandCursor()
-                .buttonStyle(.borderless)
-                .help("New project (⇧⌘N)")
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            .padding(.bottom, 12)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("PROJECTS").font(Theme.ui(9.5, .heavy)).tracking(0.7).foregroundStyle(Theme.textTertiary)
-                        .padding(.horizontal, 8).padding(.bottom, 4)
-                    ForEach(model.active) { project in
-                        ProjectRow(model: model, project: project)
-                    }
-                    if model.active.isEmpty {
-                        Text(model.projects.isEmpty ? "No projects yet." : "Every project is archived.")
-                            .font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary).padding(8)
-                    }
-                    if !model.archived.isEmpty {
-                        Button {
-                            withAnimation(.easeOut(duration: 0.15)) { showArchived.toggle() }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text("ARCHIVED").font(Theme.ui(9.5, .heavy)).tracking(0.7)
-                                Image(systemName: showArchived ? "chevron.down" : "chevron.right").font(.system(size: 8, weight: .bold))
-                                Spacer()
-                                Text("\(model.archived.count)").font(Theme.ui(10))
-                            }
-                            .foregroundStyle(Theme.textTertiary)
-                            .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 4)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .pointingHandCursor()
-                        if showArchived {
-                            ForEach(model.archived) { project in
-                                ProjectRow(model: model, project: project)
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 8)
+    @ViewBuilder
+    private var detail: some View {
+        switch model.page {
+        case .projects:
+            ProjectsPage(model: model, newProject: { showNewProject = true })
+        case .plugins:
+            PluginsPage()
+        case .project:
+            if let project = model.selected {
+                ProjectView(model: model, project: project, openSettings: { tab in
+                    settingsTab = tab
+                    settingsFor = project
+                })
+                .id(project.id)
+            } else {
+                Welcome(newProject: { showNewProject = true })
             }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.chrome)
     }
-}
 
-private struct ProjectRow: View {
-    var model: ProjectsModel
-    var project: ProjectHandle
-
-    var body: some View {
-        let selected = model.selected?.id == project.id
-        Button {
-            model.selectedProjectID = project.id
-            model.openThreadID = nil
-        } label: {
-            HStack(spacing: 8) {
-                ProjectIcon(name: project.state.settings.icon, size: 20,
-                            tint: project.isArchived ? Theme.textTertiary : ModelBadge.tint(project.state.coordinator.model))
-                Text(project.name).font(Theme.ui(12.5, selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Theme.textPrimary : project.isArchived ? Theme.textTertiary : Theme.textSecondary)
-                    .lineLimit(1)
-                Spacer()
-                if !project.busy.isEmpty {
-                    ProgressView().controlSize(.mini)
-                }
-                if project.waitingCount > 0 {
-                    Text("\(project.waitingCount)")
-                        .font(Theme.ui(10, .bold))
-                        .foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 5).padding(.vertical, 1)
-                        .background(Capsule().fill(Theme.needsYou))
-                        .help("Waiting on you")
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Theme.fill : Color.clear))
-            .contentShape(Rectangle())
-        }
-        .pointingHandCursor()
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button("Project Settings…") {
-                model.selectedProjectID = project.id
-                NotificationCenter.default.post(name: .meshvyProjectSettings, object: nil)
-            }
-            Button(project.isArchived ? "Restore Project" : "Archive Project") {
-                model.setArchived(!project.isArchived, project: project)
-            }
-        }
+    private func toggleSidebar() {
+        withAnimation(.easeOut(duration: 0.18)) { sidebarVisible.toggle() }
     }
 }
 

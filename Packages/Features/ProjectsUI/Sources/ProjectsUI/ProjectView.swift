@@ -7,51 +7,101 @@ struct ProjectView: View {
     var model: ProjectsModel
     var project: ProjectHandle
     var openSettings: (ProjectSettingsTab) -> Void
+    @Environment(\.titlebarInset) private var titlebarInset
+    @AppStorage("meshvy.threadsWidth") private var threadsWidth: Double = 420
+
+    /// The chat keeps at least this much; the threads panel takes the rest.
+    static let chatMinimum: CGFloat = 320
+    static let threadsMinimum: CGFloat = 280
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider().overlay(Theme.hairline)
-            if project.isArchived { archivedBanner }
-            HSplitView {
-                ChatView(
-                    model: model,
-                    project: project,
-                    conversationID: Conversation.coordinatorID,
-                    placeholder: "Ask the coordinator…"
-                )
-                .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.canvas)
+        GeometryReader { geometry in
+            let maximum = max(Self.threadsMinimum, geometry.size.width - Self.chatMinimum - 1)
+            let width = min(max(CGFloat(threadsWidth), Self.threadsMinimum), maximum)
+            HStack(spacing: 0) {
+                if model.panelLayout != .expanded {
+                    VStack(spacing: 0) {
+                        header
+                        Divider().overlay(Theme.hairline)
+                        if project.isArchived { archivedBanner }
+                        ChatView(
+                            model: model,
+                            project: project,
+                            conversationID: Conversation.coordinatorID,
+                            placeholder: "Ask the coordinator…"
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Theme.canvas)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
 
-                OverviewPane(model: model, project: project)
-                    .frame(minWidth: 320, idealWidth: 420, maxWidth: 640, maxHeight: .infinity)
+                if model.panelLayout == .split {
+                    // Runs the full height of the window, through the headers.
+                    ColumnDivider(width: width, range: Self.threadsMinimum...maximum, grows: .leading) {
+                        threadsWidth = Double($0)
+                    }
+                }
+
+                if model.panelLayout != .hidden {
+                    OverviewPane(model: model, project: project)
+                        .frame(width: model.panelLayout == .expanded ? nil : width)
+                        .frame(maxWidth: model.panelLayout == .expanded ? .infinity : nil, maxHeight: .infinity)
+                }
             }
+        }
+        .onChange(of: model.openThreadID) { _, thread in
+            if thread != nil, model.panelLayout == .hidden { model.panelLayout = .split }
         }
     }
 
+    /// Over the coordinator's chat only: the project, its menu, and settings.
     private var header: some View {
-        HStack(spacing: 10) {
-            ProjectIcon(name: project.state.settings.icon, size: 28, tint: ModelBadge.tint(project.state.coordinator.model))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(project.name).font(Theme.ui(14, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                if !project.state.settings.goal.isEmpty {
-                    Text(project.state.settings.goal).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+        HStack(spacing: 8) {
+            ProjectIcon(name: project.state.settings.icon, size: 24, tint: ModelBadge.tint(project.state.coordinator.model))
+            Text(project.name).font(Theme.ui(13.5, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                .help(project.state.settings.goal)
+            Menu {
+                Button("Project Settings…") { openSettings(.general) }
+                Button("Instructions and Context") {
+                    model.openThreadID = nil
+                    model.panelTab = .context
+                    if model.panelLayout == .hidden { model.panelLayout = .split }
                 }
+                Button("Memory…") { openSettings(.memory) }
+                Button("Usage…") { openSettings(.usage) }
+                Divider()
+                Button(project.isArchived ? "Restore Project" : "Archive Project") {
+                    model.setArchived(!project.isArchived, project: project)
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
             }
-            Spacer()
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .pointingHandCursor()
+            .help("Project menu")
+            Spacer(minLength: 8)
             ActivityLine(
                 activity: project.activities[Conversation.coordinatorID],
                 running: project.busy.contains(Conversation.coordinatorID)
             )
-            Button { openSettings(.general) } label: {
-                Image(systemName: "slider.horizontal.3")
+            PanelIconButton(systemName: "gearshape", help: "Project settings") { openSettings(.general) }
+            if model.panelLayout == .hidden {
+                PanelIconButton(systemName: "sidebar.right", help: "Show threads and context") {
+                    withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .split }
+                }
             }
-            .pointingHandCursor()
-            .buttonStyle(.borderless)
-            .help("Project settings")
         }
-        .padding(.horizontal, 16)
-        .frame(height: 52)
+        .padding(.leading, 14 + titlebarInset)
+        .padding(.trailing, 10)
+        .frame(height: WindowChrome.barHeight)
+        .background(WindowDragArea())
         .background(Theme.chrome)
     }
 

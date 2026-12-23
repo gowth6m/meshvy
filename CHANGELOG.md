@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+- **A new sidebar.** The Meshvy logo sits at the top with a button beside it
+  that closes the sidebar (⌃⌘S); a button beside the traffic lights opens it
+  again. Below are **New project**, **Search** (⌘K: find any project or
+  thread by name and open it), **Projects** (every project as a card,
+  archived ones included), **Plugins** and **Settings**, then **Recents**,
+  your projects with the most recently active first.
+- **Plugins** shows what the coordinator and threads can use: Meshvy's own
+  tools, grouped by what they are for, and the MCP servers you added to
+  Claude Code or Codex, which threads on that CLI load too.
+- **Every column resizes.** Drag the line between the sidebar, the project
+  chat and the threads panel; the widths are remembered.
+- **Two headers, side by side.** The project chat has its own header (the
+  project's name, a menu, and a Project settings button), and the Threads and
+  Context tabs have theirs; the line between the chat and the panel runs to
+  the top of the window. An open thread's back button and title sit under
+  the tabs.
+- **No empty strip at the top of the window.** The sidebar's logo row and the
+  project header now sit in the title bar, level with the traffic lights.
+- **Threads and Context panel.** The panel beside the project chat now has
+  two tabs:
+  - **Threads**: search threads, filter them by status or model, see the
+    project's artifacts (pull requests and attached files) as cards with a
+    View all list, and keep resolved threads folded under "Resolved · N".
+  - **Context**: the project's goal, instructions, folders, context files
+    and memory at a glance, each with an Edit link to Project settings.
+  - **+** starts a thread yourself, on the project's thread model, with your
+    task as its first message.
+  - Expand the panel over the chat, or close it and bring it back from the
+    project header.
+
 ## [1.1.0] - 2026-12-23
 
 - **Project settings, rebuilt.** One window with a page for each part of a
