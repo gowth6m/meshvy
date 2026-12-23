@@ -82,21 +82,8 @@ public struct ProjectsRootView: View {
         }
         .tint(Theme.accent)
         .background { RecentProjectShortcuts(model: model) }
-        // Every sheet closes when you click the window behind it, as popovers do.
-        .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model).closesOnOutsideClick() }
-        .sheet(item: $settingsFor) {
-            ProjectSettingsView(model: model, project: $0, tab: settingsTab).closesOnOutsideClick()
-        }
-        .sheet(isPresented: $showAppSettings) {
-            AppSettingsView(model: model, tab: appSettingsTab).closesOnOutsideClick()
-        }
-        .sheet(isPresented: $showUpdate) {
-            UpdateSheet(updates: updates).closesOnOutsideClick {
-                updates.dismiss()
-                showUpdate = false
-            }
-        }
-        .sheet(isPresented: $showShortcuts) { ShortcutsSheet().closesOnOutsideClick() }
+        // Split out so the compiler can type-check the chain in time.
+        .apply { sheets($0) }
         .overlay(alignment: .bottom) { ErrorBanner(model: model) }
         .overlay {
             if showSearch {
@@ -136,6 +123,26 @@ public struct ProjectsRootView: View {
         .onChange(of: updates.availableRelease) { _, release in
             if release != nil { showUpdate = true }
         }
+    }
+
+    /// The window's sheets. Every sheet closes when you click the window
+    /// behind it, as popovers do.
+    private func sheets(_ content: some View) -> some View {
+        content
+            .sheet(isPresented: $showNewProject) { NewProjectSheet(model: model).closesOnOutsideClick() }
+            .sheet(item: $settingsFor) {
+                ProjectSettingsView(model: model, project: $0, tab: settingsTab).closesOnOutsideClick()
+            }
+            .sheet(isPresented: $showAppSettings) {
+                AppSettingsView(model: model, tab: appSettingsTab).closesOnOutsideClick()
+            }
+            .sheet(isPresented: $showUpdate) {
+                UpdateSheet(updates: updates).closesOnOutsideClick {
+                    updates.dismiss()
+                    showUpdate = false
+                }
+            }
+            .sheet(isPresented: $showShortcuts) { ShortcutsSheet().closesOnOutsideClick() }
     }
 
     @ViewBuilder
@@ -300,4 +307,9 @@ struct UpdateSheet: View {
         guard let release else { return current }
         return current + String(format: "  Download is %.1f MB.", Double(release.sizeBytes) / 1_000_000)
     }
+}
+
+private extension View {
+    /// Hands the view to a function, so a long modifier chain can be split.
+    func apply<V: View>(_ transform: (Self) -> V) -> V { transform(self) }
 }
