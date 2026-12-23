@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
 - **A new sidebar.** The Meshvy logo sits at the top with a button beside it
   that closes the sidebar (⌃⌘S); a button beside the traffic lights opens it
   again. Below are **New project**, **Search** (⌘K: find any project or
