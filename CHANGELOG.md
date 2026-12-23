@@ -9,6 +9,14 @@
   left edge, where the traffic lights were.
 - The lines between the sidebar, the chat and the threads panel light up in
   the accent colour when you hover or drag them.
+- **Install and Restart comes back to the front.** The updated app did
+  relaunch, but it could open behind whatever you were using (a full-screen
+  app, say), so it looked as if it had quit. The old copy now hands focus to
+  the new one, which brings itself forward, or bounces in the Dock if macOS
+  will not let it. The installer also always reopens an app, even when it
+  cannot install (the old version then), checks that the relaunch took, cleans
+  up its temporary files, and writes what it did to
+  `~/Library/Logs/Meshvy/update.log`.
 
 ## [1.2.0] - 2026-12-23
 
