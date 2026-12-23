@@ -23,6 +23,8 @@ public struct AppSettingsView: View {
                     .pointingHandCursor()
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    Divider().overlay(Theme.hairline)
+                    TextSizeRow()
                 }
 
                 section("Accounts", hint: "Connect a subscription through the lab's own app, or add an API key. Either one makes that lab's models available to the coordinator and threads.") {
@@ -77,6 +79,55 @@ public struct AppSettingsView: View {
                 VStack(alignment: .leading, spacing: 10) { content() }
             }
         }
+    }
+}
+
+/// Text size: a stepped slider from a small A to a large A, applied to the
+/// whole app as it moves. View ▸ Make Text Bigger, Make Text Smaller and
+/// Actual Text Size (⌘+, ⌘−, ⌘0) move the same setting.
+private struct TextSizeRow: View {
+    private let size = TextSize.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Text size").font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Text(size.percentLabel)
+                    .font(Theme.ui(12).monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                Button("Reset") { size.reset() }
+                    .pointingHandCursor()
+                    .controlSize(.small)
+                    .disabled(size.isDefault)
+            }
+            HStack(spacing: 10) {
+                step("textformat.size.smaller", help: "Smaller text", enabled: size.canShrink) { size.shrink() }
+                Slider(value: index, in: 0...Double(TextSize.steps.count - 1), step: 1)
+                    .pointingHandCursor()
+                    .accessibilityLabel("Text size")
+                    .accessibilityValue(size.percentLabel)
+                step("textformat.size.larger", help: "Larger text", enabled: size.canGrow) { size.grow() }
+            }
+            Text("The quick brown fox reads every thread.")
+                .font(Theme.ui(13)).foregroundStyle(Theme.textSecondary)
+        }
+    }
+
+    private var index: Binding<Double> {
+        Binding(get: { Double(size.stepIndex) }, set: { size.set(step: Int($0.rounded())) })
+    }
+
+    // The icons stay one size so the ends of the slider don't move.
+    private func step(_ icon: String, help: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .disabled(!enabled)
+        .help(help)
     }
 }
 
@@ -165,7 +216,7 @@ private struct AccountCard: View {
         @ViewBuilder actions: () -> Actions
     ) -> some View {
         HStack(alignment: .center, spacing: 8) {
-            Image(systemName: icon).font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+            Image(systemName: icon).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                 .frame(width: 16).padding(.leading, 9)
             Text(title).font(Theme.ui(12, .medium)).foregroundStyle(Theme.textSecondary)
                 .frame(width: 84, alignment: .leading)

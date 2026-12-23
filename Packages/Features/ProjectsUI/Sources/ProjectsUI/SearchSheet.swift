@@ -24,7 +24,7 @@ struct SearchSheet: View {
         let results = Self.results(for: query, in: model)
         VStack(spacing: 0) {
             HStack(spacing: 9) {
-                Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(Theme.textTertiary)
+                Image(systemName: "magnifyingglass").font(Theme.ui(14)).foregroundStyle(Theme.textTertiary)
                 TextField("Search projects and threads", text: $query)
                     .textFieldStyle(.plain)
                     .font(Theme.ui(15))
@@ -74,7 +74,7 @@ struct SearchSheet: View {
     private func row(_ result: Result, highlighted: Bool) -> some View {
         HStack(spacing: 10) {
             Image(systemName: result.icon)
-                .font(.system(size: 12))
+                .font(Theme.ui(12))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(width: 22, height: 22)
                 .background(RoundedRectangle(cornerRadius: 6).fill(Theme.fill))
@@ -84,7 +84,7 @@ struct SearchSheet: View {
             }
             Spacer(minLength: 4)
             if highlighted {
-                Image(systemName: "return").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                Image(systemName: "return").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
             }
         }
         .padding(.horizontal, 8)

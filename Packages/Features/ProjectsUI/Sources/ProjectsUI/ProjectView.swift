@@ -76,7 +76,7 @@ struct ProjectView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(Theme.ui(13, .medium))
                     .foregroundStyle(Theme.textSecondary)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())

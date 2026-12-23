@@ -61,7 +61,7 @@ struct ProjectSettingsView: View {
                 Button {
                     close()
                 } label: {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.textSecondary)
+                    Image(systemName: "xmark").font(Theme.ui(13, .medium)).foregroundStyle(Theme.textSecondary)
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
@@ -97,7 +97,7 @@ struct ProjectSettingsView: View {
                     tab = item
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: item.icon).font(.system(size: 13)).frame(width: 18)
+                        Image(systemName: item.icon).font(Theme.ui(13)).frame(width: 18)
                         Text(item.title).font(Theme.ui(13, tab == item ? .medium : .regular))
                         Spacer()
                     }
@@ -290,7 +290,7 @@ private struct ChipButton: View {
     var body: some View {
         Button(role: role, action: action) {
             HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 11.5))
+                Image(systemName: icon).font(Theme.ui(11.5))
                 Text(title).font(Theme.ui(12.5, .medium))
             }
             .foregroundStyle(role == .destructive ? Theme.danger : Theme.textPrimary)
@@ -517,7 +517,7 @@ private struct MemoryPage: View {
                 .onSubmit(send)
             Button(action: send) {
                 Image(systemName: "arrow.up")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(Theme.ui(12, .bold))
                     .foregroundStyle(request.isEmpty ? Theme.textTertiary : Theme.onAccent)
                     .frame(width: 26, height: 26)
                     .background(Circle().fill(request.isEmpty ? Theme.fill : Theme.accent))
@@ -594,7 +594,7 @@ private struct MemoryFileView: View {
             HStack(spacing: 8) {
                 Button(action: back) {
                     HStack(spacing: 4) {
-                        Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                        Image(systemName: "chevron.left").font(Theme.ui(11, .semibold))
                         Text("Memory").font(Theme.ui(12.5))
                     }
                     .foregroundStyle(Theme.textSecondary)
@@ -720,7 +720,7 @@ struct PathList: View {
                     add()
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
+                        Image(systemName: "plus").font(Theme.ui(11, .semibold))
                         Text("Add").font(Theme.ui(12.5, .medium))
                     }
                     .foregroundStyle(Theme.textPrimary)
@@ -737,7 +737,7 @@ struct PathList: View {
             }
             ForEach(Array(paths.enumerated()), id: \.offset) { index, path in
                 HStack(spacing: 10) {
-                    Image(systemName: icon(path)).font(.system(size: 12)).foregroundStyle(Theme.textTertiary).frame(width: 16)
+                    Image(systemName: icon(path)).font(Theme.ui(12)).foregroundStyle(Theme.textTertiary).frame(width: 16)
                     Text(GitRepository.display(path)).font(Theme.ui(13)).foregroundStyle(Theme.textPrimary)
                         .lineLimit(1).truncationMode(.middle)
                         .help(path)
@@ -745,7 +745,7 @@ struct PathList: View {
                     Button {
                         paths.remove(at: index)
                     } label: {
-                        Image(systemName: "xmark").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.textSecondary)
+                        Image(systemName: "xmark").font(Theme.ui(12, .medium)).foregroundStyle(Theme.textSecondary)
                             .frame(width: 22, height: 22).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -933,7 +933,7 @@ private struct UsagePage: View {
                     NSPasteboard.general.setString(summary.text, forType: .string)
                     copied = true
                 } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12))
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc").font(Theme.ui(12))
                         .foregroundStyle(Theme.textSecondary)
                         .frame(width: 24, height: 24).contentShape(Rectangle())
                 }

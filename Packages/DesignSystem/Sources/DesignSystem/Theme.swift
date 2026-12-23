@@ -126,12 +126,25 @@ public enum Theme {
     public static let accentRail: CGFloat = 3
 
     // MARK: Type
+    //
+    // Every font in the app comes through these, so Settings ▸ Appearance ▸
+    // Text size scales them all. Reading `TextSize.shared.factor` here is what
+    // makes a view redraw when the size changes.
+
+    /// The interface face at `size` points, scaled by the person's text size.
     public static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .default)
+        .system(size: scaled(size), weight: weight, design: .default)
     }
 
+    /// The monospaced face at `size` points, scaled by the person's text size.
     public static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+        .system(size: scaled(size), weight: weight, design: .monospaced)
+    }
+
+    /// A length that should grow with the text, such as the height of a box
+    /// sized to hold a line of it.
+    public static func scaled(_ value: CGFloat) -> CGFloat {
+        value * TextSize.shared.factor
     }
 }
 

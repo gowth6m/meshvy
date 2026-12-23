@@ -70,6 +70,16 @@ struct MeshvyCommands: Commands {
             Button("Toggle Sidebar") { post(.meshvyToggleSidebar) }
                 .keyboardShortcut("s", modifiers: [.command, .control])
         }
+        CommandGroup(after: .toolbar) {
+            // The same setting as Settings ▸ Appearance ▸ Text size.
+            Button("Make Text Bigger") { TextSize.shared.grow() }
+                .keyboardShortcut("+", modifiers: .command)
+            Button("Make Text Smaller") { TextSize.shared.shrink() }
+                .keyboardShortcut("-", modifiers: .command)
+            Button("Actual Text Size") { TextSize.shared.reset() }
+                .keyboardShortcut("0", modifiers: .command)
+            Divider()
+        }
         CommandMenu("Threads") {
             Button("Next Thread Waiting on Me") { post(.meshvyNextWaiting) }
                 .keyboardShortcut("n", modifiers: [.command, .option])

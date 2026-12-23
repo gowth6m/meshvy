@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- **Text size.** Settings ▸ Appearance has a Text size slider, from 80% to
+  140%, that scales every bit of text in the app as you drag it. View ▸ Make
+  Text Bigger (⌘+), Make Text Smaller (⌘−) and Actual Text Size (⌘0) do the
+  same from the keyboard. The size is remembered.
+
 ## [1.2.0] - 2026-12-23
 
 - **A new sidebar.** The Meshvy logo sits at the top with a button beside it

@@ -56,7 +56,7 @@ struct ProjectsPage: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Text("Archived · \(archived.count)").font(Theme.ui(12, .semibold))
-                                Image(systemName: showArchived ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .bold))
+                                Image(systemName: showArchived ? "chevron.down" : "chevron.right").font(Theme.ui(9, .bold))
                             }
                             .foregroundStyle(Theme.textTertiary)
                             .contentShape(Rectangle())
@@ -144,7 +144,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Theme.textTertiary)
+            Image(systemName: "magnifyingglass").font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
             field
             if !text.isEmpty {
                 Button { text = "" } label: {
@@ -243,7 +243,7 @@ private struct PluginCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 9) {
                 Image(systemName: group.icon)
-                    .font(.system(size: 13))
+                    .font(Theme.ui(13))
                     .foregroundStyle(Theme.accent)
                     .frame(width: 26, height: 26)
                     .background(RoundedRectangle(cornerRadius: 7).fill(Theme.fill))
@@ -254,7 +254,7 @@ private struct PluginCard: View {
             Text(group.summary).font(Theme.ui(12)).foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(group.tools.joined(separator: "  "))
-                .font(.system(size: 10.5, design: .monospaced)).foregroundStyle(Theme.textTertiary)
+                .font(Theme.mono(10.5)).foregroundStyle(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         }
@@ -270,10 +270,10 @@ private struct ServerRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "puzzlepiece.extension").font(.system(size: 12)).foregroundStyle(Theme.textTertiary)
+            Image(systemName: "puzzlepiece.extension").font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
             VStack(alignment: .leading, spacing: 3) {
                 Text(server.name).font(Theme.ui(13, .medium)).foregroundStyle(Theme.textPrimary)
-                Text(server.target).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.textTertiary)
+                Text(server.target).font(Theme.mono(11)).foregroundStyle(Theme.textTertiary)
                     .lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
             }
