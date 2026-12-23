@@ -8,6 +8,9 @@
   **Appearance** (theme and text size), **Accounts** (each lab's
   subscription and API key) and **Models** (OpenRouter, local models and the
   model list). Escape or a click outside closes it.
+- **Text starts a little bigger.** The default text size is now 110%, the
+  middle of the Text size slider, instead of 100%. Reset and Actual Text
+  Size (⌘0) go back to 110%; 100% is still one step smaller.
 
 ## [1.3.0] - 2026-12-23
 
