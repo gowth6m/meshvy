@@ -225,17 +225,30 @@ struct ColumnDivider: View {
 
     @State private var start: CGFloat?
     @State private var cursorPushed = false
+    @State private var hovering = false
 
     var body: some View {
+        let active = hovering || start != nil
         Rectangle()
             .fill(Theme.hairline)
             .frame(width: 1)
             .frame(maxHeight: .infinity)
             .overlay {
+                // Hovered or dragged, the line thickens in the accent colour
+                // so it reads as something to grab.
+                Capsule()
+                    .fill(Theme.accent.opacity(start != nil ? 0.9 : 0.6))
+                    .frame(width: 3)
+                    .opacity(active ? 1 : 0)
+                    .animation(.easeOut(duration: 0.12), value: active)
+                    .allowsHitTesting(false)
+            }
+            .overlay {
                 Color.clear
                     .frame(width: 9)
                     .contentShape(Rectangle())
                     .onHover { inside in
+                        hovering = inside
                         if inside { pushCursor() } else if start == nil { popCursor() }
                     }
                     .gesture(
@@ -248,7 +261,7 @@ struct ColumnDivider: View {
                             }
                             .onEnded { _ in
                                 start = nil
-                                popCursor()
+                                if !hovering { popCursor() }
                             }
                     )
             }
