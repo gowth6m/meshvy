@@ -93,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if DevTools.run(arguments: CommandLine.arguments) { return }
             AppModel.projects.load()
             AppModel.updates.check()
+            UpdateService.finishRelaunchIfNeeded()
         }
     }
 
