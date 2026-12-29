@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-29
+
 - **A terminal in every thread.** The terminal button in a thread's header,
   or ⌘J, opens a drawer under the chat with your login shell already in
   that thread's worktree, so you can run the app, look at a diff or try a
