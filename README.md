@@ -19,6 +19,8 @@ It follows the design of projects in Claude Code:
 - **The Overview** groups threads by what they need from you: *Waiting on you*,
   *Ready for review*, *Working*, *Idle*, *Resolved*. A thread that asks a
   question shows a decision card with a recommended option.
+- **Plan mode** makes a thread post its plan as a card to approve before it
+  changes anything, for every new thread or just the ones you pick.
 - **Memory**, **instructions** and a **goal** belong to the project, and every
   turn starts from them, whichever model runs it.
 
