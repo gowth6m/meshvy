@@ -152,9 +152,13 @@ private struct NewThreadPopover: View {
     var project: ProjectHandle
     var done: () -> Void
     @State private var task = ""
+    @State private var planFirst: Bool?
     @FocusState private var focused: Bool
 
     private var empty: Bool { task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var plans: Binding<Bool> {
+        Binding(get: { planFirst ?? project.state.settings.planFirst }, set: { planFirst = $0 })
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -168,6 +172,12 @@ private struct NewThreadPopover: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 0.5))
                 .onSubmit(start)
+            Toggle(isOn: plans) {
+                Text("Plan first: approve a plan before it changes anything")
+                    .font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
+            }
+            .toggleStyle(.checkbox)
+            .pointingHandCursor()
             HStack(spacing: 6) {
                 Text("Runs on").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                 ModelBadge(model: project.state.settings.threadModel, compact: true)
@@ -186,7 +196,7 @@ private struct NewThreadPopover: View {
 
     private func start() {
         guard !empty else { return }
-        model.startThread(task, in: project)
+        model.startThread(task, planFirst: plans.wrappedValue, in: project)
         done()
     }
 }
@@ -481,11 +491,22 @@ struct ThreadView: View {
                     .help("All threads")
                     Text(thread.title).font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     StatusLabel(state: project.threadState(threadID))
+                    if thread.planning {
+                        PlanModeChip { model.setPlanning(false, for: threadID, in: project) }
+                    }
                     Spacer()
                     TerminalToggle(project: project, thread: thread)
+                    if thread.folder != nil {
+                        PanelIconButton(systemName: "plus.forwardslash.minus", help: "Review changes") {
+                            model.showChanges(of: threadID, in: project)
+                        }
+                    }
                     Menu {
                         Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread") {
                             model.setResolved(threadID, thread.resolvedAt == nil, in: project)
+                        }
+                        Button(thread.planning ? "Turn Plan Mode Off" : "Turn Plan Mode On") {
+                            model.setPlanning(!thread.planning, for: threadID, in: project)
                         }
                         if let folder = thread.folder {
                             Button("Reveal Folder in Finder") {
@@ -526,6 +547,29 @@ struct ThreadView: View {
     }
 }
 
+/// Shown in a thread's header while it is in plan mode. Clicking it turns
+/// plan mode off, which approves a plan that is waiting.
+private struct PlanModeChip: View {
+    var turnOff: () -> Void
+
+    var body: some View {
+        Button(action: turnOff) {
+            HStack(spacing: 4) {
+                Image(systemName: "list.bullet.clipboard")
+                Text("Plan mode")
+            }
+            .font(Theme.ui(10.5, .semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Theme.accent.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .help("This thread posts a plan for you to approve before it changes anything. Click to turn plan mode off and let it go ahead.")
+    }
+}
+
 /// The pull requests a thread opened, each with its state, its checks, and
 /// the person's Merge button.
 struct PullRequestsPanel: View {
@@ -540,7 +584,8 @@ struct PullRequestsPanel: View {
                 ForEach(pullRequests) { pullRequest in
                     PullRequestRow(pullRequest: pullRequest,
                                    merging: model.merging.contains(pullRequest.url),
-                                   merge: { model.mergePullRequest(pullRequest, in: threadID, project: project) })
+                                   merge: { model.mergePullRequest(pullRequest, in: threadID, project: project) },
+                                   viewDiff: { model.showChanges(of: threadID, in: project, scope: .branch) })
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -555,6 +600,8 @@ struct PullRequestRow: View {
     var pullRequest: PullRequest
     var merging: Bool
     var merge: () -> Void
+    /// Opens the branch's diff in Meshvy, to comment on before merging.
+    var viewDiff: (() -> Void)? = nil
     @State private var confirmingMerge = false
 
     var body: some View {
@@ -583,6 +630,9 @@ struct PullRequestRow: View {
                 .foregroundStyle(Theme.textSecondary)
             }
             Spacer(minLength: 8)
+            if let viewDiff {
+                PanelIconButton(systemName: "plus.forwardslash.minus", help: "Review the diff and comment", action: viewDiff)
+            }
             if let url = URL(string: pullRequest.url) {
                 PanelIconButton(systemName: "arrow.up.right.square", help: "Open on GitHub") {
                     NSWorkspace.shared.open(url)

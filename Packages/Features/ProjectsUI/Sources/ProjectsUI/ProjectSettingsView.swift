@@ -227,6 +227,9 @@ private struct GeneralPage: View {
 
             Divider().overlay(Theme.hairline)
 
+            ToggleRow(title: "New threads plan first",
+                      detail: "Each thread explores, then posts its plan as a card. It changes nothing until you approve. You or the coordinator can still choose per thread.",
+                      isOn: $settings.planFirst)
             ToggleRow(title: "Continue threads automatically when usage limits reset",
                       detail: "A turn stopped by a plan or rate limit runs again once the limit lifts.",
                       isOn: $settings.continueAfterLimits)
@@ -830,6 +833,8 @@ private struct UsagePage: View {
                 }
             }
             .padding(.top, 8)
+
+            ProjectLabUsage(project: project, catalog: model.catalog)
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack {

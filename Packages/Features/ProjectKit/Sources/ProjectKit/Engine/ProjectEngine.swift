@@ -41,6 +41,7 @@ public actor ProjectEngine {
     private let memory: MemoryStore
     private let folders: ThreadFolderProvider
     private let pullRequests: PullRequestService
+    private let diffs: DiffService
     private let store: ProjectStore?
     private let clock: @Sendable () -> Date
 
@@ -56,15 +57,22 @@ public actor ProjectEngine {
     private var observers: [UUID: AsyncStream<EngineEvent>.Continuation] = [:]
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     private var directory: ProjectDirectory?
+    /// Where every turn's tokens and limits are logged, pooled across
+    /// projects. Nil logs nothing.
+    private var ledger: UsageLedger?
     /// The running turn's tool calls, and when and where in the chat it began.
     private var turnSteps: [String: StepLog] = [:]
     private var turnStarts: [String: (at: Date, index: Int)] = [:]
+    /// What the running turn changed in its folder, once it has ended.
+    private var turnChanges: [String: TurnChanges] = [:]
     /// A failed turn's wakes, kept so the person can retry it.
     private var failedWakes: [String: [Wake]] = [:]
     /// Turns stopped by a usage limit, waiting for it to reset.
     private var resumes: [String: Task<Void, Never>] = [:]
     /// When each waiting conversation runs again.
     public private(set) var resumesAt: [String: Date] = [:]
+    /// Conversations being compacted, and the summary posted so far.
+    private var compacting: [String: String] = [:]
 
     public init(
         state: ProjectState,
@@ -72,6 +80,7 @@ public actor ProjectEngine {
         memory: MemoryStore,
         folders: ThreadFolderProvider = SharedFolder(),
         pullRequests: PullRequestService = GitHubPullRequests(),
+        diffs: DiffService = GitDiffs(),
         store: ProjectStore? = nil,
         attachments: String? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
@@ -82,6 +91,7 @@ public actor ProjectEngine {
         self.memory = memory
         self.folders = folders
         self.pullRequests = pullRequests
+        self.diffs = diffs
         self.store = store
         self.clock = clock
     }
@@ -91,6 +101,10 @@ public actor ProjectEngine {
 
     public func setDirectory(_ directory: ProjectDirectory?) {
         self.directory = directory
+    }
+
+    public func setLedger(_ ledger: UsageLedger?) {
+        self.ledger = ledger
     }
 
     // MARK: - Observing
@@ -186,6 +200,11 @@ public actor ProjectEngine {
         let messageID = Identifier.make("m")
         let files = keep(attachments, for: messageID)
         state.update(id) {
+            // Writing back while a plan waits asks for changes to it: the
+            // card closes as "Change" and the thread revises from the message.
+            if let index = $0.messages.lastIndex(where: { $0.decision?.isPlan == true && $0.decision?.chosen == nil }) {
+                $0.messages[index].decision?.chosen = Self.changePlanOption
+            }
             $0.messages.append(ChatMessage(id: messageID, at: now, author: .person, text: text, attachments: files))
             $0.resolvedAt = nil
             $0.failed = false
@@ -198,7 +217,8 @@ public actor ProjectEngine {
     /// it runs on the project's thread model and the task is their first
     /// message, so the thread treats it as the person's own words.
     @discardableResult
-    public func personStartsThread(_ task: String, title: String? = nil, model: ModelChoice? = nil) async throws -> String {
+    public func personStartsThread(_ task: String, title: String? = nil, model: ModelChoice? = nil,
+                                   planFirst: Bool? = nil) async throws -> String {
         let task = task.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !task.isEmpty else { throw ToolInputError("Say what the thread should do.") }
         let model = model ?? state.settings.threadModel
@@ -208,7 +228,8 @@ public actor ProjectEngine {
         let id = Identifier.make("t")
         let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
-        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder))
+        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder,
+                                          planning: planFirst ?? state.settings.planFirst))
         state.update(Conversation.coordinatorID) {
             $0.messages.append(ChatMessage(at: now, author: .person, kind: .threadStarted, text: title, threadID: id))
         }
@@ -278,12 +299,133 @@ public actor ProjectEngine {
             }
         }
         changed(id)
+        if decision.isPlan {
+            return answerPlan(option: option, in: id)
+        }
         let label = decision.options[option].label
         var text = "Chose \"\(label)\" on \"\(decision.question)\"."
         if let ask = decision.merge, option == 0 {
             text += " " + (await merge(ask.url, method: ask.method, in: id))
         }
         deliver(Wake(kind: .decision, at: clock(), text: text), to: id)
+    }
+
+    // MARK: - Plan mode
+
+    static let approvePlanOption = 0
+    static let changePlanOption = 1
+
+    /// The person approves a plan, which ends plan mode and lets the thread
+    /// start, or asks for changes, which waits for them to say what.
+    private func answerPlan(option: Int, in id: String) {
+        guard option == Self.approvePlanOption else {
+            note("Tell the thread what to change. It stays in plan mode and posts a new plan.", in: id)
+            save()
+            return
+        }
+        let wasPlanning = state.conversation(id)?.planning ?? false
+        state.update(id) { $0.planning = false }
+        save()
+        changed(id)
+        let text = wasPlanning
+            ? "Approved your plan. Plan mode is off: you can now change files, run commands, commit and open a pull request. Carry out the plan."
+            : "Approved your plan. Carry it out."
+        deliver(Wake(kind: .decision, at: clock(), text: text), to: id)
+    }
+
+    /// The person turns plan mode on or off for a thread. Turning it off
+    /// while a plan waits approves that plan; otherwise it takes effect from
+    /// the thread's next turn.
+    public func setPlanning(_ planning: Bool, for id: String) async {
+        guard let thread = state.conversation(id), !thread.isCoordinator, thread.planning != planning else { return }
+        if !planning, let card = thread.messages.last(where: { $0.decision?.isPlan == true && $0.decision?.chosen == nil }) {
+            await answer(decision: card.id, in: id, option: Self.approvePlanOption)
+            return
+        }
+        state.update(id) { $0.planning = planning }
+        note(planning
+             ? "Plan mode is on. The thread posts a plan for you to approve before it changes anything."
+             : "Plan mode is off. The thread can change files from its next turn.", in: id)
+        save()
+        if !planning, isRunning(id) == false, pending[id]?.isEmpty ?? true {
+            // Tell an idle thread it may go ahead, so it doesn't sit waiting
+            // for an approval that is no longer needed.
+            if thread.messages.contains(where: { $0.author.kind == .thread }) {
+                deliver(Wake(kind: .decision, at: clock(), text: "The person turned plan mode off. You can now change files, run commands, commit and open a pull request. Go ahead with the work."), to: id)
+            }
+        }
+    }
+
+    private func submitPlan(_ input: JSONValue, in conversation: Conversation) throws -> ToolOutput {
+        let plan: String = try input.required("plan")
+        guard !plan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolInputError("Write the plan.") }
+        let summary = input["summary"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let decision = Decision(
+            question: summary.isEmpty ? "Approve this plan?" : summary,
+            options: [
+                .init(label: "Approve", consequence: conversation.planning
+                      ? "Ends plan mode, and the thread starts the work as planned."
+                      : "The thread starts the work as planned."),
+                .init(label: "Change", consequence: "The thread keeps planning. Tell it what to change in the message box."),
+            ],
+            recommended: Self.approvePlanOption,
+            plan: plan
+        )
+        let now = clock()
+        let author = author(for: conversation.id)
+        state.update(conversation.id) {
+            // A new plan replaces one still waiting.
+            for index in $0.messages.indices where $0.messages[index].decision?.isPlan == true && $0.messages[index].decision?.chosen == nil {
+                $0.messages[index].decision?.chosen = Self.changePlanOption
+            }
+            $0.messages.append(ChatMessage(at: now, author: author, kind: .decision, text: decision.question, update: .needsYou, decision: decision))
+        }
+        replied.insert(conversation.id)
+        changed(conversation.id)
+
+        // The coordinator hears that the thread waits on the person.
+        deliver(Wake(
+            kind: .relay, at: now,
+            text: "[needs_you] Posted a plan for the person to approve: \(decision.question)",
+            from: author, fromTitle: conversation.title
+        ), to: Conversation.coordinatorID)
+        return ToolOutput("The plan card is posted. End your turn now and change nothing; the person's answer arrives as a new turn.")
+    }
+
+    /// Tools that only look, which plan mode keeps.
+    static let readOnlyWorkspaceTools: Set<String> = ["read_file", "list_files", "search"]
+
+    // MARK: - Diffs
+
+    /// The newest turn in a thread that changed its files.
+    public func latestChangedTurn(in id: String) -> ChatMessage? {
+        state.conversation(id)?.messages.last { $0.changes != nil }
+    }
+
+    /// The changes a thread's diff view shows. For `.turn`, the turn logged
+    /// as `turn`, or the newest one that changed anything. The branch is
+    /// compared with its pull request's base, or the default branch.
+    public func diff(_ scope: DiffScope, in id: String, turn messageID: String? = nil) async throws -> [FileDiff] {
+        guard let conversation = state.conversation(id), let folder = conversation.folder else {
+            throw ToolInputError("This thread has no folder, so there are no changes to show.")
+        }
+        var changes: TurnChanges?
+        if scope == .turn {
+            let message = messageID.flatMap { messageID in conversation.messages.first { $0.id == messageID } }
+                ?? latestChangedTurn(in: id)
+            changes = message?.changes
+            guard changes != nil else { return [] }
+        }
+        let base = (conversation.pullRequests.last { $0.isOpen } ?? conversation.pullRequests.last)?.base
+        return try await diffs.diff(scope, folder: folder, turn: changes, base: base)
+    }
+
+    /// The person sends the comments they left on a diff. They reach the
+    /// thread as the person's own message, like anything they type.
+    public func personComments(_ comments: [DiffComment], scope: DiffScope, note: String = "", in id: String) {
+        guard !comments.isEmpty || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let text = comments.isEmpty ? note : DiffComment.message(comments, scope: scope, note: note)
+        personSays(text, in: id)
     }
 
     // MARK: - Pull requests
@@ -469,6 +611,219 @@ public actor ProjectEngine {
         changed(id)
     }
 
+    // MARK: - Fork and compact
+
+    /// The person's `/fork`: a new thread with this thread's chat, model and
+    /// checklist, that carries on from here while the original stays as it
+    /// is. Its model is given the history once, before its first wake. A
+    /// first message, when given, is sent to the fork at once.
+    @discardableResult
+    public func fork(_ id: String, message: String? = nil) async throws -> String {
+        guard id != Conversation.coordinatorID, let source = state.conversation(id) else {
+            throw ToolInputError("Only a thread can be forked.")
+        }
+        _ = try runtimes.runtime(for: source.model)
+        let title = Self.forkTitle(source.title, taken: Set(state.threads.map(\.title)))
+        let newID = Identifier.make("t")
+        let folder = try await folders.folder(forThread: newID, title: title, settings: state.settings)
+        let now = clock()
+
+        var fork = Conversation(id: newID, title: title, model: source.model, createdAt: now, folder: folder)
+        // An open question stays with the original: answering it in two
+        // places would wake two threads.
+        fork.messages = source.messages.filter { !($0.kind == .decision && $0.decision?.chosen == nil) }
+        fork.messages.append(ChatMessage(at: now, author: .system, text: "Forked from \(source.title)."))
+        fork.checklist = source.checklist
+        // The API runtime can take the history as it is; a CLI's session
+        // can't be shared, so its model reads the chat instead.
+        let copiesTranscript = source.model.runtime == .api && !source.transcript.isEmpty
+        if copiesTranscript { fork.transcript = source.transcript }
+        fork.carriedContext = Self.forkContext(of: source, folder: folder, includeHistory: !copiesTranscript)
+        state.threads.append(fork)
+        state.update(Conversation.coordinatorID) {
+            $0.messages.append(ChatMessage(at: now, author: .person, kind: .threadStarted, text: title, threadID: newID))
+        }
+        save()
+        changed(Conversation.coordinatorID)
+        changed(newID)
+        if let message = message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
+            personSays(message, in: newID)
+        }
+        return newID
+    }
+
+    /// "Fix login (fork)", then "Fix login (fork 2)".
+    static func forkTitle(_ title: String, taken: Set<String>) -> String {
+        var base = title
+        if let range = base.range(of: #" \(fork( \d+)?\)$"#, options: .regularExpression) {
+            base.removeSubrange(range)
+        }
+        var candidate = "\(base) (fork)"
+        var n = 2
+        while taken.contains(candidate) {
+            candidate = "\(base) (fork \(n))"
+            n += 1
+        }
+        return candidate
+    }
+
+    /// What a fork's first turn is told about where it came from.
+    static func forkContext(of source: Conversation, folder: String?, includeHistory: Bool) -> String {
+        var lines = ["<fork from=\"\(source.title)\">",
+                     "The person forked the thread \"\(source.title)\" into this one. You carry on from where it was; the original thread stays as it is and may keep working on its own."]
+        if let folder, folder != source.folder {
+            var line = "Your folder, \(folder), is new and does not have the original thread's uncommitted changes."
+            if let old = source.folder { line += " The original worked in \(old), which you may read." }
+            lines.append(line)
+        }
+        if includeHistory {
+            lines.append("The conversation so far, as the person saw it:")
+            lines.append("<history>\n\(history(of: source))\n</history>")
+        } else {
+            lines.append("You have the conversation so far in your history.")
+        }
+        lines.append("</fork>")
+        return lines.joined(separator: "\n")
+    }
+
+    /// The chat as text, newest last, cut from the front to stay short.
+    static func history(of conversation: Conversation, limit: Int = 60_000) -> String {
+        var entries: [String] = []
+        for message in conversation.messages {
+            let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            switch message.kind {
+            case .text:
+                guard !text.isEmpty || !message.attachments.isEmpty else { continue }
+                let who: String
+                switch message.author.kind {
+                case .person: who = "person"
+                case .system: who = "meshvy"
+                default: who = "you"
+                }
+                var entry = "[\(who)] \(text)"
+                if !message.attachments.isEmpty { entry += "\n(attached: \(message.attachments.joined(separator: ", ")))" }
+                entries.append(entry)
+            case .relay:
+                let who = message.author.kind == .coordinator ? "coordinator" : "you, to the coordinator"
+                entries.append("[\(who)] \(text)")
+            case .decision:
+                guard let decision = message.decision else { continue }
+                var entry = "[you asked] \(decision.question)"
+                if let chosen = decision.chosen, decision.options.indices.contains(chosen) {
+                    entry += "\n[person chose] \(decision.options[chosen].label)"
+                }
+                entries.append(entry)
+            case .turnLog:
+                if !message.steps.isEmpty {
+                    entries.append("[you worked] " + message.steps.map { "\($0.name) \($0.summary)" }.joined(separator: "; "))
+                }
+            case .compacted:
+                entries.append("[summary of everything before this point]\n\(text)")
+            case .error:
+                entries.append("[error] \(text)")
+            case .threadStarted:
+                continue
+            }
+        }
+        var out = entries.joined(separator: "\n\n")
+        if out.count > limit {
+            out = "[earlier messages left out]\n\n" + String(out.suffix(limit))
+        }
+        return out
+    }
+
+    /// The person's `/compact`: the model writes a summary of the work so
+    /// far in its own session, then its history and session are dropped
+    /// and its next turn starts from the summary. Frees the context of a
+    /// long thread on any runtime.
+    public func compact(_ id: String) throws {
+        guard let conversation = state.conversation(id) else { return }
+        guard running[id] == nil else {
+            throw ToolInputError("Wait for this turn to end, or stop it, before compacting.")
+        }
+        guard conversation.runtimeSessionID != nil || !conversation.transcript.isEmpty else {
+            throw ToolInputError("There is nothing to compact yet.")
+        }
+        _ = try runtimes.runtime(for: conversation.model)
+        compacting[id] = ""
+        running[id] = Task { await self.compactTurn(id) }
+        changed(id)
+    }
+
+    static let compactPrompt = """
+        <compact>
+        The person asked to compact this conversation. Write a summary that you \
+        will continue from in place of the conversation so far: the goal, what \
+        the person asked for and decided, what is done, files and branches \
+        involved, pull requests, open questions, and the next steps. Be \
+        specific and complete but brief. Do not call any tool or change \
+        anything: answer with the summary alone, as plain text.
+        </compact>
+        """
+
+    private func compactTurn(_ id: String) async {
+        guard let conversation = state.conversation(id) else {
+            compacting[id] = nil
+            return finish(id)
+        }
+        do {
+            let runtime = try runtimes.runtime(for: conversation.model)
+            var input = Self.compactPrompt
+            if let carried = conversation.carriedContext { input = carried + "\n\n" + input }
+            let context = TurnContext(
+                system: brief(for: conversation),
+                history: conversation.transcript,
+                input: input,
+                tools: [],
+                model: conversation.model,
+                sessionID: conversation.runtimeSessionID,
+                folder: conversation.folder,
+                conversationID: id,
+                allowCommands: false
+            )
+            let result = try await runtime.runTurn(
+                context,
+                tools: { [weak self] name, input in
+                    guard let self else { return .error("The project closed.") }
+                    return await self.handleTool(name, input, from: id)
+                },
+                activity: { [weak self] activity in Task { await self?.setActivity(id, activity) } }
+            )
+            let posted = compacting[id] ?? ""
+            let summary = (posted.isEmpty ? result.finalText : posted).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !summary.isEmpty else { throw ToolInputError("The model wrote no summary, so nothing was compacted.") }
+            let now = clock()
+            state.update(id) {
+                $0.transcript = []
+                $0.runtimeSessionID = nil
+                $0.carriedContext = "<summary>\nThe conversation so far was compacted at the person's request. Your summary of it:\n\n\(summary)\n</summary>"
+                $0.usage = $0.usage + result.usage
+                $0.messages.append(ChatMessage(at: now, author: .system, kind: .compacted, text: summary))
+            }
+        } catch is CancellationError {
+            note("Stopped compacting.", in: id)
+        } catch {
+            let now = clock()
+            let reason = Self.message(error)
+            state.update(id) {
+                $0.messages.append(ChatMessage(at: now, author: .system, kind: .error, text: "Could not compact: \(reason)"))
+            }
+        }
+        compacting[id] = nil
+        finish(id)
+    }
+
+    /// While compacting, the summary is the only thing the model may hand
+    /// over: a post_message is kept as the summary, and nothing else runs.
+    private func compactingTool(_ name: String, _ input: JSONValue, from id: String) -> ToolOutput {
+        let bare = name.components(separatedBy: "__").last ?? name
+        if bare == "post_message", let text = input["text"]?.string {
+            compacting[id] = text
+            return ToolOutput("Kept as the summary. End your turn now.")
+        }
+        return .error("Not now: answer with the summary alone, as plain text.")
+    }
+
     // MARK: - Turns
 
     private func deliver(_ wake: Wake, to id: String) {
@@ -494,18 +849,25 @@ public actor ProjectEngine {
 
     private func turn(_ id: String, _ wakes: [Wake]) async {
         guard let conversation = state.conversation(id) else { return finish(id) }
+        // Threads change files; the folder before and after the turn is
+        // what its diff shows.
+        let watched = conversation.isCoordinator ? nil : conversation.folder
+        let before: FolderSnapshot? = if let watched { await diffs.snapshot(folder: watched) } else { nil }
         do {
             let runtime = try runtimes.runtime(for: conversation.model)
+            var input = Wake.render(wakes)
+            if let carried = conversation.carriedContext { input = carried + "\n\n" + input }
             let context = TurnContext(
                 system: brief(for: conversation),
                 history: conversation.transcript,
-                input: Wake.render(wakes),
+                input: input,
                 tools: tools(for: conversation, runtime: runtime),
                 model: conversation.model,
                 sessionID: conversation.runtimeSessionID,
                 folder: conversation.folder,
                 conversationID: id,
-                allowCommands: state.settings.allowCommands
+                allowCommands: state.settings.allowCommands,
+                planning: conversation.planning && !conversation.isCoordinator
             )
             let result = try await runtime.runTurn(
                 context,
@@ -522,11 +884,22 @@ public actor ProjectEngine {
                     Task { await self?.setActivity(id, activity) }
                 }
             )
+            let spec = conversation.model.spec
             state.update(id) {
                 $0.transcript += result.newMessages
+                if $0.usageByModel.isEmpty && $0.usage.total > 0 {
+                    // Usage from before it was split by model.
+                    $0.usageByModel[$0.model.spec] = $0.usage
+                }
                 $0.usage = $0.usage + result.usage
+                $0.usageByModel[spec] = ($0.usageByModel[spec] ?? Usage()) + result.usage
                 $0.runtimeSessionID = result.sessionID ?? $0.runtimeSessionID
+                $0.carriedContext = nil
                 $0.failed = false
+            }
+            if result.usage.total > 0 || !result.limits.isEmpty {
+                ledger?.append(UsageEntry(at: clock(), project: state.id, conversation: id, model: conversation.model,
+                                          usage: result.usage, limits: result.limits.isEmpty ? nil : result.limits))
             }
             // A model that answered in plain text instead of calling
             // post_message still reaches the person.
@@ -538,6 +911,12 @@ public actor ProjectEngine {
             note("Stopped.", in: id)
         } catch {
             fail(id, String(describing: error), wakes: wakes)
+        }
+        if let watched, let before, !before.isEmpty {
+            let changed = before.changes(to: await diffs.snapshot(folder: watched))
+            if !changed.isEmpty {
+                turnChanges[id] = TurnChanges(repositories: changed, stat: await diffs.stat(of: changed, folder: watched))
+            }
         }
         finish(id)
     }
@@ -579,10 +958,11 @@ public actor ProjectEngine {
     /// Adds the finished turn's log above what the turn posted.
     private func logTurn(_ id: String) {
         let steps = turnSteps.removeValue(forKey: id)?.steps ?? []
-        guard let start = turnStarts.removeValue(forKey: id), !steps.isEmpty else { return }
+        let changes = turnChanges.removeValue(forKey: id)
+        guard let start = turnStarts.removeValue(forKey: id), !steps.isEmpty || changes != nil else { return }
         let duration = clock().timeIntervalSince(start.at)
         let log = ChatMessage(at: start.at, author: .system, kind: .turnLog,
-                              text: TurnStep.summary(steps), steps: steps, duration: duration)
+                              text: TurnStep.summary(steps), steps: steps, duration: duration, changes: changes)
         state.update(id) {
             $0.messages.insert(log, at: min(start.index, $0.messages.count))
         }
@@ -598,7 +978,8 @@ public actor ProjectEngine {
             now: clock()
         )
         if conversation.isCoordinator { return Briefs.coordinator(context) }
-        return Briefs.thread(context, title: conversation.title, folder: conversation.folder, model: conversation.model)
+        return Briefs.thread(context, title: conversation.title, folder: conversation.folder, model: conversation.model,
+                             planning: conversation.planning)
     }
 
     private func tools(for conversation: Conversation, runtime: AgentRuntime) -> [ToolSpec] {
@@ -608,8 +989,12 @@ public actor ProjectEngine {
             // change anything: changes belong to threads. Without a folder,
             // only the attachments can be read.
             let readOnly: Set<String> = ["read_file", "list_files"]
-            let writable = conversation.folder != nil && !conversation.isCoordinator
+            let writable = conversation.folder != nil && !conversation.isCoordinator && !conversation.planning
             specs += workspace.specs().filter { writable || readOnly.contains($0.name) || (conversation.folder != nil && $0.name == "search") }
+        }
+        if conversation.planning {
+            // Nothing to push or merge until the plan is approved.
+            specs.removeAll { ["open_pull_request", "merge_pull_request"].contains($0.name) }
         }
         return specs
     }
@@ -626,6 +1011,7 @@ public actor ProjectEngine {
 
     func handleTool(_ name: String, _ input: JSONValue, from id: String) async -> ToolOutput {
         guard let conversation = state.conversation(id) else { return .error("This conversation is gone.") }
+        if compacting[id] != nil { return compactingTool(name, input, from: id) }
         if WorkspaceTools.names.contains(name) {
             guard let workspace = workspace(for: conversation) else { return .error("You have no folder.") }
             if conversation.folder == nil && !["read_file", "list_files"].contains(name) {
@@ -633,6 +1019,9 @@ public actor ProjectEngine {
             }
             if conversation.isCoordinator && !["read_file", "list_files", "search"].contains(name) {
                 return .error("The coordinator can't change files. Start a thread for that.")
+            }
+            if conversation.planning && !Self.readOnlyWorkspaceTools.contains(name) {
+                return .error(Self.planModeRefusal)
             }
             return await workspace.execute(name, input)
         }
@@ -703,6 +1092,12 @@ public actor ProjectEngine {
                 changed(id)
                 return ToolOutput(resolved ? "Resolved." : "Reopened.")
 
+            case "submit_plan" where !conversation.isCoordinator:
+                return try submitPlan(input, in: conversation)
+
+            case "open_pull_request" where conversation.planning, "merge_pull_request" where conversation.planning:
+                return .error(Self.planModeRefusal)
+
             case "open_pull_request" where !conversation.isCoordinator:
                 return try await openPullRequest(input, in: conversation)
 
@@ -734,6 +1129,8 @@ public actor ProjectEngine {
             return .error(String(describing: error))
         }
     }
+
+    static let planModeRefusal = "Plan mode is on: you can read and search, but not change anything yet. Call submit_plan with your plan and wait for the person to approve it."
 
     private func author(for id: String) -> Author {
         let model = state.conversation(id)?.model
@@ -824,7 +1221,8 @@ public actor ProjectEngine {
         let id = Identifier.make("t")
         let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
-        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder))
+        let planning = input["plan_first"]?.bool ?? state.settings.planFirst
+        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder, planning: planning))
 
         let coordinatorAuthor = author(for: Conversation.coordinatorID)
         state.update(Conversation.coordinatorID) {
@@ -835,7 +1233,7 @@ public actor ProjectEngine {
 
         let lastPerson = state.coordinator.messages.last { $0.author.kind == .person }?.text
         deliver(Wake(kind: .spawn, at: now, text: task, from: coordinatorAuthor, cited: lastPerson.map { [$0] } ?? []), to: id)
-        return ToolOutput("Started thread \(id) \"\(title)\" on \(model.spec).")
+        return ToolOutput("Started thread \(id) \"\(title)\" on \(model.spec)\(planning ? ", in plan mode: it posts a plan for the person to approve before changing anything" : "").")
     }
 
     private func openPullRequest(_ input: JSONValue, in conversation: Conversation) async throws -> ToolOutput {
@@ -938,7 +1336,11 @@ public actor ProjectEngine {
         }
         if !wakes.isEmpty { failedWakes[id] = wakes }
         changed(id)
-        if state.settings.continueAfterLimits, let reset = UsageLimit.reset(in: reason, now: now) {
+        let limitReset = UsageLimit.reset(in: reason, now: now)
+        if let limitReset, let model = state.conversation(id)?.model {
+            ledger?.append(UsageEntry(at: now, project: state.id, conversation: id, model: model, limitedUntil: limitReset))
+        }
+        if state.settings.continueAfterLimits, let reset = limitReset {
             scheduleResume(id, at: reset, wakes: wakes)
             let formatter = DateFormatter()
             formatter.timeStyle = .short
