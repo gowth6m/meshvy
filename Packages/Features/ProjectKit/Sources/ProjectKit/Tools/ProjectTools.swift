@@ -5,9 +5,23 @@ import Foundation
 /// Claude project. API runtimes call them directly; CLI runtimes reach them
 /// through `meshvy mcp`.
 public enum ProjectTools {
-    public enum Role: Sendable { case coordinator, thread }
+    public enum Role: Sendable {
+        case coordinator, thread
+        /// A thread another thread started with `delegate`: a thread's tools
+        /// less the ones its parent keeps.
+        case delegate
+    }
+
+    /// Thread tools a delegate doesn't get: the delegating thread owns the
+    /// branch and its pull requests, and delegates don't delegate further.
+    public static let notForDelegates: Set<String> = [
+        "delegate", "message_thread", "open_pull_request", "pull_request_status", "merge_pull_request",
+    ]
 
     public static func specs(for role: Role) -> [ToolSpec] {
+        if role == .delegate {
+            return specs(for: .thread).filter { !notForDelegates.contains($0.name) }
+        }
         var specs: [ToolSpec] = [
             ToolSpec(
                 name: "post_message",
@@ -61,6 +75,13 @@ public enum ProjectTools {
                 inputSchema: Schema.object([:])
             ),
             ToolSpec(
+                name: "read_issue",
+                description: "Read a Linear or Jira issue: its title, status, assignee, labels and description. Works when the person connected the tracker in Settings.",
+                inputSchema: Schema.object([
+                    "issue": Schema.string("The issue's link or key, such as ENG-123 or https://linear.app/acme/issue/ENG-123."),
+                ], required: ["issue"])
+            ),
+            ToolSpec(
                 name: "read_thread",
                 description: "Read the latest messages of a thread.",
                 inputSchema: Schema.object([
@@ -80,15 +101,26 @@ public enum ProjectTools {
                         "title": Schema.string("Three to six words, leading with the verb of the goal, such as Fix Safari export button."),
                         "task": Schema.string("A complete brief: the goal, what you already know, where to look, and what done looks like. The thread sees nothing else of this chat."),
                         "model": Schema.string("Optional model for this thread, as a spec from the allowed list in your brief, such as codex:gpt-6.2-sol. Leave out to use the project default."),
+                        "issue": Schema.string("Optional Linear or Jira issue the thread works on, by key or link. Meshvy adds the issue's text to the brief and links the thread to it."),
                         "plan_first": Schema.boolean("Start the thread in plan mode: it explores, posts a plan for the person to approve, and changes nothing until they do. Leave out to follow the project setting; set true when the person asks to see a plan first or the change is large or risky."),
                     ], required: ["title", "task"])
                 ),
                 ToolSpec(
+                    name: "list_issues",
+                    description: "List open Linear or Jira issues: those assigned to the person, or those matching a query. Says which already have a thread.",
+                    inputSchema: Schema.object([
+                        "tracker": Schema.string("Only this tracker. Default: every connected one.", enum: IssueSource.allCases.map(\.rawValue)),
+                        "query": Schema.string("Words to look for in the title (Linear) or text (Jira). Leave out for the person's own open issues."),
+                        "limit": Schema.integer("How many per tracker, at most 50. Default 20."),
+                    ])
+                ),
+                ToolSpec(
                     name: "message_thread",
-                    description: "Send a follow-up or answer to a thread. A resolved thread is reopened.",
+                    description: "Send a follow-up or answer to a thread. A resolved thread is reopened. To move the thread to another model as well, for example when the person asks for it, give model: a model that can't pick up the old one's context gets Meshvy's handoff summary of the thread.",
                     inputSchema: Schema.object([
                         "thread_id": Schema.string("The thread's id."),
                         "text": Schema.string("The message."),
+                        "model": Schema.string("Optional: move the thread to this model before it reads the message, as a spec such as claude-code:claude-sonnet-5-6."),
                     ], required: ["thread_id", "text"])
                 ),
                 ToolSpec(
@@ -105,7 +137,7 @@ public enum ProjectTools {
                     ], required: ["project_id", "text"])
                 ),
             ]
-        case .thread:
+        case .thread, .delegate:
             specs += [
                 ToolSpec(
                     name: "update_checklist",
@@ -132,7 +164,7 @@ public enum ProjectTools {
                 ),
                 ToolSpec(
                     name: "open_pull_request",
-                    description: "Push your branch to GitHub and open a pull request for it, once the work is committed and ready for review. Meshvy shows it on your thread with its checks. If one is already open for your branch, the push updates it. Never force-pushes.",
+                    description: "Push your branch and open a pull request for it (a merge request when the repository is on GitLab), once the work is committed and ready for review. Meshvy shows it on your thread with its checks. If one is already open for your branch, the push updates it. Never force-pushes.",
                     inputSchema: Schema.object([
                         "title": Schema.string("The pull request's title, such as fix: login works again after a token refresh."),
                         "body": Schema.string("What changed and why, and how it was tested, in Markdown. Follow the repository's PR template if it has one."),
@@ -156,8 +188,25 @@ public enum ProjectTools {
                     ])
                 ),
                 ToolSpec(
+                    name: "delegate",
+                    description: "Hand a self-contained sub-task to another model, such as a cheaper one for mechanical work or a different lab's for a second opinion. It runs as a delegate thread in your folder, which the person can watch, and reports back to you, not the coordinator: its result arrives as a relay in a later turn. Delegates can't commit for you, open pull requests or delegate further. Avoid editing the files it is changing until it reports.",
+                    inputSchema: Schema.object([
+                        "task": Schema.string("A complete brief: the goal, the files involved, what to leave alone, and what to report back. The delegate sees nothing else of your thread."),
+                        "model": Schema.string("The model to run it on, as a spec from the list in your brief. Leave out to use the project's thread model."),
+                        "title": Schema.string("Three to six words, leading with the verb, such as Write tests for the parser."),
+                    ], required: ["task"])
+                ),
+                ToolSpec(
+                    name: "message_thread",
+                    description: "Send a follow-up or answer to one of your delegates.",
+                    inputSchema: Schema.object([
+                        "thread_id": Schema.string("The delegate's id."),
+                        "text": Schema.string("The message."),
+                    ], required: ["thread_id", "text"])
+                ),
+                ToolSpec(
                     name: "message_coordinator",
-                    description: "Message the coordinator, for example to ask for a separate thread. The person does not see it.",
+                    description: "Message the coordinator, for example to ask for a separate thread. The person does not see it. A delegate's message goes to the thread that delegated to it.",
                     inputSchema: Schema.object(["text": Schema.string("The message.")], required: ["text"])
                 ),
             ]

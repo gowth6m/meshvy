@@ -23,13 +23,18 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
     public var allowedThreadModels: [ModelChoice]
     /// Most threads that may run a turn at the same time.
     public var maxRunningThreads: Int
-    /// Whether API threads may run shell commands in their folder.
-    public var allowCommands: Bool
+    /// What threads may do without asking the person. A thread can be set
+    /// apart from this with `Conversation.permissionMode`.
+    public var permissionMode: PermissionMode
     /// Whether a turn stopped by a usage limit runs again once it resets.
     public var continueAfterLimits: Bool
     /// Whether this project's coordinator and other projects' may message
     /// each other. Both ends must allow it.
     public var crossProjectMessages: Bool
+    /// PR Watch: whether a thread is woken on its own when its pull
+    /// request's checks fail, a review or comment comes in, or it is merged
+    /// or closed on GitHub.
+    public var watchPullRequests: Bool
     /// Whether new threads start in plan mode: they read and explore, post
     /// a plan for the person to approve, and change nothing until then.
     public var planFirst: Bool
@@ -50,9 +55,10 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         threadModel: ModelChoice,
         allowedThreadModels: [ModelChoice] = [],
         maxRunningThreads: Int = 4,
-        allowCommands: Bool = true,
+        permissionMode: PermissionMode = .default,
         continueAfterLimits: Bool = true,
         crossProjectMessages: Bool = false,
+        watchPullRequests: Bool = true,
         planFirst: Bool = false,
         notifications: NotificationSettings = NotificationSettings()
     ) {
@@ -66,18 +72,22 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         self.threadModel = threadModel
         self.allowedThreadModels = allowedThreadModels
         self.maxRunningThreads = maxRunningThreads
-        self.allowCommands = allowCommands
+        self.permissionMode = permissionMode
         self.continueAfterLimits = continueAfterLimits
         self.crossProjectMessages = crossProjectMessages
+        self.watchPullRequests = watchPullRequests
         self.planFirst = planFirst
         self.notifications = notifications
     }
 
     private enum CodingKeys: String, CodingKey {
         case name, icon, goal, instructions, folders, contextFiles, coordinatorModel, threadModel
-        case allowedThreadModels, maxRunningThreads, allowCommands, continueAfterLimits, crossProjectMessages
-        case planFirst, notifications
+        case allowedThreadModels, maxRunningThreads, permissionMode, continueAfterLimits, crossProjectMessages
+        case planFirst, notifications, watchPullRequests
     }
+
+    /// Keys only read from projects saved by older versions.
+    private enum LegacyKeys: String, CodingKey { case allowCommands }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -92,9 +102,15 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         threadModel = c.value(.threadModel, or: coordinatorModel)
         allowedThreadModels = c.value(.allowedThreadModels, or: [])
         maxRunningThreads = c.value(.maxRunningThreads, or: 4)
-        allowCommands = c.value(.allowCommands, or: true)
+        // Before permission modes, threads ran with permissions bypassed
+        // unless commands were turned off. A saved project keeps doing what
+        // it did until the person picks a mode.
+        let old = try decoder.container(keyedBy: LegacyKeys.self)
+        let legacy: PermissionMode = old.value(.allowCommands, or: true) ? .fullAccess : .acceptEdits
+        permissionMode = c.value(.permissionMode, or: legacy)
         continueAfterLimits = c.value(.continueAfterLimits, or: true)
         crossProjectMessages = c.value(.crossProjectMessages, or: false)
+        watchPullRequests = c.value(.watchPullRequests, or: true)
         planFirst = c.value(.planFirst, or: false)
         notifications = c.value(.notifications, or: NotificationSettings())
     }
@@ -194,18 +210,22 @@ public struct Decision: Codable, Hashable, Sendable {
     /// Set on the card Meshvy itself puts up when a thread asks to merge a
     /// pull request: picking the first option merges it.
     public var merge: MergeAsk?
+    /// Set on the card Meshvy puts up when a thread wants a tool its
+    /// permission mode doesn't allow. The tool waits for the person's pick.
+    public var approval: ToolApproval?
     /// Set on a plan card: the plan a thread asks the person to approve, in
     /// Markdown. Picking the first option approves it and ends plan mode.
     public var plan: String?
 
     public init(question: String, options: [Option], recommended: Int, reason: String? = nil, chosen: Int? = nil,
-                merge: MergeAsk? = nil, plan: String? = nil) {
+                merge: MergeAsk? = nil, approval: ToolApproval? = nil, plan: String? = nil) {
         self.question = question
         self.options = options
         self.recommended = recommended
         self.reason = reason
         self.chosen = chosen
         self.merge = merge
+        self.approval = approval
         self.plan = plan
     }
 
@@ -237,6 +257,10 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         /// What a turn did with its tools ("Ran 3 commands, edited 2
         /// files"), shown folded above the turn's reply.
         case turnLog
+        /// The person moved the conversation to another model. `text` says
+        /// from what to what; `detail` holds the handoff summary the new
+        /// model is given, shown folded.
+        case modelSwitch
         /// The person compacted the conversation: `text` is the summary the
         /// next turn starts from, shown folded.
         case compacted
@@ -256,6 +280,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     /// For `.turnLog`: each tool call, in order, and how long the turn took.
     public var steps: [TurnStep]
     public var duration: TimeInterval?
+    /// For `.modelSwitch`: the handoff summary, when one was written.
+    public var detail: String?
     /// For `.turnLog`: what the turn changed in the thread's folder, so its
     /// diff can be opened later.
     public var changes: TurnChanges?
@@ -272,7 +298,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         attachments: [String] = [],
         steps: [TurnStep] = [],
         duration: TimeInterval? = nil,
-        changes: TurnChanges? = nil
+        changes: TurnChanges? = nil,
+        detail: String? = nil
     ) {
         self.id = id
         self.at = at
@@ -286,10 +313,11 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.steps = steps
         self.duration = duration
         self.changes = changes
+        self.detail = detail
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration, changes
+        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration, changes, detail
     }
 
     public init(from decoder: Decoder) throws {
@@ -305,6 +333,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         attachments = c.value(.attachments, or: [])
         steps = c.value(.steps, or: [])
         duration = c.optional(TimeInterval.self, .duration)
+        detail = c.optional(String.self, .detail)
         changes = c.optional(TurnChanges.self, .changes)
     }
 }
@@ -410,6 +439,21 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var usageByModel: [String: Usage]
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
+    /// The brief the thread was started with, kept so a model that takes
+    /// over the thread later can be told what it is for.
+    public var task: String?
+    /// For a delegate: the thread that handed it its sub-task. It reports
+    /// to that thread instead of the coordinator.
+    public var parentID: String?
+    /// Set when the person moved the conversation to a model that can't
+    /// pick up the old one's context: the model that had it. The next turn
+    /// starts with a handoff summary written from the chat, then clears it.
+    public var handoffFrom: ModelChoice?
+    /// This thread's own permission mode. Nil follows the project's.
+    public var permissionMode: PermissionMode?
+    /// Where each turn began, oldest first, so an earlier message can be
+    /// edited and the conversation (and its files) taken back to it.
+    public var checkpoints: [TurnCheckpoint]
     /// Plan mode: the thread may read and explore but change nothing until
     /// the person approves its plan.
     public var planning: Bool
@@ -417,6 +461,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// /compact, or the copied history after /fork. Cleared when a turn
     /// succeeds, by which time the model's own history holds it.
     public var carriedContext: String?
+    /// The Linear or Jira issue the thread was started from.
+    public var issue: IssueLink?
 
     public init(
         id: String,
@@ -433,8 +479,14 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         usage: Usage = Usage(),
         usageByModel: [String: Usage] = [:],
         pullRequests: [PullRequest] = [],
+        permissionMode: PermissionMode? = nil,
         carriedContext: String? = nil,
-        planning: Bool = false
+        checkpoints: [TurnCheckpoint] = [],
+        task: String? = nil,
+        parentID: String? = nil,
+        handoffFrom: ModelChoice? = nil,
+        planning: Bool = false,
+        issue: IssueLink? = nil
     ) {
         self.id = id
         self.title = title
@@ -450,15 +502,30 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.usage = usage
         self.usageByModel = usageByModel
         self.pullRequests = pullRequests
+        self.task = task
+        self.parentID = parentID
+        self.handoffFrom = handoffFrom
+        self.permissionMode = permissionMode
+        self.checkpoints = checkpoints
         self.carriedContext = carriedContext
         self.planning = planning
+        self.issue = issue
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
 
+    /// A thread another thread started with `delegate`.
+    public var isDelegate: Bool { parentID != nil }
+
     /// The open question the person has not answered, if any.
     public var pendingDecision: ChatMessage? {
         messages.last { $0.kind == .decision && $0.decision?.chosen == nil }
+    }
+
+    /// The tool waiting for the person's OK, if any.
+    public var pendingApproval: ChatMessage? {
+        guard let message = pendingDecision, message.decision?.approval != nil else { return nil }
+        return message
     }
 
     /// The last update type an agent gave.
@@ -468,9 +535,17 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     public var lastActivity: Date { messages.last?.at ?? createdAt }
 
+    /// The checkpoint of the turn that answered one of the person's messages.
+    public func checkpoint(for messageID: String) -> TurnCheckpoint? {
+        checkpoints.last { $0.messageIDs.contains(messageID) }
+    }
+
     /// Where this thread stands, given whether a turn is running now.
     public func state(running: Bool) -> ThreadState {
         if resolvedAt != nil { return .resolved }
+        // A tool waiting for the person's OK holds the turn open: it is
+        // running, but it can't go on without them.
+        if pendingDecision?.decision?.approval != nil { return .waitingOnYou }
         if running { return .working }
         if failed || pendingDecision != nil { return .waitingOnYou }
         switch lastUpdate {
@@ -482,7 +557,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext, planning
+        case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, permissionMode, carriedContext, checkpoints, planning
+        case issue
+        case task, parentID, handoffFrom
     }
 
     public init(from decoder: Decoder) throws {
@@ -501,8 +578,14 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         usage = c.value(.usage, or: Usage())
         usageByModel = c.value(.usageByModel, or: [:])
         pullRequests = c.value(.pullRequests, or: [])
+        task = c.optional(String.self, .task)
+        parentID = c.optional(String.self, .parentID)
+        handoffFrom = c.optional(ModelChoice.self, .handoffFrom)
+        permissionMode = c.optional(PermissionMode.self, .permissionMode)
+        checkpoints = c.value(.checkpoints, or: [])
         carriedContext = c.optional(String.self, .carriedContext)
         planning = c.value(.planning, or: false)
+        issue = c.optional(IssueLink.self, .issue)
     }
 }
 
@@ -542,6 +625,11 @@ public struct ProjectState: Codable, Hashable, Sendable {
     }
 
     public var isArchived: Bool { archivedAt != nil }
+
+    /// The mode a conversation runs in: its own, or else the project's.
+    public func permissionMode(for id: String) -> PermissionMode {
+        conversation(id)?.permissionMode ?? settings.permissionMode
+    }
 
     /// Every conversation's token use added up.
     public var usage: Usage { threads.reduce(coordinator.usage) { $0 + $1.usage } }

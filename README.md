@@ -123,6 +123,24 @@ Keys are kept in your login keychain; a key in the environment
 (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`)
 works too.
 
+## Other apps
+
+Meshvy is also an MCP server for other apps. Turn on **Settings ▸ Other
+apps ▸ Let other apps start threads**, then add Meshvy to Claude Code, Codex,
+Claude Desktop, Cursor or anything else that speaks MCP; the page shows the
+exact command or JSON to paste. For Claude Code:
+
+```sh
+claude mcp add --scope user meshvy -- /Applications/Meshvy.app/Contents/MacOS/Meshvy mcp --external
+```
+
+That app can then `list_projects`, `start_thread`, `thread_status`,
+`list_threads` and `message_thread`. Threads it starts are yours, like the
+ones you start from the Threads panel, with a note saying which app started
+them. It can't answer a thread's question or merge a pull request; those stay
+in the window. Meshvy has to be open. See
+[ADR 11](Docs/Architecture/0011-mcp-for-other-apps.md).
+
 ## Coming from 0.13
 
 The first launch turns each 0.13 workspace into a project, with its
@@ -222,8 +240,20 @@ Each thread works in its own worktree on a `meshvy/…` branch, so threads never
 trip over each other or your own checkout. When a thread's work is ready, it
 pushes that branch and opens a pull request, which shows on the thread with
 its checks. You merge it with the **Merge** button, or by picking Merge when
-the thread asks. Meshvy uses the GitHub CLI (`gh auth login`) with your own
-GitHub sign-in.
+the thread asks. Meshvy uses each host's own CLI with your own sign-in: the
+GitHub CLI (`gh auth login`) for GitHub, and the GitLab CLI
+(`glab auth login`) for gitlab.com or a self-hosted GitLab, where the thread
+opens a merge request instead. Which one is read from the repository's
+`origin`. Settings ▸ Connections shows where each stands.
+
+## Issues from Linear and Jira
+
+Connect Linear (a personal API key) or Jira (your site and an API token, or a
+Data Center personal access token) in Settings ▸ Connections. Then paste an
+issue link, or a key such as `ENG-123`, into a new thread and it starts with
+the issue's text, linked on the thread. Or ask the coordinator to "pick up my
+Linear issues": it lists your open issues and starts one thread per issue.
+Tokens stay in your keychain; Meshvy only reads issues.
 
 Meshvy never force-pushes, never pushes to your default branch, and never
 merges unless you say so.
