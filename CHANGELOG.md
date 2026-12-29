@@ -12,6 +12,13 @@
   ask through Meshvy; Codex, Antigravity and Grok Build can't ask from a
   headless run, so they run more restricted instead. New projects start on
   Auto-accept edits; existing projects keep Full access until you change it.
+- **Review a thread's changes and comment on them.** A turn that changed
+  files now shows its line counts and **Review changes**; the thread header
+  and its pull request card open the same diff. Switch between what this turn
+  changed, the whole branch, and what isn't committed yet. Hover a line and
+  press + to leave a comment, then **Send to thread**: the comments reach the
+  thread as one message from you, each with its file, line and code. Unsent
+  comments are kept if you close the diff.
 - **Slash commands in the message box.** Type `/` for a menu. `/fork` copies
   a thread into a new one that carries on from here (add words after it to
   send them as the fork's first message), while the original stays as it
