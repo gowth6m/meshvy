@@ -75,6 +75,39 @@ public struct ModelCatalog: Hashable, Sendable {
         failures[provider] = nil
     }
 
+    /// Replaces one ACP agent's models with the ones it reported, keeping
+    /// its default entry. `agent` is the custom agent's id for `.acp`.
+    public mutating func replaceACP(_ runtime: Runtime, agent: String? = nil, with offered: [(id: String, name: String)]) {
+        let prefix = agent.map { "\($0)/" }
+        func belongs(_ model: CatalogModel) -> Bool {
+            guard model.choice.runtime == runtime else { return false }
+            guard let prefix else { return true }
+            return model.choice.model.hasPrefix(prefix)
+        }
+        guard !offered.isEmpty else { return }
+        models.removeAll { belongs($0) && $0.choice.acpParts.model != nil }
+        for entry in offered {
+            let id = prefix.map { $0 + entry.id } ?? entry.id
+            let choice = ModelChoice(runtime: runtime, provider: .for(runtime, model: id), model: id)
+            if model(choice) == nil {
+                models.append(CatalogModel(choice: choice, name: entry.name))
+            }
+        }
+    }
+
+    /// Adds a default entry for each custom ACP agent, and drops entries for
+    /// agents that were removed.
+    public mutating func setCustomACPAgents(_ agents: [ACPAgent]) {
+        let ids = Set(agents.map(\.id))
+        models.removeAll { $0.choice.runtime == .acp && !ids.contains($0.choice.acpParts.agent) }
+        for agent in agents {
+            let choice = ModelChoice(runtime: .acp, provider: .guess(model: agent.id), model: agent.id)
+            if model(choice) == nil {
+                models.append(CatalogModel(choice: choice, name: "\(agent.name) (its default model)"))
+            }
+        }
+    }
+
     // MARK: Built in
 
     /// What each CLI offers out of the box (checked 2026-12-21: Codex's list at
@@ -91,6 +124,9 @@ public struct ModelCatalog: Hashable, Sendable {
                 contextLength: context
             )
         }
+        func acp(_ runtime: Runtime, _ model: String, _ name: String) -> CatalogModel {
+            CatalogModel(choice: ModelChoice(runtime: runtime, provider: .for(runtime, model: model), model: model), name: name)
+        }
         return [
             cli(.claudeCode, "claude-opus-5-5", "Claude Opus 5.5", 1_000_000),
             cli(.claudeCode, "claude-fable-5-2", "Claude Fable 5.2", 1_000_000),
@@ -105,6 +141,10 @@ public struct ModelCatalog: Hashable, Sendable {
             // xAI's own list, docs.x.ai, checked 2026-12-22.
             cli(.grokBuild, "grok-4.7", "Grok 4.7", 500_000),
             cli(.grokBuild, "grok-4.3", "Grok 4.3", 1_000_000),
+            // ACP agents run their own default until Meshvy has asked them
+            // for their list (`ACPRuntime.models`).
+            acp(.kiro, "default", "Kiro (its default model)"),
+            acp(.opencode, "default", "OpenCode (its default model)"),
             CatalogModel(choice: .api(.anthropic, "claude-opus-5-5"), name: "Claude Opus 5.5", contextLength: 1_000_000),
             CatalogModel(choice: .api(.anthropic, "claude-sonnet-5-5"), name: "Claude Sonnet 5.5", contextLength: 1_000_000),
             CatalogModel(choice: .api(.anthropic, "claude-haiku-5-5"), name: "Claude Haiku 5.5", contextLength: 200_000),
@@ -295,5 +335,31 @@ public struct CatalogFetcher: Sendable {
         } catch {
             return .failure(error)
         }
+    }
+}
+
+// MARK: - ACP agents
+
+extension CatalogFetcher {
+    /// Asks each installed ACP agent (Kiro, OpenCode, and the person's own)
+    /// for its models. Each one is started once with a throwaway session, so
+    /// this is run when the app opens, not on every refresh.
+    public func refreshACP(_ catalog: ModelCatalog, custom: [ACPAgent]) async -> ModelCatalog {
+        var catalog = catalog
+        catalog.setCustomACPAgents(custom)
+        var agents: [(Runtime, ACPAgent, String?)] = Runtime.allCases.compactMap { runtime in
+            ACPAgent.builtIn(for: runtime).map { (runtime, $0, nil) }
+        }
+        agents += custom.map { (.acp, $0, $0.id) }
+        await withTaskGroup(of: (Runtime, String?, [(id: String, name: String)]).self) { group in
+            for (runtime, agent, id) in agents {
+                guard let path = agent.locate() else { continue }
+                group.addTask { (runtime, id, await ACPRuntime.models(of: agent, executable: path)) }
+            }
+            for await (runtime, id, offered) in group {
+                catalog.replaceACP(runtime, agent: id, with: offered)
+            }
+        }
+        return catalog
     }
 }

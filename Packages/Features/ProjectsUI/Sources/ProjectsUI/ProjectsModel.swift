@@ -137,9 +137,14 @@ public final class ProjectsModel {
     public var startingThread = false
     /// Pull requests whose Merge is in flight, by URL.
     public private(set) var merging: Set<String> = []
-    public private(set) var catalog = ModelCatalog()
+    public internal(set) var catalog = ModelCatalog()
     public private(set) var refreshingCatalog = false
     public private(set) var installedRuntimes: Set<Runtime> = []
+    /// The ACP agents the person added in Settings ▸ Models. Every project's
+    /// runtimes read the same registry, so a new agent works straight away.
+    public internal(set) var customACPAgents: [ACPAgent] = ProjectsModel.savedACPAgents()
+    let acpRegistry = ACPAgentRegistry(ProjectsModel.savedACPAgents())
+    private var askedACPModels = false
     public var lastError: String?
 
     public let credentials: KeychainCredentials
@@ -219,7 +224,7 @@ public final class ProjectsModel {
     private func open(_ state: ProjectState) {
         let socket = ToolBridge.socketPath(project: state.id)
         let mcp = MCPLaunch(executable: executable, socket: socket)
-        let runtimes = StandardRuntimes(credentials: credentials, cli: CLIRuntimes.installed(mcp: mcp), mcp: mcp)
+        let runtimes = StandardRuntimes(credentials: credentials, cli: CLIRuntimes.installed(mcp: mcp), mcp: mcp, acpAgents: acpRegistry)
         let engine = ProjectEngine(
             state: state,
             runtimes: runtimes,
@@ -248,9 +253,15 @@ public final class ProjectsModel {
         guard !refreshingCatalog, !isDemo else { return }
         refreshingCatalog = true
         let fetcher = CatalogFetcher(credentials: credentials)
-        let current = catalog
+        var current = catalog
+        current.setCustomACPAgents(customACPAgents)
+        // ACP agents are started to ask for their models, so only once a launch.
+        let askACP = !askedACPModels
+        askedACPModels = true
+        let custom = customACPAgents
         Task {
-            let updated = await fetcher.refresh(current)
+            var updated = await fetcher.refresh(current)
+            if askACP { updated = await fetcher.refreshACP(updated, custom: custom) }
             self.catalog = updated
             self.refreshingCatalog = false
         }
@@ -262,6 +273,7 @@ public final class ProjectsModel {
     public func isAvailable(_ choice: ModelChoice) -> Bool {
         switch choice.runtime {
         case .api: return choice.provider == .local || credentials.apiKey(for: choice.provider) != nil
+        case .acp: return customACPAgents.first { $0.id == choice.acpParts.agent }?.locate() != nil
         default: return installedRuntimes.contains(choice.runtime)
         }
     }

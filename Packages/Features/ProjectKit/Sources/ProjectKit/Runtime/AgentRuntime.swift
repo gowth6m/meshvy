@@ -111,8 +111,8 @@ public enum RuntimeError: Error, Equatable, CustomStringConvertible {
     }
 }
 
-/// The runtimes Meshvy ships: the API runtime for every provider. The CLI
-/// runtimes plug in here next.
+/// The runtimes Meshvy ships: the API runtime for every provider, the
+/// vendor CLIs, and ACP agents.
 public struct StandardRuntimes: RuntimeFactory {
     public var credentials: CredentialSource
     public var transport: HTTPTransport
@@ -121,20 +121,37 @@ public struct StandardRuntimes: RuntimeFactory {
     /// When set, a CLI installed after the project opened (say, from
     /// Settings ▸ Accounts) is found on first use.
     public var mcp: MCPLaunch?
+    /// The ACP agents the person added, run as `acp:<id>/<model>`.
+    public var acpAgents: ACPAgentRegistry
 
     public init(
         credentials: CredentialSource,
         transport: HTTPTransport = URLSessionTransport(),
         cli: [Runtime: AgentRuntime] = [:],
-        mcp: MCPLaunch? = nil
+        mcp: MCPLaunch? = nil,
+        acpAgents: ACPAgentRegistry = ACPAgentRegistry()
     ) {
         self.credentials = credentials
         self.transport = transport
         self.cli = cli
         self.mcp = mcp
+        self.acpAgents = acpAgents
     }
 
     public func runtime(for choice: ModelChoice) throws -> AgentRuntime {
+        if choice.runtime == .acp {
+            let id = choice.acpParts.agent
+            guard let agent = acpAgents.agent(id) else {
+                throw RuntimeError.notAvailable("There is no ACP agent \"\(id)\". Add it in Settings ▸ Models.")
+            }
+            guard let path = agent.locate() else {
+                throw RuntimeError.notAvailable("\(agent.name)'s command \(agent.command) was not found on this Mac.")
+            }
+            guard let mcp else {
+                throw RuntimeError.notAvailable("\(agent.name) needs the project tools, which are not running.")
+            }
+            return ACPRuntime(agent: agent, executable: path, mcp: mcp)
+        }
         guard choice.runtime == .api else {
             guard let runtime = cli[choice.runtime] ?? mcp.flatMap({ CLIRuntimes.installed(mcp: $0)[choice.runtime] }) else {
                 throw RuntimeError.notAvailable("\(choice.runtime.displayName) is not set up on this Mac yet.")

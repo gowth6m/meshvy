@@ -12,6 +12,14 @@ public enum Runtime: String, Codable, CaseIterable, Hashable, Sendable {
     /// xAI's Grok Build CLI (`grok`), headless, on a SuperGrok or X Premium+
     /// sign-in.
     case grokBuild = "grok-build"
+    /// Amazon's Kiro CLI (`kiro-cli acp`), through the Agent Client Protocol.
+    case kiro
+    /// OpenCode (`opencode acp`), through the Agent Client Protocol. Its
+    /// models are `provider/model`, from whichever providers it is signed in to.
+    case opencode
+    /// Any other agent that speaks the Agent Client Protocol, added in
+    /// Settings ▸ Models. The model is `<agent id>` or `<agent id>/<model>`.
+    case acp
     /// Meshvy's own agent loop over a model API. Reaches every model in the
     /// catalog, and needs that provider's API key.
     case api
@@ -22,7 +30,18 @@ public enum Runtime: String, Codable, CaseIterable, Hashable, Sendable {
         case .codex: return "Codex"
         case .antigravity: return "Antigravity"
         case .grokBuild: return "Grok Build"
+        case .kiro: return "Kiro"
+        case .opencode: return "OpenCode"
+        case .acp: return "ACP agent"
         case .api: return "API"
+        }
+    }
+
+    /// Whether this runtime is driven over the Agent Client Protocol.
+    public var isACP: Bool {
+        switch self {
+        case .kiro, .opencode, .acp: return true
+        default: return false
         }
     }
 }
@@ -57,8 +76,29 @@ public enum Provider: String, Codable, CaseIterable, Hashable, Sendable {
         case .codex: return .openai
         case .antigravity: return .google
         case .grokBuild: return .xai
-        case .api: return nil
+        // Kiro's models are Anthropic's.
+        case .kiro: return .anthropic
+        case .opencode, .acp, .api: return nil
         }
+    }
+
+    /// The lab a model id most likely comes from, for an agent that serves
+    /// models from many (OpenCode, other ACP agents). Only used for labels and
+    /// colours; nothing is sent to this provider.
+    public static func guess(model: String) -> Provider {
+        let id = model.lowercased()
+        let name = id.split(separator: "/").last.map(String.init) ?? id
+        if id.hasPrefix("anthropic/") || name.contains("claude") { return .anthropic }
+        if id.hasPrefix("openai/") || name.hasPrefix("gpt") || name.hasPrefix("o3") || name.hasPrefix("o4") { return .openai }
+        if id.hasPrefix("google/") || name.contains("gemini") { return .google }
+        if id.hasPrefix("xai/") || name.contains("grok") { return .xai }
+        if id.hasPrefix("ollama/") || id.hasPrefix("lmstudio/") { return .local }
+        return .openrouter
+    }
+
+    /// The provider recorded for a model run by `runtime`.
+    public static func `for`(_ runtime: Runtime, model: String) -> Provider {
+        native(to: runtime) ?? guess(model: model)
     }
 }
 
@@ -96,6 +136,9 @@ public struct ModelChoice: Codable, Hashable, Sendable {
     ///     codex:gpt-6.2-sol
     ///     antigravity:gemini-4
     ///     grok-build:grok-4.7
+    ///     kiro:claude-sonnet-5-5
+    ///     opencode:anthropic/claude-sonnet-5-5
+    ///     acp:my-agent/some-model
     ///     openrouter:deepseek/deepseek-v4.1
     ///     anthropic:claude-sonnet-5-5
     public var spec: String {
@@ -105,7 +148,7 @@ public struct ModelChoice: Codable, Hashable, Sendable {
         }
     }
 
-    /// Parses `spec`. `agy`, `claude` and `grok` are accepted as short names, and an
+    /// Parses `spec`. `agy`, `claude`, `grok` and `kiro-cli` are accepted as short names, and an
     /// effort can follow after `@`: `codex:gpt-6.2-sol@high`.
     public init?(spec raw: String) {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -128,6 +171,12 @@ public struct ModelChoice: Codable, Hashable, Sendable {
             self.init(runtime: .antigravity, provider: .google, model: model, effort: effort)
         case "grok-build", "grok", "grokbuild":
             self.init(runtime: .grokBuild, provider: .xai, model: model, effort: effort)
+        case "kiro", "kiro-cli":
+            self.init(runtime: .kiro, provider: .anthropic, model: model, effort: effort)
+        case "opencode":
+            self.init(runtime: .opencode, provider: .guess(model: model), model: model, effort: effort)
+        case "acp":
+            self.init(runtime: .acp, provider: .guess(model: model), model: model, effort: effort)
         default:
             guard let provider = Provider(rawValue: head) else { return nil }
             self.init(runtime: .api, provider: provider, model: model, effort: effort)

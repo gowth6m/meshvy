@@ -27,6 +27,10 @@ struct ModelBadge: View {
 
     /// The catalog's name for a model, else its id made readable.
     static func name(_ model: ModelChoice) -> String {
+        // An ACP agent on its own default model.
+        if model.runtime.isACP, model.acpParts.model == nil {
+            return model.runtime == .acp ? "\(model.acpParts.agent) default" : "\(model.runtime.displayName) default"
+        }
         if let known = ModelCatalog.builtIn.first(where: { $0.choice.model == model.model }) {
             return known.name
         }

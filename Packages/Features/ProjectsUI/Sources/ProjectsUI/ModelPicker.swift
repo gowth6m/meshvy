@@ -64,11 +64,8 @@ struct ModelPicker: View {
         var order: [String] = []
         var byKey: [String: Group] = [:]
         for item in found {
-            let key = item.choice.runtime == .api ? "api-\(item.choice.provider.rawValue)" : item.choice.runtime.rawValue
+            let (key, title) = item.choice.group
             if byKey[key] == nil {
-                let title = item.choice.runtime == .api
-                    ? "\(item.choice.provider.displayName) API"
-                    : item.choice.runtime.displayName
                 byKey[key] = Group(id: key, title: title, models: [])
                 order.append(key)
             }
