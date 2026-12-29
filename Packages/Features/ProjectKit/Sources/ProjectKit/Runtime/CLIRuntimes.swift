@@ -28,6 +28,15 @@ struct CLITurn {
     var usage = Usage()
     var error: String?
     var finished = false
+    /// Limit windows reported so far, the latest for each kind.
+    var limits: [LimitWindow] = []
+
+    mutating func report(_ windows: [LimitWindow]) {
+        for window in windows {
+            limits.removeAll { $0.kind == window.kind }
+            limits.append(window)
+        }
+    }
 }
 
 /// The shared shape of the CLI runtimes: build argv, run it, read one
@@ -62,7 +71,8 @@ extension CLIRuntime {
             let detail = exit.stderr.trimmingCharacters(in: .whitespacesAndNewlines).suffix(600)
             throw RuntimeError.notAvailable("\(displayName) exited with status \(exit.status). \(detail)")
         }
-        return TurnResult(finalText: turn.lastText, usage: turn.usage, sessionID: turn.sessionID ?? context.sessionID)
+        return TurnResult(finalText: turn.lastText, usage: turn.usage, sessionID: turn.sessionID ?? context.sessionID,
+                          limits: turn.limits)
     }
 
     /// A CLI with no system prompt flag gets the brief with its first turn.
@@ -133,6 +143,8 @@ public struct ClaudeCodeRuntime: CLIRuntime {
                 }
             }
             if !text.isEmpty { turn.lastText = text.joined(separator: "\n") }
+        case "rate_limit_event":
+            if let window = LimitWindow.claude(event["rate_limit_info"]) { turn.report([window]) }
         case "result":
             turn.finished = true
             if let usage = event["usage"] {
@@ -182,6 +194,11 @@ public struct CodexRuntime: CLIRuntime {
     }
 
     static func read(_ event: JSONValue, into turn: inout CLITurn, activity: (RuntimeActivity) -> Void) {
+        // Not in `codex exec --json`'s documented events, but Codex's own
+        // protocol carries a snapshot this shape; read it wherever it shows.
+        if let snapshot = event["rate_limits"] ?? event["info"]?["rate_limits"] {
+            turn.report(LimitWindow.codex(snapshot))
+        }
         switch event["type"]?.string {
         case "thread.started":
             turn.sessionID = event["thread_id"]?.string
