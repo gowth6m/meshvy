@@ -112,6 +112,10 @@ jobs:
     # Only it and the modules under it build on Linux; the app needs macOS.
     runs-on: ubuntu-24.04
     container: swift:6.1-noble
+    defaults:
+      run:
+        # The container's default is sh, which has no pipefail.
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Build meshvy-serve
