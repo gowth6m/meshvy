@@ -76,6 +76,7 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/pull-request-$theme.png" --thread t-payments -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/turn-log-$theme.png" --thread t-payments --panel expanded -meshvy.theme "$theme" -meshvy.expandTurnLogs YES
+            "$BIN" --snapshot "$RUNNER_TEMP/composer-$theme.png" --thread t-payments --panel expanded -meshvy.theme "$theme" -meshvy.snapshotDraft "/"
             "$BIN" --snapshot "$RUNNER_TEMP/projects-$theme.png" --page projects -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/plugins-$theme.png" --page plugins -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/sidebar-closed-$theme.png" -meshvy.theme "$theme" --sidebar-closed
@@ -83,7 +84,7 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/panel-expanded-$theme.png" --panel expanded -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-$theme.png" --search "" -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-query-$theme.png" --search "api" -meshvy.theme "$theme"
-            for tab in appearance accounts models apps; do
+            for tab in appearance accounts models usage apps; do
               "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
             done
             "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -meshvy.theme "$theme"
