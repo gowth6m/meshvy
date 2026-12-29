@@ -137,6 +137,8 @@ public final class ProjectsModel {
     public var startingThread = false
     /// Pull requests whose Merge is in flight, by URL.
     public private(set) var merging: Set<String> = []
+    /// The thread changes shown in the diff sheet, if it is open.
+    public var diff: DiffRequest?
     public private(set) var catalog = ModelCatalog()
     public private(set) var refreshingCatalog = false
     public private(set) var installedRuntimes: Set<Runtime> = []
@@ -240,9 +242,19 @@ public final class ProjectsModel {
         }
         directory.add(engine, id: state.id)
         let directory = self.directory
-        Task { await engine.setDirectory(directory) }
+        let ledger = UsageLedger.beside(library)
+        Task {
+            await engine.setDirectory(directory)
+            await engine.setLedger(ledger)
+        }
         handle.listen()
         projects.append(handle)
+    }
+
+    /// Every project's turns, pooled, for Settings ▸ Usage. The demo makes
+    /// up its own.
+    public func usageEntries() -> [UsageEntry] {
+        isDemo ? Demo.usageEntries() : UsageLedger.beside(library).entries()
     }
 
     public func refreshCatalog() {
