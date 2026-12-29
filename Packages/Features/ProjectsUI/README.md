@@ -26,6 +26,7 @@ onto the main actor whenever it changes. Views never call the engine directly.
 - `ProjectView.swift` — one project: chat and Overview
 - `ChatView.swift` — a conversation, decision cards, the composer
 - `OverviewPane.swift` — threads grouped, and one thread
+- `ThreadTerminal.swift` — a thread's terminal drawer (⌘J), in its worktree
 - `ModelPicker.swift` — every model, searchable
 - `ProjectSheets.swift` — new project and project settings
 - `AppSettingsView.swift` — Meshvy ▸ Settings

@@ -20,7 +20,7 @@ import sys
 # Lower may not depend on higher. Equal rank only where ALLOWED_PEERS says so.
 TIERS = {
     0: ["MeshvyCore"],
-    1: ["ProcessKit", "DesignSystem"],
+    1: ["ProcessKit", "TerminalKit", "DesignSystem"],
     2: ["UpdateKit", "ProjectKit"],
     3: ["ProjectsUI"],
     4: ["Meshvy"],
@@ -33,7 +33,8 @@ ALLOWED_PEERS = {}
 
 # Modules that may contain SwiftUI/AppKit views. Anything else importing one of
 # these means business logic has reached for the UI.
-UI_MODULES = {"DesignSystem", "ProjectsUI", "Meshvy"}
+# TerminalKit holds the AppKit terminal view a thread's drawer shows.
+UI_MODULES = {"DesignSystem", "TerminalKit", "ProjectsUI", "Meshvy"}
 
 
 def dependencies(target):

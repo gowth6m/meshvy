@@ -482,6 +482,7 @@ struct ThreadView: View {
                     Text(thread.title).font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     StatusLabel(state: project.threadState(threadID))
                     Spacer()
+                    TerminalToggle(project: project, thread: thread)
                     Menu {
                         Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread") {
                             model.setResolved(threadID, thread.resolvedAt == nil, in: project)
@@ -514,7 +515,12 @@ struct ThreadView: View {
                         .padding(.horizontal, 14)
                         .padding(.top, 10)
                 }
-                ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
+                ThreadTerminalSplit(project: project, thread: thread) {
+                    ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyToggleTerminal)) { _ in
+                withAnimation(.easeOut(duration: 0.16)) { ThreadTerminals.shared.toggle(project: project.id, thread: threadID) }
             }
         }
     }

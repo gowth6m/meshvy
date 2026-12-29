@@ -10,7 +10,7 @@ import SwiftUI
 ///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
 ///     Meshvy --snapshot out.png [--thread ID] [--page projects|plugins]
 ///                                [--panel context|expanded|hidden] [--sidebar-closed]
-///                                [--search QUERY]
+///                                [--search QUERY] [--terminal]
 ///                                             the window, on the demo project
 ///     Meshvy --snapshot-settings out.png [--tab accounts]
 ///                                             Settings, on the demo accounts, on one page
@@ -65,7 +65,8 @@ enum DevTools {
             Snapshot.run(to: path, thread: value("--thread", in: arguments),
                          page: value("--page", in: arguments).flatMap(SidebarPage.init(rawValue:)) ?? .project,
                          panel: value("--panel", in: arguments),
-                         search: value("--search", in: arguments))
+                         search: value("--search", in: arguments),
+                         terminal: arguments.contains("--terminal"))
             return true
         }
         return false
@@ -141,10 +142,14 @@ enum MCPTest {
 @MainActor
 enum Snapshot {
     static func run(to path: String, thread: String?, page: SidebarPage = .project, panel: String? = nil,
-                    search: String? = nil) {
+                    search: String? = nil, terminal: Bool = false) {
         let model = AppModel.projects
         model.loadDemo(Demo.projects(), busy: Demo.busy, queued: Demo.queued)
         model.openThreadID = thread
+        if terminal, let thread, let project = model.selected {
+            ThreadTerminals.shared.demo = true
+            ThreadTerminals.shared.setOpen(true, project: project.id, thread: thread)
+        }
         model.page = page
         switch panel {
         case "context":

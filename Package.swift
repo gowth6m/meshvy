@@ -55,6 +55,11 @@ let package = Package(
     products: [
         .executable(name: "Meshvy", targets: ["Meshvy"])
     ],
+    dependencies: [
+        // The thread terminal drawer's emulator. Held below 1.99, which is a
+        // rewrite that needs tools 6.2 and pulls in more packages.
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", .upToNextMinor(from: "1.21.0")),
+    ],
     targets: [
 
         // MARK: - Foundation
@@ -66,6 +71,8 @@ let package = Package(
         // One subsystem of the machine each. They know nothing about features.
 
         .meshvy("ProcessKit", tier: "Platform"),
+        .meshvy("TerminalKit", tier: "Platform",
+                deps: [.product(name: "SwiftTerm", package: "SwiftTerm")]),
 
         // MARK: - Design system
         // Shared visual vocabulary: the palette, type, the mark, sheet chrome.
@@ -88,7 +95,7 @@ let package = Package(
         // threads, the model picker, settings.
 
         .meshvy("ProjectsUI", tier: "Features",
-                deps: ["ProjectKit", "DesignSystem", "UpdateKit"]),
+                deps: ["ProjectKit", "DesignSystem", "UpdateKit", "TerminalKit"]),
 
         // MARK: - App
         // Entry point, menus, `Meshvy mcp`, and the --mcptest/--snapshot
