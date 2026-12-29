@@ -481,6 +481,23 @@ struct ThreadView: View {
                     .help("All threads")
                     Text(thread.title).font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     StatusLabel(state: project.threadState(threadID))
+                    if let parentID = thread.parentID {
+                        // A delegate: one click back to the thread it works for.
+                        Button {
+                            model.openThreadID = parentID
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.turn.up.left").font(Theme.ui(9.5, .semibold))
+                                Text("Delegate of \(project.conversation(parentID)?.title ?? "a thread")")
+                                    .font(Theme.ui(11, .medium)).lineLimit(1)
+                            }
+                            .foregroundStyle(Theme.textSecondary)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                        .help("Open the thread that delegated this")
+                    }
                     Spacer()
                     Menu {
                         Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread") {
