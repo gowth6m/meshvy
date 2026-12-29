@@ -12,6 +12,19 @@
   ask through Meshvy; Codex, Antigravity and Grok Build can't ask from a
   headless run, so they run more restricted instead. New projects start on
   Auto-accept edits; existing projects keep Full access until you change it.
+- **Other apps can start threads.** Meshvy is now an MCP server for apps
+  such as Claude Code, Claude Desktop and Cursor: turn on Settings ▸ Other
+  apps, paste the command or JSON it shows, and that app can list your
+  projects, start a thread, message it and read its status. Off by default.
+- **Plan mode for threads.** A thread in plan mode reads and explores, then
+  posts its plan as a card with Approve and Change. It can't edit files, run
+  commands that change things, commit or open a pull request until you
+  approve. Turn it on for every new thread in Project settings (New threads
+  plan first), tick Plan first when you start a thread yourself, or let the
+  coordinator ask for it on large or risky work. Claude Code, Antigravity and
+  Codex run in their own plan or read-only modes while planning; Grok Build
+  and API models get read-only tools. Writing back to the thread, or Change,
+  asks for a new plan; the Plan mode chip in the thread's header turns it off.
 - **Review a thread's changes and comment on them.** A turn that changed
   files now shows its line counts and **Review changes**; the thread header
   and its pull request card open the same diff. Switch between what this turn

@@ -146,7 +146,42 @@ public enum Demo {
                             additions: 86, deletions: 41),
             ]
         )
-        project.threads = [payments, audit, api, coupons]
+        let sessionsPlan = """
+            Sessions live in the API's memory today, so a deploy signs everyone out and the two API instances don't share carts.
+
+            **Steps**
+            1. Add a `SessionStore` protocol with the current in-memory store behind it.
+            2. Add `RedisSessionStore` using the `REDIS_URL` the app already reads for rate limits.
+            3. Switch to Redis behind `redis_sessions`, off by default.
+            4. Tests for expiry and for a session read from the other instance.
+
+            **Files:** `src/session/store.ts`, `src/session/redis.ts`, `src/app.ts`, `test/session.test.ts`
+
+            **Check:** run the API twice locally against one Redis and keep a cart across both.
+            """
+        let sessions = Conversation(
+            id: "t-sessions",
+            title: "Move sessions to Redis",
+            model: opus,
+            createdAt: ago(20),
+            messages: [
+                ChatMessage(at: ago(20), author: .person, text: "Move API sessions to Redis so deploys stop signing people out. Show me the plan first."),
+                ChatMessage(at: ago(16), author: Author(kind: .thread, threadID: "t-sessions", model: opus),
+                            kind: .decision, text: "Move API sessions to Redis behind a flag", update: .needsYou,
+                            decision: Decision(
+                                question: "Move API sessions to Redis behind a flag",
+                                options: [
+                                    .init(label: "Approve", consequence: "Ends plan mode, and the thread starts the work as planned."),
+                                    .init(label: "Change", consequence: "The thread keeps planning. Tell it what to change in the message box."),
+                                ],
+                                recommended: 0,
+                                plan: sessionsPlan
+                            )),
+            ],
+            usage: Usage(inputTokens: 9_000, outputTokens: 7_400, cacheReadTokens: 1_200_000),
+            planning: true
+        )
+        project.threads = [payments, audit, sessions, api, coupons]
         project.coordinator.usage = Usage(inputTokens: 22_000, outputTokens: 51_000, cacheWriteTokens: 640_000, cacheReadTokens: 17_800_000)
         project.coordinator.messages = [
             ChatMessage(at: ago(50), author: .person, text: "Can we get Apple Pay into checkout, check the flow for accessibility, and look at why the cart is slow?"),

@@ -3,23 +3,41 @@ import Foundation
 /// `meshvy mcp`: a stdio MCP server that offers the project tools to a CLI
 /// agent and forwards every call to the app over `ToolBridge`.
 ///
+/// `meshvy mcp --external` is the same server for other apps: it offers
+/// `ExternalAPI`'s tools (list projects, start a thread, read its status)
+/// and forwards to the app-wide socket instead of one project's.
+///
 /// MCP over stdio is newline-delimited JSON-RPC 2.0. Only what a client needs
 /// for tools is answered: initialize, ping, tools/list and tools/call.
 public struct MCPServer {
     public var socket: String
     public var conversation: String
     public var role: ProjectTools.Role
+    /// Serving other apps (`ExternalAPI`) rather than a project's agent.
+    public var external: Bool
     /// Answers a call; the bridge by default, replaceable in tests.
     public var call: (ToolBridge.Request) -> ToolOutput
+    /// The calling app's name from `initialize`, which external calls carry
+    /// so the chat can say where a thread came from.
+    private let client = ClientName()
 
     public init(socket: String, conversation: String, role: ProjectTools.Role) {
         self.socket = socket
         self.conversation = conversation
         self.role = role
+        self.external = false
         self.call = { request in
             let wait = request.name == Self.permissionTool ? TimeInterval(Self.approvalTimeout) : 3600
             return ToolBridge.call(socket: socket, request, timeout: wait)
         }
+    }
+
+    /// The server other apps start, on the app-wide socket.
+    public static func external(socket: String = ExternalAPI.socketPath()) -> MCPServer {
+        var server = MCPServer(socket: socket, conversation: ExternalAPI.conversationPrefix, role: .thread)
+        server.external = true
+        server.call = { ToolBridge.call(socket: socket, $0, unreachable: ExternalAPI.unreachable) }
+        return server
     }
 
     /// The tool Claude Code hands its permission prompts to
@@ -40,17 +58,26 @@ public struct MCPServer {
         ], required: ["tool_name"])
     )
 
-    /// Parses `mcp --socket PATH --conversation ID --role coordinator|thread`.
+    /// Parses `mcp --socket PATH --conversation ID --role coordinator|thread`,
+    /// or `mcp --external [--socket PATH]`.
     public init?(arguments: [String]) {
         func value(_ flag: String) -> String? {
             guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
             return arguments[index + 1]
         }
-        guard arguments.contains("mcp"), let socket = value("--socket"), let conversation = value("--conversation") else {
+        guard arguments.contains("mcp") else { return nil }
+        if arguments.contains("--external") {
+            self = .external(socket: value("--socket") ?? ExternalAPI.socketPath())
+            return
+        }
+        guard let socket = value("--socket"), let conversation = value("--conversation") else {
             return nil
         }
         self.init(socket: socket, conversation: conversation, role: value("--role") == "coordinator" ? .coordinator : .thread)
     }
+
+    /// The arguments other apps start `Meshvy` with.
+    public static let externalArguments = ["mcp", "--external"]
 
     /// The arguments `meshvy` is started with for this conversation.
     public static func arguments(socket: String, conversation: String, coordinator: Bool) -> [String] {
@@ -73,16 +100,21 @@ public struct MCPServer {
         let result: JSONValue
         switch method {
         case "initialize":
+            client.value = message["params"]?["clientInfo"]?["title"]?.string
+                ?? message["params"]?["clientInfo"]?["name"]?.string
             result = [
                 "protocolVersion": message["params"]?["protocolVersion"] ?? "2025-06-18",
                 "capabilities": ["tools": [:]],
                 "serverInfo": ["name": "meshvy", "version": "1"],
-                "instructions": "Meshvy's project tools: the only way to reach the person, the coordinator and other threads.",
+                "instructions": external
+                    ? .string(ExternalAPI.instructions)
+                    : "Meshvy's project tools: the only way to reach the person, the coordinator and other threads.",
             ]
         case "ping":
             result = [:]
         case "tools/list":
-            result = ["tools": .array((ProjectTools.specs(for: role) + [Self.permissionSpec]).map {
+            let specs = external ? ExternalAPI.specs : ProjectTools.specs(for: role) + [Self.permissionSpec]
+            result = ["tools": .array(specs.map {
                 ["name": .string($0.name), "description": .string($0.description), "inputSchema": $0.inputSchema]
             })]
         case "tools/call":
@@ -90,7 +122,7 @@ public struct MCPServer {
                 return Self.error(id, code: -32602, "tools/call needs a name")
             }
             let output = call(ToolBridge.Request(
-                conversation: conversation,
+                conversation: external ? ExternalAPI.conversationPrefix + (client.value ?? "") : conversation,
                 name: name,
                 input: message["params"]?["arguments"] ?? [:]
             ))
@@ -106,4 +138,9 @@ public struct MCPServer {
             "jsonrpc": "2.0", "id": id, "error": ["code": .number(Double(code)), "message": .string(message)],
         ]).jsonText
     }
+}
+
+/// Remembered across lines of one session; the server itself is a value.
+private final class ClientName: @unchecked Sendable {
+    var value: String?
 }

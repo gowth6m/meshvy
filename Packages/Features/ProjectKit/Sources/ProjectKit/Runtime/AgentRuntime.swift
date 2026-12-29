@@ -18,6 +18,8 @@ public struct TurnContext: Sendable {
     public var conversationID: String
     /// What the turn may do without asking the person.
     public var permissionMode: PermissionMode
+    /// Plan mode: the turn may read and explore but not change anything.
+    public var planning: Bool
 
     public init(
         system: String,
@@ -28,7 +30,8 @@ public struct TurnContext: Sendable {
         sessionID: String? = nil,
         folder: String? = nil,
         conversationID: String = Conversation.coordinatorID,
-        permissionMode: PermissionMode = .fullAccess
+        permissionMode: PermissionMode = .fullAccess,
+        planning: Bool = false
     ) {
         self.system = system
         self.history = history
@@ -39,6 +42,7 @@ public struct TurnContext: Sendable {
         self.folder = folder
         self.conversationID = conversationID
         self.permissionMode = permissionMode
+        self.planning = planning
     }
 
     public var isCoordinator: Bool { conversationID == Conversation.coordinatorID }

@@ -828,7 +828,7 @@ struct DecisionCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
                         if let model = message.author.model { ModelBadge(model: model) }
-                        Text(label(decision))
+                        Text(Self.status(decision))
                             .font(Theme.ui(10, .semibold))
                             .foregroundStyle(decision.chosen == nil ? Theme.needsYou : Theme.textTertiary)
                     }
@@ -839,6 +839,9 @@ struct DecisionCard: View {
                             Text("The turn ended before this was answered, so it didn't run.")
                                 .font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                         }
+                    }
+                    if let plan = decision.plan {
+                        PlanBody(plan: plan, folded: decision.chosen != nil)
                     }
                     ForEach(Array(decision.options.enumerated()), id: \.offset) { index, option in
                         OptionButton(
@@ -860,10 +863,46 @@ struct DecisionCard: View {
         }
     }
 
-    private func label(_ decision: Decision) -> String {
+    static func status(_ decision: Decision) -> String {
         if decision.approval?.expired == true { return "APPROVAL EXPIRED" }
         if decision.approval != nil { return decision.chosen == nil ? "WAITING FOR YOUR OK" : "ANSWERED" }
-        return decision.chosen == nil ? "NEEDS YOUR CHOICE" : "ANSWERED"
+        guard decision.isPlan else { return decision.chosen == nil ? "NEEDS YOUR CHOICE" : "ANSWERED" }
+        switch decision.chosen {
+        case nil: return "PLAN · NEEDS YOUR APPROVAL"
+        case 0: return "PLAN · APPROVED"
+        default: return "PLAN · CHANGES ASKED"
+        }
+    }
+}
+
+/// The plan a thread put on its card, in Markdown. Once answered it folds,
+/// with a button to read it again.
+private struct PlanBody: View {
+    var plan: String
+    var folded: Bool
+    @State private var open = false
+
+    var body: some View {
+        if folded && !open {
+            Button {
+                open = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right").font(Theme.ui(9, .semibold))
+                    Text("Show the plan").font(Theme.ui(11.5))
+                }
+                .foregroundStyle(Theme.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+        } else {
+            MarkdownText(text: plan)
+                .foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 0.5))
+        }
     }
 }
 
