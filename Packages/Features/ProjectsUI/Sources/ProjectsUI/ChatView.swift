@@ -604,6 +604,13 @@ private struct PersonBubble: View {
             }
         }
         .onHover { hovering = $0 }
+        .onAppear {
+            // `-meshvy.editMessage <id>` opens that message for editing, for snapshots.
+            if !queued, UserDefaults.standard.string(forKey: "meshvy.editMessage") == message.id {
+                draft = message.text
+                editing = true
+            }
+        }
     }
 }
 
