@@ -4,7 +4,7 @@ import Testing
 @testable import ProjectKit
 import ProcessKit
 
-@Suite("Project actions (meshvy.json)")
+@Suite("Project actions (meshvy.json)", .timeLimit(.minutes(1)))
 struct ActionsTests {
     static let claude = ModelChoice.api(.anthropic, "claude-opus-5-5")
 
@@ -126,12 +126,12 @@ struct ActionsTests {
         #expect(runner.run(second.id)?.output.hasPrefix("up") == true)
         // What the command started is stopped too, not left running.
         try await Task.sleep(nanoseconds: 300_000_000)
-        #expect(!Shell.run("/bin/sh", ["-c", "ps ax -o command | grep -v grep | grep -q 'sleep 37'"], cwd: nil).ok)
+        #expect(!(await Shell.runAsync("/bin/sh", ["-c", "ps ax -o command | grep -v grep | grep -q 'sleep 37'"], cwd: nil).ok))
     }
 
     @Test("a new worktree runs its setup before the thread's first turn")
     func setup() async throws {
-        let repo = try Self.repository(file: #"{"setup": ["echo ready > setup.txt", "test -n \"$MESHVY_REPOSITORY\" && echo \"$MESHVY_REPOSITORY\" > source.txt"], "test": "true"}"#)
+        let repo = try await Self.repository(file: #"{"setup": ["echo ready > setup.txt", "test -n \"$MESHVY_REPOSITORY\" && echo \"$MESHVY_REPOSITORY\" > source.txt"], "test": "true"}"#)
         let sawSetup = Counter()
         let root = temporaryFolder() + "/threads"
         let thread = ScriptedClient { request in
@@ -157,7 +157,7 @@ struct ActionsTests {
 
     @Test("a failed setup tells the thread, which starts anyway")
     func failedSetup() async throws {
-        let repo = try Self.repository(file: #"{"setup": ["echo missing-tool; exit 7", "echo never > never.txt"]}"#)
+        let repo = try await Self.repository(file: #"{"setup": ["echo missing-tool; exit 7", "echo never > never.txt"]}"#)
         let thread = ScriptedClient { _ in .assistant("") }
         let engine = Self.engine(repo: repo, thread: thread)
         let id = try await engine.personStartsThread("Fix the footer")
@@ -173,7 +173,7 @@ struct ActionsTests {
 
     @Test("an action the person runs leaves a note in the thread")
     func runActionNote() async throws {
-        let repo = try Self.repository(file: #"{"lint": "echo clean"}"#)
+        let repo = try await Self.repository(file: #"{"lint": "echo clean"}"#)
         let engine = Self.engine(repo: repo, thread: ScriptedClient { _ in .assistant("") })
         let id = try await engine.personStartsThread("Tidy up")
         await engine.waitUntilIdle()
@@ -186,12 +186,14 @@ struct ActionsTests {
 
     // MARK: - Helpers
 
-    static func repository(file: String) throws -> String {
+    // Shell.runAsync, never the blocking Shell.run: tests run in parallel,
+    // and blocking calls inside Swift concurrency can deadlock on macOS.
+    static func repository(file: String) async throws -> String {
         let repo = temporaryFolder()
         try file.write(toFile: repo + "/meshvy.json", atomically: true, encoding: .utf8)
         for arguments in [["init", "-q", "-b", "main"], ["add", "."],
                           ["-c", "user.email=a@b", "-c", "user.name=a", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "start"]] {
-            let result = Shell.git(["-C", repo] + arguments, cwd: nil, timeout: 20)
+            let result = await Shell.runAsync(Shell.gitPath, ["-C", repo] + arguments, cwd: nil, timeout: 20)
             guard result.ok else { throw ActionsFileError(message: result.stderr) }
         }
         return repo
