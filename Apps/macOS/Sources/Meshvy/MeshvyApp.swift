@@ -127,6 +127,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // Dev servers started from a thread's Run button live in their own
+        // process groups, so they would outlive the app.
+        ActionRunner.stopEverything()
+    }
 }
 
 /// Opens the bundled uninstaller in Terminal, where its questions about

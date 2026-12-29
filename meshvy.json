@@ -1,0 +1,9 @@
+{
+  "setup": ["swift package resolve"],
+  "test": "swift test",
+  "build": "swift build",
+  "run": "swift run Meshvy",
+  "actions": [
+    { "name": "Architecture", "command": "python3 Tools/check-architecture.py", "icon": "square.stack.3d.up" }
+  ]
+}
