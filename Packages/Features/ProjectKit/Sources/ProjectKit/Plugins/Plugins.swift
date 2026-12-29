@@ -25,7 +25,7 @@ public enum Plugins {
         func pick(_ names: [String]) -> [String] { names.filter(all.contains) }
         let conversation = pick(["post_message", "request_decision", "no_reply_needed", "update_checklist", "rename_thread"])
         let memory = pick(["memory_list", "memory_read", "memory_write"])
-        let threads = pick(["start_thread", "list_threads", "read_thread", "message_thread", "message_coordinator", "resolve_thread"])
+        let threads = pick(["start_thread", "list_threads", "read_thread", "message_thread", "delegate", "message_coordinator", "resolve_thread"])
         let projects = pick(["list_projects", "message_project"])
         let pullRequests = pick(["open_pull_request", "pull_request_status", "merge_pull_request"])
         let grouped = Set(conversation + memory + threads + projects + pullRequests)

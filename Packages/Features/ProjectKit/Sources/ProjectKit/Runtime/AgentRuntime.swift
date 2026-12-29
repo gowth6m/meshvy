@@ -17,6 +17,8 @@ public struct TurnContext: Sendable {
     /// The conversation, so a CLI's project tools reach the right one.
     public var conversationID: String
     public var allowCommands: Bool
+    /// A delegate thread, which gets fewer project tools.
+    public var isDelegate: Bool
 
     public init(
         system: String,
@@ -27,7 +29,8 @@ public struct TurnContext: Sendable {
         sessionID: String? = nil,
         folder: String? = nil,
         conversationID: String = Conversation.coordinatorID,
-        allowCommands: Bool = true
+        allowCommands: Bool = true,
+        isDelegate: Bool = false
     ) {
         self.system = system
         self.history = history
@@ -38,6 +41,7 @@ public struct TurnContext: Sendable {
         self.folder = folder
         self.conversationID = conversationID
         self.allowCommands = allowCommands
+        self.isDelegate = isDelegate
     }
 
     public var isCoordinator: Bool { conversationID == Conversation.coordinatorID }

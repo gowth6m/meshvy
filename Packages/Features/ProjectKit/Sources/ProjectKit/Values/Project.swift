@@ -225,6 +225,10 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         /// What a turn did with its tools ("Ran 3 commands, edited 2
         /// files"), shown folded above the turn's reply.
         case turnLog
+        /// The person moved the conversation to another model. `text` says
+        /// from what to what; `detail` holds the handoff summary the new
+        /// model is given, shown folded.
+        case modelSwitch
     }
 
     public var id: String
@@ -241,6 +245,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     /// For `.turnLog`: each tool call, in order, and how long the turn took.
     public var steps: [TurnStep]
     public var duration: TimeInterval?
+    /// For `.modelSwitch`: the handoff summary, when one was written.
+    public var detail: String?
 
     public init(
         id: String = Identifier.make("m"),
@@ -253,7 +259,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         threadID: String? = nil,
         attachments: [String] = [],
         steps: [TurnStep] = [],
-        duration: TimeInterval? = nil
+        duration: TimeInterval? = nil,
+        detail: String? = nil
     ) {
         self.id = id
         self.at = at
@@ -266,10 +273,11 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.attachments = attachments
         self.steps = steps
         self.duration = duration
+        self.detail = detail
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration
+        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration, detail
     }
 
     public init(from decoder: Decoder) throws {
@@ -285,6 +293,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         attachments = c.value(.attachments, or: [])
         steps = c.value(.steps, or: [])
         duration = c.optional(TimeInterval.self, .duration)
+        detail = c.optional(String.self, .detail)
     }
 }
 
@@ -386,6 +395,16 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var usage: Usage
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
+    /// The brief the thread was started with, kept so a model that takes
+    /// over the thread later can be told what it is for.
+    public var task: String?
+    /// For a delegate: the thread that handed it its sub-task. It reports
+    /// to that thread instead of the coordinator.
+    public var parentID: String?
+    /// Set when the person moved the conversation to a model that can't
+    /// pick up the old one's context: the model that had it. The next turn
+    /// starts with a handoff summary written from the chat, then clears it.
+    public var handoffFrom: ModelChoice?
 
     public init(
         id: String,
@@ -400,7 +419,10 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt: Date? = nil,
         failed: Bool = false,
         usage: Usage = Usage(),
-        pullRequests: [PullRequest] = []
+        pullRequests: [PullRequest] = [],
+        task: String? = nil,
+        parentID: String? = nil,
+        handoffFrom: ModelChoice? = nil
     ) {
         self.id = id
         self.title = title
@@ -415,9 +437,15 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.failed = failed
         self.usage = usage
         self.pullRequests = pullRequests
+        self.task = task
+        self.parentID = parentID
+        self.handoffFrom = handoffFrom
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
+
+    /// A thread another thread started with `delegate`.
+    public var isDelegate: Bool { parentID != nil }
 
     /// The open question the person has not answered, if any.
     public var pendingDecision: ChatMessage? {
@@ -446,6 +474,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
         case checklist, folder, resolvedAt, failed, usage, pullRequests
+        case task, parentID, handoffFrom
     }
 
     public init(from decoder: Decoder) throws {
@@ -463,6 +492,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         failed = c.value(.failed, or: false)
         usage = c.value(.usage, or: Usage())
         pullRequests = c.value(.pullRequests, or: [])
+        task = c.optional(String.self, .task)
+        parentID = c.optional(String.self, .parentID)
+        handoffFrom = c.optional(ModelChoice.self, .handoffFrom)
     }
 }
 

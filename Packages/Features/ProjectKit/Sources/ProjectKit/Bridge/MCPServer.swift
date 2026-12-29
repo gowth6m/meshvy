@@ -19,7 +19,7 @@ public struct MCPServer {
         self.call = { ToolBridge.call(socket: socket, $0) }
     }
 
-    /// Parses `mcp --socket PATH --conversation ID --role coordinator|thread`.
+    /// Parses `mcp --socket PATH --conversation ID --role coordinator|thread|delegate`.
     public init?(arguments: [String]) {
         func value(_ flag: String) -> String? {
             guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
@@ -28,12 +28,18 @@ public struct MCPServer {
         guard arguments.contains("mcp"), let socket = value("--socket"), let conversation = value("--conversation") else {
             return nil
         }
-        self.init(socket: socket, conversation: conversation, role: value("--role") == "coordinator" ? .coordinator : .thread)
+        let role: ProjectTools.Role
+        switch value("--role") {
+        case "coordinator": role = .coordinator
+        case "delegate": role = .delegate
+        default: role = .thread
+        }
+        self.init(socket: socket, conversation: conversation, role: role)
     }
 
     /// The arguments `meshvy` is started with for this conversation.
-    public static func arguments(socket: String, conversation: String, coordinator: Bool) -> [String] {
-        ["mcp", "--socket", socket, "--conversation", conversation, "--role", coordinator ? "coordinator" : "thread"]
+    public static func arguments(socket: String, conversation: String, coordinator: Bool, delegate: Bool = false) -> [String] {
+        ["mcp", "--socket", socket, "--conversation", conversation, "--role", coordinator ? "coordinator" : delegate ? "delegate" : "thread"]
     }
 
     /// Serves stdin until it closes.

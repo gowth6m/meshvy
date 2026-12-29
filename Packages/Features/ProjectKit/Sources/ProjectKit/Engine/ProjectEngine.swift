@@ -208,7 +208,7 @@ public actor ProjectEngine {
         let id = Identifier.make("t")
         let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
-        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder))
+        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder, task: task))
         state.update(Conversation.coordinatorID) {
             $0.messages.append(ChatMessage(at: now, author: .person, kind: .threadStarted, text: title, threadID: id))
         }
@@ -363,6 +363,9 @@ public actor ProjectEngine {
         if !settings.continueAfterLimits {
             for id in Array(resumes.keys) { cancelResume(id) }
         }
+        // The coordinator's model changes like a thread's, with a handoff
+        // when its context can't move across.
+        setModel(settings.coordinatorModel, for: Conversation.coordinatorID)
         state.settings = settings
         state.coordinator.model = settings.coordinatorModel
         state.coordinator.title = settings.name
@@ -455,18 +458,62 @@ public actor ProjectEngine {
         resumesAt[id] = nil
     }
 
-    /// Changes the model a thread runs on from its next turn.
+    /// Moves a conversation to another model from its next turn. A turn
+    /// that is running finishes on the old model.
+    ///
+    /// Within one runtime and provider the session or transcript carries
+    /// over, so the new model remembers everything. Across them it can't: a
+    /// different runtime can't resume another's session or replay another
+    /// provider's tool calls. Then the old context is dropped and the next
+    /// turn opens with a handoff summary written from the chat.
     public func setModel(_ model: ModelChoice, for id: String) {
+        guard let conversation = state.conversation(id), conversation.model != model else { return }
+        let old = conversation.model
+        let loses = Handoff.losesContext(from: old, to: model)
+        let hasContext = running[id] != nil || !conversation.transcript.isEmpty
+            || conversation.runtimeSessionID != nil || conversation.handoffFrom != nil
+            || conversation.messages.contains { $0.author.kind != .person }
         state.update(id) {
-            if $0.model.runtime != model.runtime || $0.model.provider != model.provider {
-                // A different runtime can't resume another's session or read
-                // another provider's history format.
+            if loses {
+                $0.task = $0.task ?? Handoff.firstTask(in: $0)
+                if hasContext { $0.handoffFrom = $0.handoffFrom ?? old }
                 $0.runtimeSessionID = nil
+                $0.transcript = []
             }
             $0.model = model
         }
+        let how: String
+        if !hasContext {
+            how = ""
+        } else if loses {
+            how = " Its context can't move across, so its next turn starts with a summary of this \(id == Conversation.coordinatorID ? "chat" : "thread")."
+        } else {
+            how = " It keeps the conversation so far."
+        }
+        let now = clock()
+        state.update(id) {
+            $0.messages.append(ChatMessage(at: now, author: .system, kind: .modelSwitch,
+                                           text: "Switched from \(old.label) to \(model.label).\(how)"))
+        }
         save()
         changed(id)
+    }
+
+    /// The handoff wake for a conversation's next turn, when it moved to a
+    /// model that lost the old context. Clears the mark, and shows the
+    /// summary under the switch note so the person can read what was handed
+    /// over.
+    private func takeHandoff(_ id: String) -> Wake? {
+        guard let conversation = state.conversation(id), let from = conversation.handoffFrom else { return nil }
+        let parentTitle = conversation.parentID.flatMap { state.conversation($0)?.title }
+        let summary = Handoff.summary(of: conversation, from: from, to: conversation.model, parentTitle: parentTitle)
+        state.update(id) { conversation in
+            conversation.handoffFrom = nil
+            if let index = conversation.messages.lastIndex(where: { $0.kind == .modelSwitch }) {
+                conversation.messages[index].detail = summary
+            }
+        }
+        return Wake(kind: .handoff, at: clock(), text: summary)
     }
 
     // MARK: - Turns
@@ -493,7 +540,10 @@ public actor ProjectEngine {
     }
 
     private func turn(_ id: String, _ wakes: [Wake]) async {
+        var wakes = wakes
+        if let handoff = takeHandoff(id) { wakes.insert(handoff, at: 0) }
         guard let conversation = state.conversation(id) else { return finish(id) }
+        let model = conversation.model
         do {
             let runtime = try runtimes.runtime(for: conversation.model)
             let context = TurnContext(
@@ -505,7 +555,8 @@ public actor ProjectEngine {
                 sessionID: conversation.runtimeSessionID,
                 folder: conversation.folder,
                 conversationID: id,
-                allowCommands: state.settings.allowCommands
+                allowCommands: state.settings.allowCommands,
+                isDelegate: conversation.isDelegate
             )
             let result = try await runtime.runTurn(
                 context,
@@ -523,9 +574,13 @@ public actor ProjectEngine {
                 }
             )
             state.update(id) {
-                $0.transcript += result.newMessages
+                // If the person moved the conversation to a model that can't
+                // use this turn's context while it ran, the handoff covers it.
+                if !Handoff.losesContext(from: model, to: $0.model) {
+                    $0.transcript += result.newMessages
+                    $0.runtimeSessionID = result.sessionID ?? $0.runtimeSessionID
+                }
                 $0.usage = $0.usage + result.usage
-                $0.runtimeSessionID = result.sessionID ?? $0.runtimeSessionID
                 $0.failed = false
             }
             // A model that answered in plain text instead of calling
@@ -593,16 +648,17 @@ public actor ProjectEngine {
             settings: state.settings,
             memoryIndex: memory.indexText,
             threads: state.threads.filter { $0.resolvedAt == nil }.map {
-                ($0.id, $0.title, threadState($0.id) ?? .idle, $0.model)
+                ($0.id, $0.title + ($0.parentID.map { " (delegate of \($0))" } ?? ""), threadState($0.id) ?? .idle, $0.model)
             },
             now: clock()
         )
         if conversation.isCoordinator { return Briefs.coordinator(context) }
-        return Briefs.thread(context, title: conversation.title, folder: conversation.folder, model: conversation.model)
+        let parent = conversation.parentID.map { state.conversation($0)?.title ?? $0 }
+        return Briefs.thread(context, title: conversation.title, folder: conversation.folder, model: conversation.model, parent: parent)
     }
 
     private func tools(for conversation: Conversation, runtime: AgentRuntime) -> [ToolSpec] {
-        var specs = ProjectTools.specs(for: conversation.isCoordinator ? .coordinator : .thread)
+        var specs = ProjectTools.specs(for: conversation.isCoordinator ? .coordinator : conversation.isDelegate ? .delegate : .thread)
         if runtime.needsWorkspaceTools, let workspace = workspace(for: conversation) {
             // The coordinator may look, to answer quick questions, but not
             // change anything: changes belong to threads. Without a folder,
@@ -666,7 +722,8 @@ public actor ProjectEngine {
                 guard !state.threads.isEmpty else { return ToolOutput("No threads yet.") }
                 return ToolOutput(state.threads.map { thread in
                     let prs = thread.pullRequests.map { " · PR #\($0.number) \($0.state.title.lowercased())" }.joined()
-                    return "\(thread.id) \"\(thread.title)\": \((threadState(thread.id) ?? .idle).title), \(thread.model.spec)\(prs)"
+                    let delegate = thread.parentID.map { " · delegate of \($0)" } ?? ""
+                    return "\(thread.id) \"\(thread.title)\": \((threadState(thread.id) ?? .idle).title), \(thread.model.spec)\(delegate)\(prs)"
                 }.joined(separator: "\n"))
 
             case "read_thread":
@@ -677,6 +734,12 @@ public actor ProjectEngine {
 
             case "message_thread" where conversation.isCoordinator:
                 return try messageThread(input)
+
+            case "message_thread" where !conversation.isDelegate:
+                return try messageDelegate(input, from: conversation)
+
+            case "delegate" where !conversation.isCoordinator && !conversation.isDelegate:
+                return try delegate(input, from: conversation)
 
             case "list_projects" where conversation.isCoordinator:
                 return try await listProjects()
@@ -703,7 +766,7 @@ public actor ProjectEngine {
                 changed(id)
                 return ToolOutput(resolved ? "Resolved." : "Reopened.")
 
-            case "open_pull_request" where !conversation.isCoordinator:
+            case "open_pull_request" where !conversation.isCoordinator && !conversation.isDelegate:
                 return try await openPullRequest(input, in: conversation)
 
             case "pull_request_status" where !conversation.isCoordinator:
@@ -711,19 +774,21 @@ public actor ProjectEngine {
                 let all = state.conversation(id)?.pullRequests ?? []
                 return ToolOutput(all.isEmpty ? "You haven't opened a pull request." : all.map(\.summary).joined(separator: "\n"))
 
-            case "merge_pull_request" where !conversation.isCoordinator:
+            case "merge_pull_request" where !conversation.isCoordinator && !conversation.isDelegate:
                 return try askToMerge(input, in: conversation)
 
             case "message_coordinator" where !conversation.isCoordinator:
                 let text: String = try input.required("text")
                 let author = Author(kind: .thread, threadID: id, model: conversation.model)
                 let now = clock()
-                state.update(Conversation.coordinatorID) {
+                // A delegate's coordinator is the thread that delegated to it.
+                let target = reportTarget(for: conversation)
+                state.update(target) {
                     $0.messages.append(ChatMessage(at: now, author: author, kind: .relay, text: text, threadID: id))
                 }
-                changed(Conversation.coordinatorID)
-                deliver(Wake(kind: .relay, at: now, text: text, from: author, fromTitle: conversation.title), to: Conversation.coordinatorID)
-                return ToolOutput("Sent to the coordinator.")
+                changed(target)
+                deliver(Wake(kind: .relay, at: now, text: text, from: author, fromTitle: conversation.title), to: target)
+                return ToolOutput(target == Conversation.coordinatorID ? "Sent to the coordinator." : "Sent to the thread that delegated to you.")
 
             default:
                 return .error("\(name) is not one of your tools.")
@@ -752,17 +817,35 @@ public actor ProjectEngine {
         changed(id)
 
         // A thread's results, hand-offs and blockers reach the coordinator, as
-        // in Claude projects. Progress notes stay in the thread.
+        // in Claude projects; a delegate's reach the thread that delegated to
+        // it, where the person sees them too. Progress notes stay in the
+        // thread.
         if id != Conversation.coordinatorID, let update, update != .progress,
            let thread = state.conversation(id) {
+            let target = reportTarget(for: thread)
+            if target != Conversation.coordinatorID {
+                // No update type on the copy: the delegate's status isn't
+                // its parent's.
+                state.update(target) {
+                    $0.messages.append(ChatMessage(at: now, author: author, kind: .relay, text: text, threadID: id))
+                }
+                changed(target)
+            }
             deliver(Wake(
                 kind: .relay,
                 at: now,
                 text: "[\(update.rawValue)] \(text)",
                 from: author,
                 fromTitle: thread.title
-            ), to: Conversation.coordinatorID)
+            ), to: target)
         }
+    }
+
+    /// Where a thread reports: the coordinator, or for a delegate the thread
+    /// that delegated to it, while that thread still exists.
+    private func reportTarget(for thread: Conversation) -> String {
+        guard let parent = thread.parentID, state.conversation(parent) != nil else { return Conversation.coordinatorID }
+        return parent
     }
 
     private func requestDecision(_ input: JSONValue, from id: String) throws -> ToolOutput {
@@ -812,10 +895,7 @@ public actor ProjectEngine {
         let task: String = try input.required("task")
         var model = state.settings.threadModel
         if let spec = input["model"]?.string, !spec.isEmpty {
-            guard let parsed = ModelChoice(spec: spec) else {
-                throw ToolInputError("\(spec) is not a model spec. Use runtime:model or provider:model, such as codex:gpt-6.2-sol.")
-            }
-            model = parsed
+            model = try parseModel(spec)
         }
         // Fail here, where the coordinator can pick another model, rather
         // than in the thread's first turn.
@@ -824,7 +904,7 @@ public actor ProjectEngine {
         let id = Identifier.make("t")
         let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
-        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder))
+        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder, task: task))
 
         let coordinatorAuthor = author(for: Conversation.coordinatorID)
         state.update(Conversation.coordinatorID) {
@@ -911,6 +991,12 @@ public actor ProjectEngine {
         let threadID: String = try input.required("thread_id")
         let text: String = try input.required("text")
         guard state.threads.contains(where: { $0.id == threadID }) else { throw ToolInputError("No thread \(threadID).") }
+        var switched = ""
+        if let spec = input["model"]?.string, !spec.isEmpty {
+            let model = try parseModel(spec)
+            setModel(model, for: threadID)
+            switched = " Moved it to \(model.spec) first."
+        }
         let now = clock()
         let author = author(for: Conversation.coordinatorID)
         state.update(threadID) {
@@ -919,7 +1005,69 @@ public actor ProjectEngine {
         }
         changed(threadID)
         deliver(Wake(kind: .relay, at: now, text: text, from: author), to: threadID)
-        return ToolOutput("Sent.")
+        return ToolOutput("Sent.\(switched)")
+    }
+
+    /// A model spec from a tool call, checked that it can run here, so the
+    /// caller hears now rather than in the next thread's first turn.
+    private func parseModel(_ spec: String) throws -> ModelChoice {
+        guard let model = ModelChoice(spec: spec) else {
+            throw ToolInputError("\(spec) is not a model spec. Use runtime:model or provider:model, such as codex:gpt-6.2-sol.")
+        }
+        _ = try runtimes.runtime(for: model)
+        return model
+    }
+
+    // MARK: - Delegates
+
+    /// A thread hands a sub-task to another model. The delegate is a thread
+    /// of its own, so the person can watch and steer it, but it works in the
+    /// delegating thread's folder and reports to that thread, not the
+    /// coordinator. Its result arrives there as a new turn.
+    private func delegate(_ input: JSONValue, from parent: Conversation) throws -> ToolOutput {
+        let task: String = try input.required("task")
+        let spec = input["model"]?.string ?? ""
+        let model = spec.isEmpty ? state.settings.threadModel : try parseModel(spec)
+        if spec.isEmpty { _ = try runtimes.runtime(for: model) }
+        let given = input["title"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let title = given.isEmpty ? Self.title(for: task) : given
+        let busy = state.threads.filter { $0.parentID == parent.id && threadState($0.id) == .working }.count
+        guard busy < Self.maxDelegatesAtOnce else {
+            throw ToolInputError("You already have \(busy) delegates working. Wait for one to report back.")
+        }
+
+        let id = Identifier.make("t")
+        let now = clock()
+        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now,
+                                          folder: parent.folder, task: task, parentID: parent.id))
+        let author = author(for: parent.id)
+        state.update(parent.id) {
+            $0.messages.append(ChatMessage(at: now, author: author, kind: .threadStarted, text: title, threadID: id))
+        }
+        changed(parent.id)
+        changed(id)
+        deliver(Wake(kind: .spawn, at: now, text: task, from: author, fromTitle: parent.title), to: id)
+        return ToolOutput("Started delegate \(id) \"\(title)\" on \(model.spec), working in your folder. Its result arrives as a relay in a later turn. Carry on with other work, avoiding the files it is changing, or end your turn to wait. Follow up with message_thread.")
+    }
+
+    static let maxDelegatesAtOnce = 3
+
+    /// A thread follows up with one of its own delegates.
+    private func messageDelegate(_ input: JSONValue, from parent: Conversation) throws -> ToolOutput {
+        let threadID: String = try input.required("thread_id")
+        let text: String = try input.required("text")
+        guard let child = state.threads.first(where: { $0.id == threadID }), child.parentID == parent.id else {
+            throw ToolInputError("\(threadID) is not one of your delegates. Message the coordinator with message_coordinator instead.")
+        }
+        let now = clock()
+        let author = author(for: parent.id)
+        state.update(threadID) {
+            $0.messages.append(ChatMessage(at: now, author: author, kind: .relay, text: text))
+            $0.resolvedAt = nil
+        }
+        changed(threadID)
+        deliver(Wake(kind: .relay, at: now, text: text, from: author, fromTitle: parent.title), to: threadID)
+        return ToolOutput("Sent to \(child.title).")
     }
 
     // MARK: - Notes and failures
@@ -954,7 +1102,7 @@ public actor ProjectEngine {
                 text: "[failed] The thread's turn failed: \(reason)",
                 from: Author(kind: .thread, threadID: id, model: thread.model),
                 fromTitle: thread.title
-            ), to: Conversation.coordinatorID)
+            ), to: reportTarget(for: thread))
         }
     }
 
