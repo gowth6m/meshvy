@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- **Run Meshvy headless and answer from your phone.** `Meshvy serve` runs
+  every project with no window on an always-on Mac, and `meshvy-serve` does
+  the same on Linux. It serves a phone web app (add it to the home screen)
+  that lists every question waiting on you across projects, answered in one
+  tap, and shows each thread's chat live so you can reply, start, stop or
+  resolve threads. Pair a phone by opening the link the server prints;
+  `--notify` sends ntfy notifications when a thread needs you. Setup with
+  Tailscale, launchd and systemd is in Docs/serve.md.
 - **Plan mode for threads.** A thread in plan mode reads and explores, then
   posts its plan as a card with Approve and Change. It can't edit files, run
   commands that change things, commit or open a pull request until you

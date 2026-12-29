@@ -2,11 +2,14 @@ import AppKit
 import DesignSystem
 import ProjectKit
 import ProjectsUI
+import ServeKit
 import SwiftUI
 import UpdateKit
 
-/// Two programs in one binary. `Meshvy mcp …` is the stdio MCP server a CLI
-/// agent starts to reach its project's tools; anything else is the app.
+/// Three programs in one binary. `Meshvy mcp …` is the stdio MCP server a CLI
+/// agent starts to reach its project's tools; `Meshvy serve` runs the
+/// projects with no window for the phone client (Docs/serve.md); anything
+/// else is the app.
 @main
 @MainActor
 enum Entry {
@@ -14,6 +17,10 @@ enum Entry {
         if let server = MCPServer(arguments: CommandLine.arguments) {
             server.run()
             exit(0)
+        }
+        if ServeCommand.matches(CommandLine.arguments) {
+            let executable = Bundle.main.executablePath ?? CommandLine.arguments[0]
+            ServeCommand.run(arguments: CommandLine.arguments, credentials: KeychainCredentials(), executable: executable)
         }
         MeshvyApp.main()
     }
