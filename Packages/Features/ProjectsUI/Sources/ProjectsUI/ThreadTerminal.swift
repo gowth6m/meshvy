@@ -94,12 +94,17 @@ struct ThreadTerminalSplit<Content: View>: View {
         GeometryReader { geometry in
             let maximum = max(Self.minimum, geometry.size.height - Self.chatMinimum)
             let height = min(max(CGFloat(storedHeight), Self.minimum), maximum)
+            // Every row is pinned to the column's width: a row that wants to
+            // be wider (the composer can) must not widen the stack and slide
+            // the drawer off the column.
+            let width = geometry.size.width
             VStack(spacing: 0) {
-                content.frame(maxHeight: .infinity)
+                content.frame(width: width).frame(maxHeight: .infinity)
                 if terminals.isOpen(project: project.id, thread: thread.id) {
                     RowDivider(height: height, range: Self.minimum...maximum) { storedHeight = Double($0) }
+                        .frame(width: width)
                     TerminalDrawer(project: project, thread: thread)
-                        .frame(height: height)
+                        .frame(width: width, height: height)
                         .transition(.move(edge: .bottom))
                 }
             }
