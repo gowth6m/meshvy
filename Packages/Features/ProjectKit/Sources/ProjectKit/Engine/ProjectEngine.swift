@@ -65,6 +65,8 @@ public actor ProjectEngine {
     private var resumes: [String: Task<Void, Never>] = [:]
     /// When each waiting conversation runs again.
     public private(set) var resumesAt: [String: Date] = [:]
+    /// PR Watch's polling loop, while the app runs it.
+    private var watcher: Task<Void, Never>?
 
     public init(
         state: ProjectState,
@@ -300,6 +302,11 @@ public actor ProjectEngine {
     /// Reads the state and checks of a thread's open pull requests again.
     public func refreshPullRequests(in id: String) async {
         guard let open = state.conversation(id)?.pullRequests.filter(\.isOpen), !open.isEmpty else { return }
+        // With PR Watch on, a read is a watch: what it finds wakes the thread
+        // rather than slipping past the next poll.
+        if state.settings.watchPullRequests && !state.isArchived && id != Conversation.coordinatorID {
+            return await watch(id)
+        }
         for pullRequest in open {
             if let fresh = try? await pullRequests.status(of: pullRequest) { record(fresh, in: id) }
         }
@@ -326,12 +333,69 @@ public actor ProjectEngine {
     private func record(_ pullRequest: PullRequest, in id: String) {
         state.update(id) { conversation in
             if let index = conversation.pullRequests.firstIndex(where: { $0.url == pullRequest.url }) {
+                var pullRequest = pullRequest
+                // A plain status read doesn't know what PR Watch has passed on.
+                if pullRequest.watch == nil { pullRequest.watch = conversation.pullRequests[index].watch }
                 conversation.pullRequests[index] = pullRequest
             } else {
                 conversation.pullRequests.append(pullRequest)
             }
         }
         changed(id)
+    }
+
+    // MARK: - PR Watch
+
+    /// Starts watching the threads' open pull requests on GitHub, every
+    /// `interval` seconds, while the project's settings allow it.
+    public func startWatchingPullRequests(every interval: TimeInterval = 90) {
+        watcher?.cancel()
+        watcher = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(max(5, interval) * 1_000_000_000))
+                guard !Task.isCancelled, let self else { return }
+                await self.watchPullRequests()
+            }
+        }
+    }
+
+    public func stopWatchingPullRequests() {
+        watcher?.cancel()
+        watcher = nil
+    }
+
+    /// One look at every thread's open pull requests. A thread is woken when
+    /// checks fail on its latest push, when someone reviews or comments, or
+    /// when the pull request is merged or closed on GitHub.
+    public func watchPullRequests() async {
+        guard state.settings.watchPullRequests, !state.isArchived else { return }
+        for thread in state.threads where thread.pullRequests.contains(where: \.isOpen) {
+            await watch(thread.id)
+        }
+    }
+
+    private func watch(_ id: String) async {
+        let open = state.conversation(id)?.pullRequests.filter(\.isOpen) ?? []
+        var headlines: [String] = []
+        var wakes: [String] = []
+        for read in open {
+            guard let fresh = try? await pullRequests.status(of: read) else { continue }
+            let feedback = fresh.isOpen ? ((try? await pullRequests.feedback(on: fresh)) ?? []) : []
+            // Read again after the awaits: a turn may have pushed meanwhile.
+            guard let stored = state.conversation(id)?.pullRequests.first(where: { $0.url == read.url }) else { continue }
+            let report = PullRequestWatch.report(stored: stored, fresh: fresh, feedback: feedback)
+            record(report.pullRequest, in: id)
+            headlines += report.headlines
+            if let wake = report.wake { wakes.append(wake) }
+        }
+        save()
+        guard !wakes.isEmpty, state.settings.watchPullRequests else { return }
+        if state.conversation(id)?.resolvedAt != nil {
+            state.update(id) { $0.resolvedAt = nil }
+        }
+        note("PR Watch: " + headlines.joined(separator: " "), in: id)
+        save()
+        deliver(Wake(kind: .github, at: clock(), text: wakes.joined(separator: "\n\n")), to: id)
     }
 
     static func message(_ error: Error) -> String {
@@ -846,7 +910,12 @@ public actor ProjectEngine {
         let opened = try await pullRequests.open(
             folder: folder, title: title, body: body,
             base: input["base"]?.string, draft: input["draft"]?.bool ?? false)
-        record(opened, in: conversation.id)
+        var watched = opened
+        if !conversation.pullRequests.contains(where: { $0.url == opened.url }) {
+            // New: everything after this is news for PR Watch.
+            watched.watch = watched.watch ?? PullRequest.WatchMark()
+        }
+        record(watched, in: conversation.id)
         save()
         return ToolOutput("Pushed \(opened.branch) and opened \(opened.summary). It shows on your thread; link it in your reply.")
     }

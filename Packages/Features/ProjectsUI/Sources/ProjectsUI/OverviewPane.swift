@@ -534,6 +534,7 @@ struct PullRequestsPanel: View {
                 ForEach(pullRequests) { pullRequest in
                     PullRequestRow(pullRequest: pullRequest,
                                    merging: model.merging.contains(pullRequest.url),
+                                   watching: project.state.settings.watchPullRequests,
                                    merge: { model.mergePullRequest(pullRequest, in: threadID, project: project) })
                 }
             }
@@ -548,6 +549,8 @@ struct PullRequestsPanel: View {
 struct PullRequestRow: View {
     var pullRequest: PullRequest
     var merging: Bool
+    /// PR Watch is on: the thread wakes on failed checks and reviews.
+    var watching: Bool = false
     var merge: () -> Void
     @State private var confirmingMerge = false
 
@@ -572,6 +575,12 @@ struct PullRequestRow: View {
                         .lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(Theme.textTertiary)
                         .layoutPriority(-1)
+                    if watching && pullRequest.isOpen {
+                        Image(systemName: "eye")
+                            .font(Theme.ui(9.5))
+                            .foregroundStyle(Theme.textTertiary)
+                            .help("PR Watch is on: this thread wakes when checks fail or a review comes in")
+                    }
                 }
                 .font(Theme.ui(10.5))
                 .foregroundStyle(Theme.textSecondary)

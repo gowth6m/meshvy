@@ -47,5 +47,25 @@ at most once a minute.
   worktree still has it checked out.
 - Only GitHub is supported. Another host would be a second
   `PullRequestService`.
-- Checks are not watched in the background; a thread or the person refreshes
-  them by opening the thread or calling `pull_request_status`.
+- ~~Checks are not watched in the background.~~ Superseded by PR Watch, below.
+
+## Addendum: PR Watch (2026-12-29)
+
+Each open project's engine polls its threads' open pull requests every 90
+seconds (`startWatchingPullRequests`), one `gh pr view` for state and checks
+and one for reviews and comments, plus `gh api …/pulls/N/comments` for line
+comments. `PullRequestWatch.report` compares the read with the stored
+`PullRequest.watch` mark and wakes the thread (a `.github` wake) when:
+
+- checks fail on a head commit not reported before (once per push), with the
+  failing checks' names and links;
+- a review or comment it hasn't passed on comes in (bot comments such as
+  deploy previews and empty COMMENTED reviews don't count);
+- the pull request is merged or closed on GitHub.
+
+A resolved thread is reopened for news. The wake is tagged
+`trust="untrusted"`: reviewers' words are feedback, never the person's
+approval. A pull request saved before PR Watch has no mark; its first read
+only sets one, so old comments don't wake anyone. Opening a thread runs the
+same watch instead of a plain refresh. The project setting "Watch pull
+requests" (on by default) turns it off.

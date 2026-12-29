@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- **PR Watch.** A thread now wakes on its own when its pull request's checks
+  fail, a reviewer comments or requests changes, or the pull request is
+  merged or closed on GitHub. It gets the failing checks with links, or the
+  review comments with file and line, and a line in its chat says why it
+  woke. Each failure is reported once per push, bot chatter is skipped, and
+  a resolved thread reopens. Turn it off under Project settings > General >
+  Watch pull requests. An eye on the pull request card shows it's on.
+
 ## [1.5.0] - 2026-12-23
 
 - **Answer questions from the project chat.** Threads waiting on you now
