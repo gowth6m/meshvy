@@ -30,6 +30,9 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
     /// Whether this project's coordinator and other projects' may message
     /// each other. Both ends must allow it.
     public var crossProjectMessages: Bool
+    /// Whether new threads start in plan mode: they read and explore, post
+    /// a plan for the person to approve, and change nothing until then.
+    public var planFirst: Bool
     public var notifications: NotificationSettings
 
     public static let instructionsLimit = 32_768
@@ -50,6 +53,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         allowCommands: Bool = true,
         continueAfterLimits: Bool = true,
         crossProjectMessages: Bool = false,
+        planFirst: Bool = false,
         notifications: NotificationSettings = NotificationSettings()
     ) {
         self.name = name
@@ -65,13 +69,14 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         self.allowCommands = allowCommands
         self.continueAfterLimits = continueAfterLimits
         self.crossProjectMessages = crossProjectMessages
+        self.planFirst = planFirst
         self.notifications = notifications
     }
 
     private enum CodingKeys: String, CodingKey {
         case name, icon, goal, instructions, folders, contextFiles, coordinatorModel, threadModel
         case allowedThreadModels, maxRunningThreads, allowCommands, continueAfterLimits, crossProjectMessages
-        case notifications
+        case planFirst, notifications
     }
 
     public init(from decoder: Decoder) throws {
@@ -90,6 +95,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         allowCommands = c.value(.allowCommands, or: true)
         continueAfterLimits = c.value(.continueAfterLimits, or: true)
         crossProjectMessages = c.value(.crossProjectMessages, or: false)
+        planFirst = c.value(.planFirst, or: false)
         notifications = c.value(.notifications, or: NotificationSettings())
     }
 }
@@ -188,16 +194,22 @@ public struct Decision: Codable, Hashable, Sendable {
     /// Set on the card Meshvy itself puts up when a thread asks to merge a
     /// pull request: picking the first option merges it.
     public var merge: MergeAsk?
+    /// Set on a plan card: the plan a thread asks the person to approve, in
+    /// Markdown. Picking the first option approves it and ends plan mode.
+    public var plan: String?
 
     public init(question: String, options: [Option], recommended: Int, reason: String? = nil, chosen: Int? = nil,
-                merge: MergeAsk? = nil) {
+                merge: MergeAsk? = nil, plan: String? = nil) {
         self.question = question
         self.options = options
         self.recommended = recommended
         self.reason = reason
         self.chosen = chosen
         self.merge = merge
+        self.plan = plan
     }
+
+    public var isPlan: Bool { plan != nil }
 }
 
 /// A thread's request to merge one of its pull requests.
@@ -398,6 +410,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var usageByModel: [String: Usage]
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
+    /// Plan mode: the thread may read and explore but change nothing until
+    /// the person approves its plan.
+    public var planning: Bool
     /// What the next turn is told before its wake, once: the summary after
     /// /compact, or the copied history after /fork. Cleared when a turn
     /// succeeds, by which time the model's own history holds it.
@@ -421,6 +436,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         usageByModel: [String: Usage] = [:],
         pullRequests: [PullRequest] = [],
         carriedContext: String? = nil,
+        planning: Bool = false,
         issue: IssueLink? = nil
     ) {
         self.id = id
@@ -438,6 +454,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.usageByModel = usageByModel
         self.pullRequests = pullRequests
         self.carriedContext = carriedContext
+        self.planning = planning
         self.issue = issue
     }
 
@@ -469,7 +486,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext
+        case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext, planning
         case issue
     }
 
@@ -490,6 +507,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         usageByModel = c.value(.usageByModel, or: [:])
         pullRequests = c.value(.pullRequests, or: [])
         carriedContext = c.optional(String.self, .carriedContext)
+        planning = c.value(.planning, or: false)
         issue = c.optional(IssueLink.self, .issue)
     }
 }

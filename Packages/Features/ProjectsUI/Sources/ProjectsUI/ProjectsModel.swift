@@ -561,10 +561,10 @@ public final class ProjectsModel {
     }
 
     /// The person starts a thread from the panel's +, and it opens.
-    public func startThread(_ task: String, in project: ProjectHandle) {
+    public func startThread(_ task: String, planFirst: Bool? = nil, in project: ProjectHandle) {
         Task {
             do {
-                let id = try await project.engine.personStartsThread(task)
+                let id = try await project.engine.personStartsThread(task, planFirst: planFirst)
                 await project.refresh()
                 panelTab = .threads
                 openThreadID = id
@@ -609,6 +609,15 @@ public final class ProjectsModel {
         guard stale else { return }
         Task {
             await project.engine.refreshPullRequests(in: thread)
+            await project.refresh()
+        }
+    }
+
+    /// Turns plan mode on or off for a thread. Off while a plan waits
+    /// approves it.
+    public func setPlanning(_ planning: Bool, for thread: String, in project: ProjectHandle) {
+        Task {
+            await project.engine.setPlanning(planning, for: thread)
             await project.refresh()
         }
     }
