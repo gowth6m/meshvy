@@ -30,6 +30,10 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
     /// Whether this project's coordinator and other projects' may message
     /// each other. Both ends must allow it.
     public var crossProjectMessages: Bool
+    /// PR Watch: whether a thread is woken on its own when its pull
+    /// request's checks fail, a review or comment comes in, or it is merged
+    /// or closed on GitHub.
+    public var watchPullRequests: Bool
     /// Whether new threads start in plan mode: they read and explore, post
     /// a plan for the person to approve, and change nothing until then.
     public var planFirst: Bool
@@ -53,6 +57,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         allowCommands: Bool = true,
         continueAfterLimits: Bool = true,
         crossProjectMessages: Bool = false,
+        watchPullRequests: Bool = true,
         planFirst: Bool = false,
         notifications: NotificationSettings = NotificationSettings()
     ) {
@@ -69,6 +74,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         self.allowCommands = allowCommands
         self.continueAfterLimits = continueAfterLimits
         self.crossProjectMessages = crossProjectMessages
+        self.watchPullRequests = watchPullRequests
         self.planFirst = planFirst
         self.notifications = notifications
     }
@@ -76,7 +82,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case name, icon, goal, instructions, folders, contextFiles, coordinatorModel, threadModel
         case allowedThreadModels, maxRunningThreads, allowCommands, continueAfterLimits, crossProjectMessages
-        case planFirst, notifications
+        case planFirst, notifications, watchPullRequests
     }
 
     public init(from decoder: Decoder) throws {
@@ -95,6 +101,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         allowCommands = c.value(.allowCommands, or: true)
         continueAfterLimits = c.value(.continueAfterLimits, or: true)
         crossProjectMessages = c.value(.crossProjectMessages, or: false)
+        watchPullRequests = c.value(.watchPullRequests, or: true)
         planFirst = c.value(.planFirst, or: false)
         notifications = c.value(.notifications, or: NotificationSettings())
     }
@@ -417,6 +424,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// /compact, or the copied history after /fork. Cleared when a turn
     /// succeeds, by which time the model's own history holds it.
     public var carriedContext: String?
+    /// The Linear or Jira issue the thread was started from.
+    public var issue: IssueLink?
 
     public init(
         id: String,
@@ -434,7 +443,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         usageByModel: [String: Usage] = [:],
         pullRequests: [PullRequest] = [],
         carriedContext: String? = nil,
-        planning: Bool = false
+        planning: Bool = false,
+        issue: IssueLink? = nil
     ) {
         self.id = id
         self.title = title
@@ -452,6 +462,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.pullRequests = pullRequests
         self.carriedContext = carriedContext
         self.planning = planning
+        self.issue = issue
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
@@ -483,6 +494,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
         case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext, planning
+        case issue
     }
 
     public init(from decoder: Decoder) throws {
@@ -503,6 +515,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         pullRequests = c.value(.pullRequests, or: [])
         carriedContext = c.optional(String.self, .carriedContext)
         planning = c.value(.planning, or: false)
+        issue = c.optional(IssueLink.self, .issue)
     }
 }
 

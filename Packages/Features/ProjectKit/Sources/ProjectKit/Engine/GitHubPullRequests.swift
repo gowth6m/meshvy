@@ -7,7 +7,7 @@ import ProcessKit
 public struct GitHubPullRequests: PullRequestService {
     public init() {}
 
-    static let fields = "number,url,title,state,isDraft,headRefName,baseRefName,statusCheckRollup,additions,deletions"
+    static let fields = "number,url,title,state,isDraft,headRefName,headRefOid,baseRefName,statusCheckRollup,additions,deletions"
 
     public func open(folder: String, title: String, body: String, base: String?, draft: Bool) async throws -> PullRequest {
         let gh = try Self.gh()
@@ -55,6 +55,21 @@ public struct GitHubPullRequests: PullRequestService {
         return try await view(pullRequest.url, gh: gh, folder: pullRequest.folder)
     }
 
+    public func feedback(on pullRequest: PullRequest) async throws -> [PullRequestFeedback] {
+        let gh = try Self.gh()
+        let json = try await run(gh, ["pr", "view", pullRequest.url, "--json", "reviews,comments"], in: pullRequest.folder, timeout: 30)
+        var out = try Self.parseFeedback(Data(json.utf8))
+        // Line comments aren't in `gh pr view`; the REST API has them.
+        if let (host, path) = Self.apiPath(pullRequest.url, "comments?per_page=100") {
+            var arguments = ["api", path]
+            if host != "github.com" { arguments += ["--hostname", host] }
+            if let lines = try? await run(gh, arguments, in: pullRequest.folder, timeout: 30) {
+                out += (try? Self.parseLineComments(Data(lines.utf8))) ?? []
+            }
+        }
+        return out.sorted { ($0.at ?? .distantPast) < ($1.at ?? .distantPast) }
+    }
+
     // MARK: Reading
 
     private func view(_ reference: String, gh: String, folder: String) async throws -> PullRequest {
@@ -76,6 +91,12 @@ public struct GitHubPullRequests: PullRequestService {
             var status: String?
             var conclusion: String?
             var state: String?
+            /// Check runs have a name and details link; commit statuses a
+            /// context and target link.
+            var name: String?
+            var context: String?
+            var detailsUrl: String?
+            var targetUrl: String?
         }
 
         var number: Int
@@ -84,6 +105,7 @@ public struct GitHubPullRequests: PullRequestService {
         var state: String
         var isDraft: Bool?
         var headRefName: String
+        var headRefOid: String?
         var baseRefName: String
         var statusCheckRollup: [Check]?
         var additions: Int?
@@ -115,14 +137,103 @@ public struct GitHubPullRequests: PullRequestService {
             folder: folder,
             updatedAt: now,
             additions: fields.additions ?? 0,
-            deletions: fields.deletions ?? 0
+            deletions: fields.deletions ?? 0,
+            headSHA: fields.headRefOid ?? "",
+            failedChecks: failedChecks(fields.statusCheckRollup ?? [])
         )
+    }
+
+    static let failedResults: Set<String> = ["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]
+
+    static func failedChecks(_ rollup: [Fields.Check]) -> [PullRequest.FailedCheck] {
+        rollup.compactMap { check in
+            guard failedResults.contains((check.conclusion ?? check.state ?? "").uppercased()) else { return nil }
+            let link = check.detailsUrl ?? check.targetUrl
+            return PullRequest.FailedCheck(name: check.name ?? check.context ?? "A check",
+                                           url: (link?.isEmpty ?? true) ? nil : link)
+        }
+    }
+
+    struct Login: Decodable { var login: String? }
+
+    struct FeedbackFields: Decodable {
+        struct Review: Decodable {
+            var id: String?
+            var author: Login?
+            var body: String?
+            var state: String?
+            var submittedAt: String?
+        }
+        struct Comment: Decodable {
+            var id: String?
+            var author: Login?
+            var body: String?
+            var createdAt: String?
+            var url: String?
+        }
+        var reviews: [Review]?
+        var comments: [Comment]?
+    }
+
+    struct LineComment: Decodable {
+        var id: Int
+        var user: Login?
+        var body: String?
+        var path: String?
+        var line: Int?
+        var original_line: Int?
+        var html_url: String?
+        var created_at: String?
+    }
+
+    /// Reads `gh pr view --json reviews,comments` output.
+    static func parseFeedback(_ data: Data) throws -> [PullRequestFeedback] {
+        let fields = try JSONDecoder().decode(FeedbackFields.self, from: data)
+        var out: [PullRequestFeedback] = []
+        for (index, review) in (fields.reviews ?? []).enumerated() {
+            // Pending reviews aren't submitted, so nobody else can see them yet.
+            guard (review.state ?? "").uppercased() != "PENDING" else { continue }
+            out.append(PullRequestFeedback(
+                id: "review:\(review.id ?? "\(index)-\(review.submittedAt ?? "")")", kind: .review,
+                author: review.author?.login ?? "someone", state: review.state?.uppercased(),
+                body: review.body ?? "", at: date(review.submittedAt)))
+        }
+        for (index, comment) in (fields.comments ?? []).enumerated() {
+            out.append(PullRequestFeedback(
+                id: "comment:\(comment.id ?? comment.url ?? "\(index)-\(comment.createdAt ?? "")")", kind: .comment,
+                author: comment.author?.login ?? "someone", body: comment.body ?? "",
+                url: comment.url, at: date(comment.createdAt)))
+        }
+        return out
+    }
+
+    /// Reads `gh api repos/…/pulls/N/comments` output.
+    static func parseLineComments(_ data: Data) throws -> [PullRequestFeedback] {
+        try JSONDecoder().decode([LineComment].self, from: data).map { comment in
+            PullRequestFeedback(
+                id: "line:\(comment.id)", kind: .line, author: comment.user?.login ?? "someone",
+                body: comment.body ?? "", path: comment.path, line: comment.line ?? comment.original_line,
+                url: comment.html_url, at: date(comment.created_at))
+        }
+    }
+
+    /// `https://github.com/acme/shop/pull/7` → (`github.com`, `repos/acme/shop/pulls/7/<rest>`).
+    static func apiPath(_ url: String, _ rest: String) -> (host: String, path: String)? {
+        guard let parsed = URL(string: url), let host = parsed.host else { return nil }
+        let parts = parsed.path.split(separator: "/").map(String.init)
+        guard parts.count >= 4, parts[2] == "pull", Int(parts[3]) != nil else { return nil }
+        return (host, "repos/\(parts[0])/\(parts[1])/pulls/\(parts[3])/\(rest)")
+    }
+
+    static func date(_ string: String?) -> Date? {
+        guard let string else { return nil }
+        return ISO8601DateFormatter().date(from: string)
     }
 
     /// Check runs report status and conclusion; commit statuses report state.
     static func checks(_ rollup: [Fields.Check]) -> PullRequest.Checks {
         guard !rollup.isEmpty else { return .none }
-        let failed: Set<String> = ["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]
+        let failed = failedResults
         var pending = false
         for check in rollup {
             let result = (check.conclusion ?? check.state ?? "").uppercased()

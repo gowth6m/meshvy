@@ -233,6 +233,9 @@ private struct GeneralPage: View {
             ToggleRow(title: "Continue threads automatically when usage limits reset",
                       detail: "A turn stopped by a plan or rate limit runs again once the limit lifts.",
                       isOn: $settings.continueAfterLimits)
+            ToggleRow(title: "Watch pull requests",
+                      detail: "A thread wakes on its own when its pull request's checks fail, a review or comment comes in, or it's merged on GitHub.",
+                      isOn: $settings.watchPullRequests)
             ToggleRow(title: "Let this project and other projects message each other.",
                       detail: "The coordinators can hand work and questions across. Both projects need this on.",
                       isOn: $settings.crossProjectMessages)
