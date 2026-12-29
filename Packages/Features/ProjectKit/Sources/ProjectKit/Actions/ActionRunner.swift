@@ -16,6 +16,13 @@ public struct ActionRun: Identifiable, Hashable, Sendable {
     /// characters of it.
     public var output: String = ""
 
+    public init(id: String, threadID: String, action: ProjectAction, startedAt: Date) {
+        self.id = id
+        self.threadID = threadID
+        self.action = action
+        self.startedAt = startedAt
+    }
+
     public var isRunning: Bool { endedAt == nil }
     public var succeeded: Bool { endedAt != nil && status == 0 && !stopped }
 

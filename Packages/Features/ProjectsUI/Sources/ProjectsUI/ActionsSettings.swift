@@ -44,8 +44,9 @@ private struct FolderActionsRow: View {
     var body: some View {
         // `generation` is read so a Create shows at once.
         let _ = generation
-        let exists = FileManager.default.fileExists(atPath: file)
-        let parsed = Result { try ProjectActions.load(in: folder) }
+        let demo = Demo.actionsFile(for: folder)
+        let exists = demo != nil || FileManager.default.fileExists(atPath: file)
+        let parsed = demo.map { Result<ProjectActions?, Error>.success($0) } ?? Result { try ProjectActions.load(in: folder) }
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: exists ? "doc.badge.gearshape" : "doc")
                 .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary).frame(width: 16)

@@ -19,6 +19,19 @@ struct ThreadActionsBar: View {
     @State private var shown: String?
 
     private var runner: ActionRunner { project.engine.actionRunner }
+    /// The demo project draws made-up runs, for screenshots.
+    private var isDemo: Bool { project.id == "p-demo" }
+
+    init(model: ProjectsModel, project: ProjectHandle, threadID: String) {
+        self.model = model
+        self.project = project
+        self.threadID = threadID
+        if project.id == "p-demo", let demo = Demo.actionRuns(thread: threadID) {
+            _actions = State(initialValue: demo.actions)
+            _runs = State(initialValue: demo.runs)
+            _shown = State(initialValue: demo.runs.first?.action.id)
+        }
+    }
 
     var body: some View {
         Group {
@@ -72,6 +85,7 @@ struct ThreadActionsBar: View {
 
     private func start(_ action: ProjectAction) {
         shown = action.id
+        guard !isDemo else { return }
         Task {
             _ = await project.engine.runAction(action, in: threadID)
             refresh()
@@ -110,6 +124,7 @@ struct ThreadActionsBar: View {
     /// Reads meshvy.json now and then, so an edit to it shows without
     /// reopening the thread, and the runs often while one is going.
     private func watch() async {
+        if isDemo { return }
         shown = nil
         var tick = 0
         while !Task.isCancelled {
