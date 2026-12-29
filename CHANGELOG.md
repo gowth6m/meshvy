@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Other apps can start threads.** Meshvy is now an MCP server for apps
+  such as Claude Code, Claude Desktop and Cursor: turn on Settings ▸ Other
+  apps, paste the command or JSON it shows, and that app can list your
+  projects, start a thread, message it and read its status. Off by default.
 - **Plan mode for threads.** A thread in plan mode reads and explores, then
   posts its plan as a card with Approve and Change. It can't edit files, run
   commands that change things, commit or open a pull request until you

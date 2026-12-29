@@ -195,6 +195,7 @@ public final class ProjectsModel {
         for state in states { open(state) }
         selectedProjectID = selectedProjectID ?? projects.first?.id
         refreshCatalog()
+        if allowsOtherApps { startOtherApps() }
     }
 
     /// Shows projects that are not saved or run: for screenshots and previews.
@@ -248,6 +249,46 @@ public final class ProjectsModel {
         }
         handle.listen()
         projects.append(handle)
+    }
+
+    // MARK: Other apps
+
+    static let otherAppsKey = "meshvy.allowOtherApps"
+
+    /// Settings ▸ Other apps: whether apps such as Claude Desktop or Cursor
+    /// may list projects and start threads through `Meshvy mcp --external`.
+    /// Off until the person turns it on.
+    public private(set) var allowsOtherApps = UserDefaults.standard.bool(forKey: ProjectsModel.otherAppsKey)
+    /// Why the server for other apps could not start, while it is on.
+    public private(set) var otherAppsError: String?
+    private var otherAppsServer: ToolBridgeServer?
+
+    public func setAllowsOtherApps(_ allowed: Bool) {
+        allowsOtherApps = allowed
+        if !isDemo { UserDefaults.standard.set(allowed, forKey: Self.otherAppsKey) }
+        if allowed { startOtherApps() } else { stopOtherApps() }
+    }
+
+    /// What another app runs to reach Meshvy: this binary and its arguments.
+    public var otherAppsCommand: (command: String, arguments: [String]) {
+        (executable, MCPServer.externalArguments)
+    }
+
+    private func startOtherApps() {
+        guard !isDemo, otherAppsServer == nil else { return }
+        let directory = self.directory
+        do {
+            otherAppsServer = try ExternalAPI.startServer(api: ExternalAPI { directory.all() })
+            otherAppsError = nil
+        } catch {
+            otherAppsError = "Meshvy could not listen for other apps: \(error)"
+        }
+    }
+
+    private func stopOtherApps() {
+        otherAppsServer?.stop()
+        otherAppsServer = nil
+        otherAppsError = nil
     }
 
     /// Every project's turns, pooled, for Settings ▸ Usage. The demo makes
