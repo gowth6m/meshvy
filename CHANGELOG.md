@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- **Setup and actions with `meshvy.json`.** A `meshvy.json` in a project
+  folder sets up each thread's new worktree (install dependencies, copy
+  `.env` from your checkout) before the thread's first turn, and gives every
+  thread Test, Lint, Build, Run and your own buttons. Runs show their output
+  under the buttons, leave a note in the thread, and a failed one can be sent
+  to the thread to fix. Stopping Run stops the dev server too. Project
+  settings › Environment shows each folder's file and can create a starter
+  one.
+
 ## [1.5.0] - 2026-12-23
 
 - **Answer questions from the project chat.** Threads waiting on you now

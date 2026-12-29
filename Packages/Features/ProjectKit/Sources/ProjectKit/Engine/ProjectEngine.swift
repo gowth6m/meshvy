@@ -65,6 +65,8 @@ public actor ProjectEngine {
     private var resumes: [String: Task<Void, Never>] = [:]
     /// When each waiting conversation runs again.
     public private(set) var resumesAt: [String: Date] = [:]
+    /// Runs meshvy.json's setup and the person's Test, Lint and Run buttons.
+    public nonisolated let actionRunner = ActionRunner()
 
     public init(
         state: ProjectState,
@@ -212,6 +214,7 @@ public actor ProjectEngine {
         state.update(Conversation.coordinatorID) {
             $0.messages.append(ChatMessage(at: now, author: .person, kind: .threadStarted, text: title, threadID: id))
         }
+        setUpWorktree(id)
         changed(Conversation.coordinatorID)
         personSays(task, in: id)
         return id
@@ -355,6 +358,8 @@ public actor ProjectEngine {
     public func setResolved(_ id: String, _ resolved: Bool) {
         let now = clock()
         state.update(id) { $0.resolvedAt = resolved ? now : nil }
+        // A resolved thread's dev server has no one watching it.
+        if resolved { actionRunner.stopAll(in: id) }
         save()
         changed(id)
     }
@@ -471,7 +476,7 @@ public actor ProjectEngine {
 
     // MARK: - Turns
 
-    private func deliver(_ wake: Wake, to id: String) {
+    func deliver(_ wake: Wake, to id: String) {
         pending[id, default: []].append(wake)
         startIfPossible(id)
     }
@@ -480,8 +485,10 @@ public actor ProjectEngine {
         running.keys.filter { $0 != Conversation.coordinatorID }.count
     }
 
-    private func startIfPossible(_ id: String) {
+    func startIfPossible(_ id: String) {
         guard running[id] == nil, !state.isArchived, let wakes = pending[id], !wakes.isEmpty else { return }
+        // A new worktree's setup commands finish before its first turn.
+        if actionRunner.isSettingUp(id) { return }
         if id != Conversation.coordinatorID && runningThreads >= max(1, state.settings.maxRunningThreads) { return }
         pending[id] = nil
         replied.remove(id)
@@ -825,6 +832,7 @@ public actor ProjectEngine {
         let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
         state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder))
+        setUpWorktree(id)
 
         let coordinatorAuthor = author(for: Conversation.coordinatorID)
         state.update(Conversation.coordinatorID) {
@@ -924,7 +932,7 @@ public actor ProjectEngine {
 
     // MARK: - Notes and failures
 
-    private func note(_ text: String, in id: String) {
+    func note(_ text: String, in id: String) {
         let now = clock()
         state.update(id) { $0.messages.append(ChatMessage(at: now, author: .system, text: text)) }
         changed(id)
@@ -958,7 +966,7 @@ public actor ProjectEngine {
         }
     }
 
-    private func changed(_ id: String) { emit(.changed(id)) }
+    func changed(_ id: String) { emit(.changed(id)) }
 
     private func save() {
         try? store?.save(state)
