@@ -186,6 +186,11 @@ public actor ProjectEngine {
         let messageID = Identifier.make("m")
         let files = keep(attachments, for: messageID)
         state.update(id) {
+            // Writing back while a plan waits asks for changes to it: the
+            // card closes as "Change" and the thread revises from the message.
+            if let index = $0.messages.lastIndex(where: { $0.decision?.isPlan == true && $0.decision?.chosen == nil }) {
+                $0.messages[index].decision?.chosen = Self.changePlanOption
+            }
             $0.messages.append(ChatMessage(id: messageID, at: now, author: .person, text: text, attachments: files))
             $0.resolvedAt = nil
             $0.failed = false
@@ -198,7 +203,8 @@ public actor ProjectEngine {
     /// it runs on the project's thread model and the task is their first
     /// message, so the thread treats it as the person's own words.
     @discardableResult
-    public func personStartsThread(_ task: String, title: String? = nil, model: ModelChoice? = nil) async throws -> String {
+    public func personStartsThread(_ task: String, title: String? = nil, model: ModelChoice? = nil,
+                                   planFirst: Bool? = nil) async throws -> String {
         let task = task.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !task.isEmpty else { throw ToolInputError("Say what the thread should do.") }
         let model = model ?? state.settings.threadModel
@@ -208,7 +214,8 @@ public actor ProjectEngine {
         let id = Identifier.make("t")
         let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
-        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder))
+        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder,
+                                          planning: planFirst ?? state.settings.planFirst))
         state.update(Conversation.coordinatorID) {
             $0.messages.append(ChatMessage(at: now, author: .person, kind: .threadStarted, text: title, threadID: id))
         }
@@ -278,6 +285,9 @@ public actor ProjectEngine {
             }
         }
         changed(id)
+        if decision.isPlan {
+            return answerPlan(option: option, in: id)
+        }
         let label = decision.options[option].label
         var text = "Chose \"\(label)\" on \"\(decision.question)\"."
         if let ask = decision.merge, option == 0 {
@@ -285,6 +295,91 @@ public actor ProjectEngine {
         }
         deliver(Wake(kind: .decision, at: clock(), text: text), to: id)
     }
+
+    // MARK: - Plan mode
+
+    static let approvePlanOption = 0
+    static let changePlanOption = 1
+
+    /// The person approves a plan, which ends plan mode and lets the thread
+    /// start, or asks for changes, which waits for them to say what.
+    private func answerPlan(option: Int, in id: String) {
+        guard option == Self.approvePlanOption else {
+            note("Tell the thread what to change. It stays in plan mode and posts a new plan.", in: id)
+            save()
+            return
+        }
+        let wasPlanning = state.conversation(id)?.planning ?? false
+        state.update(id) { $0.planning = false }
+        save()
+        changed(id)
+        let text = wasPlanning
+            ? "Approved your plan. Plan mode is off: you can now change files, run commands, commit and open a pull request. Carry out the plan."
+            : "Approved your plan. Carry it out."
+        deliver(Wake(kind: .decision, at: clock(), text: text), to: id)
+    }
+
+    /// The person turns plan mode on or off for a thread. Turning it off
+    /// while a plan waits approves that plan; otherwise it takes effect from
+    /// the thread's next turn.
+    public func setPlanning(_ planning: Bool, for id: String) async {
+        guard let thread = state.conversation(id), !thread.isCoordinator, thread.planning != planning else { return }
+        if !planning, let card = thread.messages.last(where: { $0.decision?.isPlan == true && $0.decision?.chosen == nil }) {
+            await answer(decision: card.id, in: id, option: Self.approvePlanOption)
+            return
+        }
+        state.update(id) { $0.planning = planning }
+        note(planning
+             ? "Plan mode is on. The thread posts a plan for you to approve before it changes anything."
+             : "Plan mode is off. The thread can change files from its next turn.", in: id)
+        save()
+        if !planning, isRunning(id) == false, pending[id]?.isEmpty ?? true {
+            // Tell an idle thread it may go ahead, so it doesn't sit waiting
+            // for an approval that is no longer needed.
+            if thread.messages.contains(where: { $0.author.kind == .thread }) {
+                deliver(Wake(kind: .decision, at: clock(), text: "The person turned plan mode off. You can now change files, run commands, commit and open a pull request. Go ahead with the work."), to: id)
+            }
+        }
+    }
+
+    private func submitPlan(_ input: JSONValue, in conversation: Conversation) throws -> ToolOutput {
+        let plan: String = try input.required("plan")
+        guard !plan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolInputError("Write the plan.") }
+        let summary = input["summary"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let decision = Decision(
+            question: summary.isEmpty ? "Approve this plan?" : summary,
+            options: [
+                .init(label: "Approve", consequence: conversation.planning
+                      ? "Ends plan mode, and the thread starts the work as planned."
+                      : "The thread starts the work as planned."),
+                .init(label: "Change", consequence: "The thread keeps planning. Tell it what to change in the message box."),
+            ],
+            recommended: Self.approvePlanOption,
+            plan: plan
+        )
+        let now = clock()
+        let author = author(for: conversation.id)
+        state.update(conversation.id) {
+            // A new plan replaces one still waiting.
+            for index in $0.messages.indices where $0.messages[index].decision?.isPlan == true && $0.messages[index].decision?.chosen == nil {
+                $0.messages[index].decision?.chosen = Self.changePlanOption
+            }
+            $0.messages.append(ChatMessage(at: now, author: author, kind: .decision, text: decision.question, update: .needsYou, decision: decision))
+        }
+        replied.insert(conversation.id)
+        changed(conversation.id)
+
+        // The coordinator hears that the thread waits on the person.
+        deliver(Wake(
+            kind: .relay, at: now,
+            text: "[needs_you] Posted a plan for the person to approve: \(decision.question)",
+            from: author, fromTitle: conversation.title
+        ), to: Conversation.coordinatorID)
+        return ToolOutput("The plan card is posted. End your turn now and change nothing; the person's answer arrives as a new turn.")
+    }
+
+    /// Tools that only look, which plan mode keeps.
+    static let readOnlyWorkspaceTools: Set<String> = ["read_file", "list_files", "search"]
 
     // MARK: - Pull requests
 
@@ -505,7 +600,8 @@ public actor ProjectEngine {
                 sessionID: conversation.runtimeSessionID,
                 folder: conversation.folder,
                 conversationID: id,
-                allowCommands: state.settings.allowCommands
+                allowCommands: state.settings.allowCommands,
+                planning: conversation.planning && !conversation.isCoordinator
             )
             let result = try await runtime.runTurn(
                 context,
@@ -598,7 +694,8 @@ public actor ProjectEngine {
             now: clock()
         )
         if conversation.isCoordinator { return Briefs.coordinator(context) }
-        return Briefs.thread(context, title: conversation.title, folder: conversation.folder, model: conversation.model)
+        return Briefs.thread(context, title: conversation.title, folder: conversation.folder, model: conversation.model,
+                             planning: conversation.planning)
     }
 
     private func tools(for conversation: Conversation, runtime: AgentRuntime) -> [ToolSpec] {
@@ -608,8 +705,12 @@ public actor ProjectEngine {
             // change anything: changes belong to threads. Without a folder,
             // only the attachments can be read.
             let readOnly: Set<String> = ["read_file", "list_files"]
-            let writable = conversation.folder != nil && !conversation.isCoordinator
+            let writable = conversation.folder != nil && !conversation.isCoordinator && !conversation.planning
             specs += workspace.specs().filter { writable || readOnly.contains($0.name) || (conversation.folder != nil && $0.name == "search") }
+        }
+        if conversation.planning {
+            // Nothing to push or merge until the plan is approved.
+            specs.removeAll { ["open_pull_request", "merge_pull_request"].contains($0.name) }
         }
         return specs
     }
@@ -633,6 +734,9 @@ public actor ProjectEngine {
             }
             if conversation.isCoordinator && !["read_file", "list_files", "search"].contains(name) {
                 return .error("The coordinator can't change files. Start a thread for that.")
+            }
+            if conversation.planning && !Self.readOnlyWorkspaceTools.contains(name) {
+                return .error(Self.planModeRefusal)
             }
             return await workspace.execute(name, input)
         }
@@ -703,6 +807,12 @@ public actor ProjectEngine {
                 changed(id)
                 return ToolOutput(resolved ? "Resolved." : "Reopened.")
 
+            case "submit_plan" where !conversation.isCoordinator:
+                return try submitPlan(input, in: conversation)
+
+            case "open_pull_request" where conversation.planning, "merge_pull_request" where conversation.planning:
+                return .error(Self.planModeRefusal)
+
             case "open_pull_request" where !conversation.isCoordinator:
                 return try await openPullRequest(input, in: conversation)
 
@@ -734,6 +844,8 @@ public actor ProjectEngine {
             return .error(String(describing: error))
         }
     }
+
+    static let planModeRefusal = "Plan mode is on: you can read and search, but not change anything yet. Call submit_plan with your plan and wait for the person to approve it."
 
     private func author(for id: String) -> Author {
         let model = state.conversation(id)?.model
@@ -824,7 +936,8 @@ public actor ProjectEngine {
         let id = Identifier.make("t")
         let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
-        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder))
+        let planning = input["plan_first"]?.bool ?? state.settings.planFirst
+        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder, planning: planning))
 
         let coordinatorAuthor = author(for: Conversation.coordinatorID)
         state.update(Conversation.coordinatorID) {
@@ -835,7 +948,7 @@ public actor ProjectEngine {
 
         let lastPerson = state.coordinator.messages.last { $0.author.kind == .person }?.text
         deliver(Wake(kind: .spawn, at: now, text: task, from: coordinatorAuthor, cited: lastPerson.map { [$0] } ?? []), to: id)
-        return ToolOutput("Started thread \(id) \"\(title)\" on \(model.spec).")
+        return ToolOutput("Started thread \(id) \"\(title)\" on \(model.spec)\(planning ? ", in plan mode: it posts a plan for the person to approve before changing anything" : "").")
     }
 
     private func openPullRequest(_ input: JSONValue, in conversation: Conversation) async throws -> ToolOutput {
