@@ -16,8 +16,14 @@ public struct MCPLaunch: Sendable, Hashable {
     }
 
     /// `{"mcpServers":{"meshvy":{...}}}`, the shape Claude Code and Antigravity read.
+    /// The long timeout lets a tool wait for the person's approval, which can
+    /// take hours, without the CLI giving up on it.
     public func config(for context: TurnContext) -> JSONValue {
-        ["mcpServers": ["meshvy": ["command": .string(executable), "args": .array(arguments(for: context).map { .string($0) })]]]
+        ["mcpServers": ["meshvy": [
+            "command": .string(executable),
+            "args": .array(arguments(for: context).map { .string($0) }),
+            "timeout": .number(Double(MCPServer.approvalTimeout * 1000)),
+        ]]]
     }
 }
 
@@ -110,9 +116,18 @@ public struct ClaudeCodeRuntime: CLIRuntime {
             "--append-system-prompt", context.system,
             "--mcp-config", mcp.config(for: context).jsonText,
             "--allowedTools", "mcp__meshvy",
-            // Nobody is there to answer a permission prompt in a headless run.
-            "--permission-mode", context.allowCommands ? "bypassPermissions" : "acceptEdits",
         ]
+        switch context.permissionMode {
+        case .fullAccess:
+            arguments += ["--permission-mode", "bypassPermissions"]
+        case .acceptEdits, .supervised:
+            // A headless run has no one at a terminal: its permission prompts
+            // go to Meshvy, which puts each up as an approval card.
+            arguments += [
+                "--permission-mode", context.permissionMode == .acceptEdits ? "acceptEdits" : "default",
+                "--permission-prompt-tool", "mcp__meshvy__\(MCPServer.permissionTool)",
+            ]
+        }
         if let effort = context.model.effort { arguments += ["--effort", effort.rawValue] }
         if let session = context.sessionID { arguments += ["--resume", session] }
         return arguments
@@ -166,12 +181,17 @@ public struct CodexRuntime: CLIRuntime {
         let args = JSONValue.array(mcp.arguments(for: context).map { .string($0) }).jsonText
         var arguments = [
             "exec", "--json", "--skip-git-repo-check",
-            "--sandbox", context.allowCommands ? "workspace-write" : "read-only",
+            "--sandbox", context.permissionMode == .supervised ? "read-only" : "workspace-write",
             "-m", context.model.model,
             // TOML values: a JSON string or array of strings is valid TOML.
             "-c", "mcp_servers.meshvy.command=\(JSONValue.string(mcp.executable).jsonText)",
             "-c", "mcp_servers.meshvy.args=\(args)",
         ]
+        if context.permissionMode == .fullAccess {
+            // `codex exec` never asks, so modes map onto its sandbox: Full
+            // access also lets commands reach the network.
+            arguments += ["-c", "sandbox_workspace_write.network_access=true"]
+        }
         if let effort = context.model.effort {
             arguments += ["-c", "model_reasoning_effort=\"\(effort == .max ? "xhigh" : effort.rawValue)\""]
         }
@@ -239,7 +259,7 @@ public struct AntigravityRuntime: CLIRuntime {
         if let folder = context.folder { try installConfig(in: folder, context: context) }
         var arguments = ["-p", firstTurnInput(context), "--output-format", "stream-json", "--model", context.model.model]
         if let effort = context.model.effort { arguments += ["--effort", effort.rawValue] }
-        arguments += context.allowCommands ? ["--dangerously-skip-permissions"] : ["--mode", "accept-edits"]
+        arguments += context.permissionMode == .fullAccess ? ["--dangerously-skip-permissions"] : ["--mode", "accept-edits"]
         if let session = context.sessionID { arguments += ["--resume", session] }
         return arguments
     }
@@ -313,7 +333,7 @@ public struct GrokBuildRuntime: CLIRuntime {
             "--no-auto-update",
         ]
         if let folder = context.folder { arguments += ["--cwd", folder] }
-        if context.allowCommands { arguments.append("--always-approve") }
+        if context.permissionMode == .fullAccess { arguments.append("--always-approve") }
         if let session = context.sessionID { arguments += ["--resume", session] }
         return arguments
     }

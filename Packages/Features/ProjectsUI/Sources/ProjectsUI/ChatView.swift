@@ -92,9 +92,15 @@ struct ChatView: View {
                      attachments = []
                  },
                  stop: { model.stop(conversationID, in: project) { putBack($0) } }) {
-            if let current = conversation?.model {
-                ModelMenu(model: model, current: current) { choice in
+            if let conversation {
+                ModelMenu(model: model, current: conversation.model) { choice in
                     model.setModel(choice, for: conversationID, in: project)
+                }
+                PermissionMenu(current: conversation.permissionMode,
+                               project: project.state.settings.permissionMode,
+                               isThread: !conversation.isCoordinator,
+                               runtime: conversation.model.runtime) { mode in
+                    model.setPermissionMode(mode, for: conversationID, in: project)
                 }
             }
         }
@@ -699,16 +705,23 @@ struct DecisionCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
                         if let model = message.author.model { ModelBadge(model: model) }
-                        Text(decision.chosen == nil ? "NEEDS YOUR CHOICE" : "ANSWERED")
+                        Text(label(decision))
                             .font(Theme.ui(10, .semibold))
                             .foregroundStyle(decision.chosen == nil ? Theme.needsYou : Theme.textTertiary)
                     }
                     Text(decision.question).font(Theme.ui(14, .semibold)).foregroundStyle(Theme.textPrimary)
+                    if let approval = decision.approval {
+                        ApprovalDetail(approval: approval)
+                        if approval.expired {
+                            Text("The turn ended before this was answered, so it didn't run.")
+                                .font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                        }
+                    }
                     ForEach(Array(decision.options.enumerated()), id: \.offset) { index, option in
                         OptionButton(
                             option: option,
                             recommended: index == decision.recommended,
-                            chosen: decision.chosen == index,
+                            chosen: decision.chosen == index && decision.approval?.expired != true,
                             enabled: decision.chosen == nil
                         ) {
                             model.answer(message, option: index, in: project, conversation: conversationID)
@@ -722,6 +735,12 @@ struct DecisionCard: View {
             }
             .frame(maxWidth: 560, alignment: .leading)
         }
+    }
+
+    private func label(_ decision: Decision) -> String {
+        if decision.approval?.expired == true { return "APPROVAL EXPIRED" }
+        if decision.approval != nil { return decision.chosen == nil ? "WAITING FOR YOUR OK" : "ANSWERED" }
+        return decision.chosen == nil ? "NEEDS YOUR CHOICE" : "ANSWERED"
     }
 }
 

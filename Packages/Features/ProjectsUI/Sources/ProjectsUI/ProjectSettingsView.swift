@@ -548,9 +548,9 @@ private struct EnvironmentPage: View {
 
             Divider().overlay(Theme.hairline)
 
-            ToggleRow(title: "API threads may run commands",
-                      detail: "Threads on an API model can run shell commands in their folder. CLI agents follow their own permission settings.",
-                      isOn: $settings.allowCommands)
+            GroupTitle(title: "Permissions",
+                       detail: "What threads may do without asking you. A thread can be set apart from this in its message box. When one needs your OK, it asks on a card in the waiting bar. Codex, Antigravity and Grok Build can't ask here, so they run more restricted instead.")
+            PermissionModePicker(mode: $settings.permissionMode)
             SettingRow(title: "Threads at once", detail: "Most threads that run a turn at the same time. Others wait their turn.") {
                 Stepper(value: $settings.maxRunningThreads, in: 1...16) {
                     Text("\(settings.maxRunningThreads)").font(Theme.ui(13)).monospacedDigit()

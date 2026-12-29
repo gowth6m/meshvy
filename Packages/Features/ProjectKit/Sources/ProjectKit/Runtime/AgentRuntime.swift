@@ -16,7 +16,8 @@ public struct TurnContext: Sendable {
     public var folder: String?
     /// The conversation, so a CLI's project tools reach the right one.
     public var conversationID: String
-    public var allowCommands: Bool
+    /// What the turn may do without asking the person.
+    public var permissionMode: PermissionMode
 
     public init(
         system: String,
@@ -27,7 +28,7 @@ public struct TurnContext: Sendable {
         sessionID: String? = nil,
         folder: String? = nil,
         conversationID: String = Conversation.coordinatorID,
-        allowCommands: Bool = true
+        permissionMode: PermissionMode = .fullAccess
     ) {
         self.system = system
         self.history = history
@@ -37,7 +38,7 @@ public struct TurnContext: Sendable {
         self.sessionID = sessionID
         self.folder = folder
         self.conversationID = conversationID
-        self.allowCommands = allowCommands
+        self.permissionMode = permissionMode
     }
 
     public var isCoordinator: Bool { conversationID == Conversation.coordinatorID }

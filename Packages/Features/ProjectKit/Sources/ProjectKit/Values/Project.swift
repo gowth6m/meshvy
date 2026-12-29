@@ -23,8 +23,9 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
     public var allowedThreadModels: [ModelChoice]
     /// Most threads that may run a turn at the same time.
     public var maxRunningThreads: Int
-    /// Whether API threads may run shell commands in their folder.
-    public var allowCommands: Bool
+    /// What threads may do without asking the person. A thread can be set
+    /// apart from this with `Conversation.permissionMode`.
+    public var permissionMode: PermissionMode
     /// Whether a turn stopped by a usage limit runs again once it resets.
     public var continueAfterLimits: Bool
     /// Whether this project's coordinator and other projects' may message
@@ -47,7 +48,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         threadModel: ModelChoice,
         allowedThreadModels: [ModelChoice] = [],
         maxRunningThreads: Int = 4,
-        allowCommands: Bool = true,
+        permissionMode: PermissionMode = .default,
         continueAfterLimits: Bool = true,
         crossProjectMessages: Bool = false,
         notifications: NotificationSettings = NotificationSettings()
@@ -62,7 +63,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         self.threadModel = threadModel
         self.allowedThreadModels = allowedThreadModels
         self.maxRunningThreads = maxRunningThreads
-        self.allowCommands = allowCommands
+        self.permissionMode = permissionMode
         self.continueAfterLimits = continueAfterLimits
         self.crossProjectMessages = crossProjectMessages
         self.notifications = notifications
@@ -70,9 +71,12 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case name, icon, goal, instructions, folders, contextFiles, coordinatorModel, threadModel
-        case allowedThreadModels, maxRunningThreads, allowCommands, continueAfterLimits, crossProjectMessages
+        case allowedThreadModels, maxRunningThreads, permissionMode, continueAfterLimits, crossProjectMessages
         case notifications
     }
+
+    /// Keys only read from projects saved by older versions.
+    private enum LegacyKeys: String, CodingKey { case allowCommands }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -87,7 +91,12 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         threadModel = c.value(.threadModel, or: coordinatorModel)
         allowedThreadModels = c.value(.allowedThreadModels, or: [])
         maxRunningThreads = c.value(.maxRunningThreads, or: 4)
-        allowCommands = c.value(.allowCommands, or: true)
+        // Before permission modes, threads ran with permissions bypassed
+        // unless commands were turned off. A saved project keeps doing what
+        // it did until the person picks a mode.
+        let old = try decoder.container(keyedBy: LegacyKeys.self)
+        let legacy: PermissionMode = old.value(.allowCommands, or: true) ? .fullAccess : .acceptEdits
+        permissionMode = c.value(.permissionMode, or: legacy)
         continueAfterLimits = c.value(.continueAfterLimits, or: true)
         crossProjectMessages = c.value(.crossProjectMessages, or: false)
         notifications = c.value(.notifications, or: NotificationSettings())
@@ -188,15 +197,19 @@ public struct Decision: Codable, Hashable, Sendable {
     /// Set on the card Meshvy itself puts up when a thread asks to merge a
     /// pull request: picking the first option merges it.
     public var merge: MergeAsk?
+    /// Set on the card Meshvy puts up when a thread wants a tool its
+    /// permission mode doesn't allow. The tool waits for the person's pick.
+    public var approval: ToolApproval?
 
     public init(question: String, options: [Option], recommended: Int, reason: String? = nil, chosen: Int? = nil,
-                merge: MergeAsk? = nil) {
+                merge: MergeAsk? = nil, approval: ToolApproval? = nil) {
         self.question = question
         self.options = options
         self.recommended = recommended
         self.reason = reason
         self.chosen = chosen
         self.merge = merge
+        self.approval = approval
     }
 }
 
@@ -386,6 +399,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var usage: Usage
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
+    /// This thread's own permission mode. Nil follows the project's.
+    public var permissionMode: PermissionMode?
 
     public init(
         id: String,
@@ -400,7 +415,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt: Date? = nil,
         failed: Bool = false,
         usage: Usage = Usage(),
-        pullRequests: [PullRequest] = []
+        pullRequests: [PullRequest] = [],
+        permissionMode: PermissionMode? = nil
     ) {
         self.id = id
         self.title = title
@@ -415,6 +431,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.failed = failed
         self.usage = usage
         self.pullRequests = pullRequests
+        self.permissionMode = permissionMode
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
@@ -422,6 +439,12 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// The open question the person has not answered, if any.
     public var pendingDecision: ChatMessage? {
         messages.last { $0.kind == .decision && $0.decision?.chosen == nil }
+    }
+
+    /// The tool waiting for the person's OK, if any.
+    public var pendingApproval: ChatMessage? {
+        guard let message = pendingDecision, message.decision?.approval != nil else { return nil }
+        return message
     }
 
     /// The last update type an agent gave.
@@ -434,6 +457,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// Where this thread stands, given whether a turn is running now.
     public func state(running: Bool) -> ThreadState {
         if resolvedAt != nil { return .resolved }
+        // A tool waiting for the person's OK holds the turn open: it is
+        // running, but it can't go on without them.
+        if pendingDecision?.decision?.approval != nil { return .waitingOnYou }
         if running { return .working }
         if failed || pendingDecision != nil { return .waitingOnYou }
         switch lastUpdate {
@@ -445,7 +471,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, pullRequests
+        case checklist, folder, resolvedAt, failed, usage, pullRequests, permissionMode
     }
 
     public init(from decoder: Decoder) throws {
@@ -463,6 +489,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         failed = c.value(.failed, or: false)
         usage = c.value(.usage, or: Usage())
         pullRequests = c.value(.pullRequests, or: [])
+        permissionMode = c.optional(PermissionMode.self, .permissionMode)
     }
 }
 
@@ -502,6 +529,11 @@ public struct ProjectState: Codable, Hashable, Sendable {
     }
 
     public var isArchived: Bool { archivedAt != nil }
+
+    /// The mode a conversation runs in: its own, or else the project's.
+    public func permissionMode(for id: String) -> PermissionMode {
+        conversation(id)?.permissionMode ?? settings.permissionMode
+    }
 
     /// Every conversation's token use added up.
     public var usage: Usage { threads.reduce(coordinator.usage) { $0 + $1.usage } }

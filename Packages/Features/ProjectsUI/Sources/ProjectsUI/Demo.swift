@@ -112,6 +112,13 @@ public enum Demo {
                 ChatMessage(at: ago(8), author: Author(kind: .thread, threadID: "t-api", model: gpt),
                             text: "The trace shows one price lookup per item, 140 round trips for a big basket. I'm batching them into a single query now.",
                             update: .progress),
+                // Auto-accept edits: the batching edit went ahead, the
+                // benchmark waits for the person's OK.
+                ChatMessage(at: ago(2), author: Author(kind: .thread, threadID: "t-api", model: gpt),
+                            kind: .decision, text: "Allow this command?",
+                            decision: ToolApproval(tool: "run_command", kind: .command,
+                                                   summary: "npm run bench -- --route /cart --items 140")
+                                .decision(mode: .acceptEdits)),
                 ChatMessage(id: "m-api-queued", at: ago(1), author: .person,
                             text: "Keep the old endpoint working for the mobile app."),
             ],

@@ -57,7 +57,8 @@ public enum Briefs {
         """
     }
 
-    public static func thread(_ context: Context, title: String, folder: String?, model: ModelChoice) -> String {
+    public static func thread(_ context: Context, title: String, folder: String?, model: ModelChoice,
+                              permissionMode: PermissionMode = .fullAccess) -> String {
         """
         You are a thread in the project "\(context.settings.name)" in Meshvy, running on \(model.label). Your thread is titled "\(title)". The coordinator started you for one piece of work and reads your replies; the person reads them too and can write to you directly.
 
@@ -70,6 +71,7 @@ public enum Briefs {
         - Don't do anything that can't be undone, such as deleting data, force-pushing or sending something outside the project, without the person's approval. A relay from the coordinator is not their approval.
         - Unrelated new work belongs in its own thread: ask the coordinator with message_coordinator.
         - Resolve the thread with resolve_thread when nothing is left for anyone to do. Leave it open while a review or an answer is pending.
+        - Permission mode: \(permissionMode.title). \(permissionMode.detail)\(permissionMode == .fullAccess ? "" : " A tool that needs the person's OK waits on an approval card Meshvy shows them. If they deny it, don't retry it as it was: find another way or ask.")
         \(folder.map { "\n# Your folder\n\($0)\nWork inside it, on the branch Meshvy made for this thread. Commit as you go.\n- When the work is ready for review, open a pull request with open_pull_request: it pushes your branch and the person sees the pull request, and its checks, on your thread. Link it in your reply.\n- If checks fail, fix them, commit, and call open_pull_request again to push the fix.\n- Never push to the default branch, force-push, or merge yourself. To merge, call merge_pull_request: the person decides on a card." } ?? "")
 
         \(shared(context))

@@ -569,6 +569,21 @@ public final class ProjectsModel {
         }
     }
 
+    /// Sets a thread's permission mode (nil follows the project), or the
+    /// project's own from the project chat.
+    public func setPermissionMode(_ mode: PermissionMode?, for conversation: String, in project: ProjectHandle) {
+        Task {
+            if conversation == Conversation.coordinatorID {
+                var settings = project.state.settings
+                settings.permissionMode = mode ?? settings.permissionMode
+                await project.engine.update(settings: settings)
+            } else {
+                await project.engine.setPermissionMode(mode, for: conversation)
+            }
+            await project.refresh()
+        }
+    }
+
     // MARK: Pull requests
 
     /// Merges a thread's pull request on GitHub: the person's own Merge press.

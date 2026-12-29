@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- **Permission modes.** Pick how much threads do without asking you:
+  Supervised (asks before every edit and command), Auto-accept edits (edits
+  on its own, asks before commands) or Full access (never asks). Set it for
+  the project in Project settings ▸ Environment, or for one thread from its
+  message box, next to the model. When a thread needs your OK, a card shows
+  the command or the edit, in the thread and in the waiting bar above the
+  project chat: Allow, Allow and switch modes, or Deny. Claude Code threads
+  ask through Meshvy; Codex, Antigravity and Grok Build can't ask from a
+  headless run, so they run more restricted instead. New projects start on
+  Auto-accept edits; existing projects keep Full access until you change it.
+
 ## [1.5.0] - 2026-12-23
 
 - **Answer questions from the project chat.** Threads waiting on you now

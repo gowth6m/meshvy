@@ -65,6 +65,8 @@ public actor ProjectEngine {
     private var resumes: [String: Task<Void, Never>] = [:]
     /// When each waiting conversation runs again.
     public private(set) var resumesAt: [String: Date] = [:]
+    /// Tools waiting for the person's OK, by the approval card's message id.
+    private var approvals: [String: (conversation: String, answer: CheckedContinuation<ToolApproval.Answer, Never>)] = [:]
 
     public init(
         state: ProjectState,
@@ -77,7 +79,9 @@ public actor ProjectEngine {
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.attachmentsFolder = attachments
-        self.state = state
+        // Approval cards left from a run that ended can no longer let
+        // anything run.
+        self.state = Self.expiringApprovals(state, keep: [])
         self.runtimes = runtimes
         self.memory = memory
         self.folders = folders
@@ -272,6 +276,9 @@ public actor ProjectEngine {
               var decision = message.decision, decision.chosen == nil,
               decision.options.indices.contains(option) else { return }
         decision.chosen = option
+        if decision.approval != nil {
+            return answerApproval(messageID, in: id, decision: decision)
+        }
         state.update(id) { conversation in
             if let index = conversation.messages.firstIndex(where: { $0.id == messageID }) {
                 conversation.messages[index].decision = decision
@@ -348,6 +355,7 @@ public actor ProjectEngine {
         let withdrawn = (pending[id] ?? []).compactMap(\.messageID).compactMap { withdraw($0, in: id) }
         pending[id] = nil
         running[id]?.cancel()
+        expireApprovals(in: id)
         return withdrawn
     }
 
@@ -366,6 +374,7 @@ public actor ProjectEngine {
         state.settings = settings
         state.coordinator.model = settings.coordinatorModel
         state.coordinator.title = settings.name
+        allowWaitingApprovals()
         save()
         changed(Conversation.coordinatorID)
     }
@@ -505,7 +514,7 @@ public actor ProjectEngine {
                 sessionID: conversation.runtimeSessionID,
                 folder: conversation.folder,
                 conversationID: id,
-                allowCommands: state.settings.allowCommands
+                permissionMode: state.permissionMode(for: id)
             )
             let result = try await runtime.runTurn(
                 context,
@@ -543,6 +552,7 @@ public actor ProjectEngine {
     }
 
     private func finish(_ id: String) {
+        expireApprovals(in: id)
         logTurn(id)
         running[id] = nil
         currentActivity[id] = nil
@@ -598,7 +608,8 @@ public actor ProjectEngine {
             now: clock()
         )
         if conversation.isCoordinator { return Briefs.coordinator(context) }
-        return Briefs.thread(context, title: conversation.title, folder: conversation.folder, model: conversation.model)
+        return Briefs.thread(context, title: conversation.title, folder: conversation.folder, model: conversation.model,
+                             permissionMode: state.permissionMode(for: conversation.id))
     }
 
     private func tools(for conversation: Conversation, runtime: AgentRuntime) -> [ToolSpec] {
@@ -621,7 +632,9 @@ public actor ProjectEngine {
     private func workspace(for conversation: Conversation) -> WorkspaceTools? {
         let readable = attachmentsFolder.map { [$0] } ?? []
         guard let root = conversation.folder ?? attachmentsFolder else { return nil }
-        return WorkspaceTools(root: root, allowCommands: state.settings.allowCommands, readable: readable)
+        // Commands are offered in every mode; the mode decides whether one
+        // waits for the person's OK.
+        return WorkspaceTools(root: root, allowCommands: true, readable: readable)
     }
 
     func handleTool(_ name: String, _ input: JSONValue, from id: String) async -> ToolOutput {
@@ -634,7 +647,23 @@ public actor ProjectEngine {
             if conversation.isCoordinator && !["read_file", "list_files", "search"].contains(name) {
                 return .error("The coordinator can't change files. Start a thread for that.")
             }
+            if await approve(name, input, in: id) == .deny {
+                return .error("The person denied this \(ToolKind(tool: name) == .command ? "command" : "change"). Don't retry it as it is: find another way, or ask them.")
+            }
             return await workspace.execute(name, input)
+        }
+
+        if name == MCPServer.permissionTool {
+            // Claude Code asking whether one of its own tools may run.
+            let tool = input["tool_name"]?.string ?? "tool"
+            let toolInput = input["input"] ?? [:]
+            if await approve(tool, toolInput, in: id) == .deny {
+                return ToolOutput(JSONValue.object([
+                    "behavior": "deny",
+                    "message": "The person denied this in Meshvy. Don't retry it as it is: find another way, or ask them.",
+                ]).jsonText)
+            }
+            return ToolOutput(JSONValue.object(["behavior": "allow", "updatedInput": toolInput]).jsonText)
         }
 
         do {
@@ -733,6 +762,96 @@ public actor ProjectEngine {
         } catch {
             return .error(String(describing: error))
         }
+    }
+
+    // MARK: - Permissions
+
+    /// Changes one conversation's permission mode; nil follows the project.
+    /// A waiting tool the new mode allows goes ahead.
+    public func setPermissionMode(_ mode: PermissionMode?, for id: String) {
+        state.update(id) { $0.permissionMode = mode }
+        allowWaitingApprovals()
+        save()
+        changed(id)
+    }
+
+    /// Whether a tool may run: at once if the conversation's mode allows it,
+    /// otherwise once the person answers its approval card.
+    private func approve(_ tool: String, _ input: JSONValue, in id: String) async -> ToolApproval.Answer {
+        let approval = ToolApproval.make(tool: tool, input: input)
+        let mode = state.permissionMode(for: id)
+        if mode.allows(approval.kind) { return .allow }
+        let now = clock()
+        // No update type: the card keeps the thread waiting only while it
+        // is open, and an expired one leaves the thread as it was.
+        let message = ChatMessage(at: now, author: author(for: id), kind: .decision, text: approval.question,
+                                  decision: approval.decision(mode: mode))
+        state.update(id) { $0.messages.append(message) }
+        save()
+        changed(id)
+        return await withCheckedContinuation { continuation in
+            approvals[message.id] = (id, continuation)
+        }
+    }
+
+    /// The person answered an approval card: the waiting tool hears back
+    /// within the same turn, so no wake is sent.
+    private func answerApproval(_ messageID: String, in id: String, decision: Decision) {
+        var decision = decision
+        let waiting = approvals.removeValue(forKey: messageID)
+        if waiting == nil { decision.approval?.expired = true }
+        let answer = ToolApproval.Answer(rawValue: decision.chosen ?? 2) ?? .deny
+        state.update(id) { conversation in
+            if let index = conversation.messages.firstIndex(where: { $0.id == messageID }) {
+                conversation.messages[index].decision = decision
+            }
+        }
+        if answer == .allowAlways, waiting != nil, let kind = decision.approval?.kind {
+            let mode = max(state.permissionMode(for: id), PermissionMode.allowing(kind))
+            state.update(id) { $0.permissionMode = mode }
+            allowWaitingApprovals()
+        }
+        save()
+        changed(id)
+        waiting?.answer.resume(returning: answer)
+    }
+
+    /// Lets go every waiting tool that its conversation's mode now allows.
+    private func allowWaitingApprovals() {
+        for (messageID, waiting) in approvals {
+            guard let message = state.conversation(waiting.conversation)?.messages.first(where: { $0.id == messageID }),
+                  var decision = message.decision, let approval = decision.approval, decision.chosen == nil,
+                  state.permissionMode(for: waiting.conversation).allows(approval.kind) else { continue }
+            decision.chosen = ToolApproval.Answer.allow.rawValue
+            answerApproval(messageID, in: waiting.conversation, decision: decision)
+        }
+    }
+
+    /// The turn ended or was stopped: tools still waiting are denied, and
+    /// their cards say the answer came too late.
+    private func expireApprovals(in id: String) {
+        let waiting = approvals.filter { $0.value.conversation == id }
+        for (messageID, _) in waiting { approvals[messageID] = nil }
+        state = Self.expiringApprovals(state, keep: Set(approvals.keys))
+        for (_, item) in waiting { item.answer.resume(returning: .deny) }
+    }
+
+    /// `state` with every unanswered approval card not in `keep` marked
+    /// expired, so nothing shows as waiting on the person for it.
+    static func expiringApprovals(_ state: ProjectState, keep: Set<String>) -> ProjectState {
+        var state = state
+        for id in [Conversation.coordinatorID] + state.threads.map(\.id) {
+            state.update(id) { conversation in
+                for index in conversation.messages.indices {
+                    let message = conversation.messages[index]
+                    guard message.decision?.approval != nil, message.decision?.chosen == nil,
+                          !keep.contains(message.id) else { continue }
+                    conversation.messages[index].decision?.approval?.expired = true
+                    conversation.messages[index].decision?.chosen = ToolApproval.Answer.deny.rawValue
+                }
+            }
+        }
+        return state
     }
 
     private func author(for id: String) -> Author {
