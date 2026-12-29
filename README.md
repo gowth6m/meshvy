@@ -108,10 +108,15 @@ Meshvy runs a model one of two ways, and both get the same project tools
 | Codex | `codex exec --json` | the `codex` CLI, signed in |
 | Antigravity | `agy -p --output-format stream-json` | the `agy` CLI, signed in |
 | Grok Build | `grok -p --output-format streaming-json` | the `grok` CLI, signed in |
+| Kiro | `kiro-cli acp`, over the Agent Client Protocol | the `kiro-cli` CLI, signed in |
+| OpenCode | `opencode acp`, over the Agent Client Protocol | the `opencode` CLI, signed in to a model provider |
+| Any ACP agent | its own command, added in Settings ▸ Models | that agent, installed |
 | API | Meshvy's own agent loop, with file, search and command tools | a key for Anthropic, OpenAI, Google, xAI or OpenRouter, or a local OpenAI-compatible server |
 
 A CLI uses your own subscription and its own tools for editing and running
-code. It reaches the project tools through `Meshvy mcp`, a small MCP server
+code. Agents that speak the [Agent Client Protocol](https://agentclientprotocol.com)
+all run through one adapter, so a new ACP agent needs only its command: pick it
+as `acp:<name>` or `acp:<name>/<model>`. It reaches the project tools through `Meshvy mcp`, a small MCP server
 inside the app binary that forwards each call to the app over a Unix socket.
 
 The model picker lists every model those can run, merged from each provider's

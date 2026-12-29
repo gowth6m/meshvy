@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- **Kiro, OpenCode and any ACP agent can run threads.** Meshvy now speaks the
+  Agent Client Protocol, so one adapter runs Kiro (`kiro-cli acp`), OpenCode
+  (`opencode acp`) and any other agent that speaks it, on the agent's own
+  sign-in and with the project's tools. Add your own agent by its command in
+  Settings ▸ Models ▸ ACP agents. Each agent is asked for its models when the
+  app opens, and the model picker lists them (`kiro:…`, `opencode:…`,
+  `acp:<agent>/…`). Permission requests are answered for you: allowed, except
+  running commands when the project doesn't allow them.
+
 ## [1.5.0] - 2026-12-23
 
 - **Answer questions from the project chat.** Threads waiting on you now

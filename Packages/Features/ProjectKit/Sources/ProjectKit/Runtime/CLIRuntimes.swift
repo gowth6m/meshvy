@@ -399,7 +399,9 @@ public enum CLIRuntimes {
         case .codex: return ProcessStream.locate("codex")
         case .antigravity: return ProcessStream.locate("agy")
         case .grokBuild: return ProcessStream.locate("grok", extra: [home + "/.grok/bin/grok"])
-        case .api: return nil
+        case .kiro, .opencode: return ACPAgent.builtIn(for: runtime)?.locate()
+        // Each custom ACP agent has its own command: see `ACPAgent.locate`.
+        case .acp, .api: return nil
         }
     }
 
@@ -413,7 +415,11 @@ public enum CLIRuntimes {
             case .codex: found[runtime] = CodexRuntime(executable: path, mcp: mcp)
             case .antigravity: found[runtime] = AntigravityRuntime(executable: path, mcp: mcp)
             case .grokBuild: found[runtime] = GrokBuildRuntime(executable: path, mcp: mcp)
-            case .api: break
+            case .kiro, .opencode:
+                if let agent = ACPAgent.builtIn(for: runtime) {
+                    found[runtime] = ACPRuntime(agent: agent, executable: path, mcp: mcp)
+                }
+            case .acp, .api: break
             }
         }
         return found
