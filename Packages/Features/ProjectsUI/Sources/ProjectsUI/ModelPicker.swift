@@ -17,6 +17,7 @@ struct ModelMenu: View {
             HStack(spacing: 5) {
                 Circle().fill(ModelBadge.tint(current)).frame(width: 7, height: 7)
                 Text(ModelBadge.name(current)).font(Theme.ui(12, .medium)).foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1).fixedSize()
                 if let via = ModelBadge.via(current) {
                     Text(via).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                 }

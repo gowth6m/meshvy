@@ -93,7 +93,8 @@ struct ChatView: View {
                  running: running,
                  send: submit,
                  stop: { model.stop(conversationID, in: project) { putBack($0) } }) {
-            if let current = conversation?.model {
+            if let conversation {
+                let current = conversation.model
                 ModelMenu(model: model, current: current) { choice in
                     // The effort carries over to a model that takes one.
                     model.setModel(choice.with(effort: choice.supportsEffort ? current.effort : nil),
@@ -103,6 +104,12 @@ struct ChatView: View {
                     EffortMenu(current: current) { effort in
                         model.setModel(current.with(effort: effort), for: conversationID, in: project)
                     }
+                }
+                PermissionMenu(current: conversation.permissionMode,
+                               project: project.state.settings.permissionMode,
+                               isThread: !conversation.isCoordinator,
+                               runtime: conversation.model.runtime) { mode in
+                    model.setPermissionMode(mode, for: conversationID, in: project)
                 }
             }
             StashMenu(canStash: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty,
@@ -922,6 +929,13 @@ struct DecisionCard: View {
                             .foregroundStyle(decision.chosen == nil ? Theme.needsYou : Theme.textTertiary)
                     }
                     Text(decision.question).font(Theme.ui(14, .semibold)).foregroundStyle(Theme.textPrimary)
+                    if let approval = decision.approval {
+                        ApprovalDetail(approval: approval)
+                        if approval.expired {
+                            Text("The turn ended before this was answered, so it didn't run.")
+                                .font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                        }
+                    }
                     if let plan = decision.plan {
                         PlanBody(plan: plan, folded: decision.chosen != nil)
                     }
@@ -929,7 +943,7 @@ struct DecisionCard: View {
                         OptionButton(
                             option: option,
                             recommended: index == decision.recommended,
-                            chosen: decision.chosen == index,
+                            chosen: decision.chosen == index && decision.approval?.expired != true,
                             enabled: decision.chosen == nil
                         ) {
                             model.answer(message, option: index, in: project, conversation: conversationID)
@@ -946,6 +960,8 @@ struct DecisionCard: View {
     }
 
     static func status(_ decision: Decision) -> String {
+        if decision.approval?.expired == true { return "APPROVAL EXPIRED" }
+        if decision.approval != nil { return decision.chosen == nil ? "WAITING FOR YOUR OK" : "ANSWERED" }
         guard decision.isPlan else { return decision.chosen == nil ? "NEEDS YOUR CHOICE" : "ANSWERED" }
         switch decision.chosen {
         case nil: return "PLAN · NEEDS YOUR APPROVAL"

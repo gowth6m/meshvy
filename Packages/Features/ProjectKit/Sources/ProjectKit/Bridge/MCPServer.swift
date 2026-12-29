@@ -26,7 +26,10 @@ public struct MCPServer {
         self.conversation = conversation
         self.role = role
         self.external = false
-        self.call = { ToolBridge.call(socket: socket, $0) }
+        self.call = { request in
+            let wait = request.name == Self.permissionTool ? TimeInterval(Self.approvalTimeout) : 3600
+            return ToolBridge.call(socket: socket, request, timeout: wait)
+        }
     }
 
     /// The server other apps start, on the app-wide socket.
@@ -36,6 +39,24 @@ public struct MCPServer {
         server.call = { ToolBridge.call(socket: socket, $0, unreachable: ExternalAPI.unreachable) }
         return server
     }
+
+    /// The tool Claude Code hands its permission prompts to
+    /// (`--permission-prompt-tool`). Meshvy answers it with an approval card.
+    public static let permissionTool = "permission_prompt"
+
+    /// How long, in seconds, a call may wait for the person's approval.
+    public static let approvalTimeout = 86_400
+
+    /// Listed so a CLI can call it, but not one of the project tools a model
+    /// is told about.
+    static let permissionSpec = ToolSpec(
+        name: permissionTool,
+        description: "Meshvy uses this to ask the person before a tool runs. Don't call it yourself.",
+        inputSchema: Schema.object([
+            "tool_name": Schema.string("The tool waiting for approval."),
+            "input": Schema.object([:]),
+        ], required: ["tool_name"])
+    )
 
     /// Parses `mcp --socket PATH --conversation ID --role coordinator|thread`,
     /// or `mcp --external [--socket PATH]`.
@@ -92,7 +113,7 @@ public struct MCPServer {
         case "ping":
             result = [:]
         case "tools/list":
-            let specs = external ? ExternalAPI.specs : ProjectTools.specs(for: role)
+            let specs = external ? ExternalAPI.specs : ProjectTools.specs(for: role) + [Self.permissionSpec]
             result = ["tools": .array(specs.map {
                 ["name": .string($0.name), "description": .string($0.description), "inputSchema": $0.inputSchema]
             })]
