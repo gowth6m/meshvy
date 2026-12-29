@@ -256,6 +256,23 @@ public enum Demo {
                         update: .ready),
         ]
 
+        let calendar = Calendar.current
+        func next(_ schedule: Schedule) -> Date? { schedule.next(after: now, calendar: calendar) }
+        project.schedules = [
+            ScheduledTask(id: "s-triage", title: "Triage new issues",
+                          prompt: "Look at GitHub issues opened on shop-web and shop-api since the last run. Label each one, start a thread for anything that is a quick fix, and post a short summary.",
+                          schedule: .weekdays(hour: 9), createdAt: ago(60 * 24 * 6), lastRunAt: ago(60 * 5),
+                          nextRunAt: next(.weekdays(hour: 9))),
+            ScheduledTask(id: "s-report", title: "Weekly checkout report",
+                          prompt: "Summarise the week's merged pull requests and open threads for the checkout revamp, with anything at risk for the January sale.",
+                          schedule: .weekly(weekday: 6, hour: 16), origin: .coordinator, createdAt: ago(60 * 24 * 3),
+                          nextRunAt: next(.weekly(weekday: 6, hour: 16))),
+            ScheduledTask(id: "s-flag", title: "Remove the old checkout flag",
+                          prompt: "Start a thread to remove the one_page_checkout flag and the old checkout code, now the sale is over.",
+                          schedule: .once(calendar.date(byAdding: .day, value: 30, to: now) ?? now), enabled: false,
+                          createdAt: ago(60 * 24)),
+        ]
+
         var docs = ProjectState(
             id: "p-docs",
             settings: ProjectSettings(name: "Docs site", icon: "book", goal: "Move the docs to the new theme", coordinatorModel: gemini, threadModel: gemini)

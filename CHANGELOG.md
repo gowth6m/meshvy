@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- **Scheduled tasks.** A project's coordinator can now be woken on a
+  schedule, once, hourly, daily, on weekdays or weekly, with a prompt such as
+  "triage new GitHub issues and post a summary". Ask the coordinator in the
+  project chat ("every Monday at 9, summarise last week's pull requests") and
+  it sets the task up itself, or add, edit, pause, run and delete tasks under
+  Project settings → Scheduled. Each run shows in the project chat, and the
+  coordinator answers or starts threads as it would for a message. Tasks run
+  while Meshvy is open; a run missed while it was closed or the Mac slept
+  happens once when it can. A task the coordinator set up isn't your approval
+  for anything that can't be undone until you edit it yourself.
 - **Setup and actions with `meshvy.json`.** A `meshvy.json` in a project
   folder sets up each thread's new worktree (install dependencies, copy
   `.env` from your checkout) before the thread's first turn, and gives every
