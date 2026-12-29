@@ -17,6 +17,7 @@ import SwiftUI
 ///     Meshvy --snapshot-project-settings out.png [--tab usage]
 ///                                             Project settings for the demo project, on one page
 ///     Meshvy --snapshot-new-project out.png   the New project window
+///     Meshvy --snapshot-acp-agent out.png     the Add an ACP agent sheet
 ///
 /// Add `-meshvy.theme light` or `dark` to pick the theme for one run: an
 /// argument of that form overrides the saved setting without changing it.
@@ -27,7 +28,7 @@ import SwiftUI
 enum DevTools {
     static var isRunning: Bool {
         let arguments = CommandLine.arguments
-        return ["--mcptest", "--snapshot", "--snapshot-settings", "--snapshot-project-settings", "--snapshot-new-project"]
+        return ["--mcptest", "--snapshot", "--snapshot-settings", "--snapshot-project-settings", "--snapshot-new-project", "--snapshot-acp-agent"]
             .contains(where: arguments.contains)
     }
 
@@ -48,6 +49,10 @@ enum DevTools {
         }
         if let path = value("--snapshot-new-project", in: arguments) {
             Snapshot.window(to: path, title: "New project") { model in AnyView(ProjectWindows.newProject(model: model)) }
+            return true
+        }
+        if let path = value("--snapshot-acp-agent", in: arguments) {
+            Snapshot.window(to: path, title: "Add an ACP agent") { model in AnyView(ACPAgentWindows.add(model: model)) }
             return true
         }
         if let path = value("--snapshot-settings", in: arguments) {

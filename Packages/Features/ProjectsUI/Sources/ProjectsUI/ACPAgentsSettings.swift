@@ -92,7 +92,7 @@ private struct ACPAgentRow: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let path = agent.locate()
+        let path = model.acpPath(agent)
         HStack(spacing: 8) {
             Text(agent.name).font(Theme.ui(12.5, .medium)).frame(width: Theme.scaled(90), alignment: .leading)
                 .lineLimit(1)
@@ -124,9 +124,11 @@ private struct ACPAgentRow: View {
 }
 
 /// Adds or changes one of the person's ACP agents.
-private struct ACPAgentSheet: View {
+struct ACPAgentSheet: View {
     var model: ProjectsModel
     var agent: ACPAgent?
+    /// Fields to start from when adding (screenshots).
+    var draft: ACPAgent? = nil
     @State private var name = ""
     @State private var command = ""
     @State private var arguments = ""
@@ -168,7 +170,7 @@ private struct ACPAgentSheet: View {
             PrimaryButton(title: "Save", isEnabled: valid, action: save)
         }
         .onAppear {
-            guard let agent else { return }
+            guard let agent = agent ?? draft else { return }
             name = agent.name
             command = agent.command
             arguments = agent.arguments.joined(separator: " ")
@@ -197,5 +199,36 @@ private struct ACPAgentSheet: View {
             signInArguments: words(signIn).isEmpty ? nil : words(signIn)
         ))
         dismiss()
+    }
+}
+
+// MARK: - Demo and snapshots
+
+extension Demo {
+    /// One agent of the person's own, and the models each agent reported,
+    /// for screenshots.
+    @MainActor
+    static func addACPAgents(to model: ProjectsModel) {
+        let goose = ACPAgent(id: "goose", name: "Goose", command: "goose", arguments: ["acp"], signInArguments: ["configure"])
+        model.customACPAgents = [goose]
+        model.acpRegistry.set([goose])
+        var catalog = model.catalog
+        catalog.setCustomACPAgents([goose])
+        catalog.replaceACP(.kiro, with: [("auto", "Auto"), ("claude-sonnet-5-5", "Claude Sonnet 5.5"), ("claude-opus-5-5", "Claude Opus 5.5")])
+        catalog.replaceACP(.opencode, with: [
+            ("anthropic/claude-sonnet-5-5", "Anthropic: Claude Sonnet 5.5"),
+            ("openai/gpt-6.2-sol", "OpenAI: GPT-6.2 Sol"),
+            ("google/gemini-4", "Google: Gemini 4"),
+        ])
+        catalog.replaceACP(.acp, agent: "goose", with: [("claude-sonnet-5-5", "Claude Sonnet 5.5")])
+        model.catalog = catalog
+    }
+}
+
+/// The Add an ACP agent sheet, filled in, for `--snapshot-acp-agent`.
+public enum ACPAgentWindows {
+    public static func add(model: ProjectsModel) -> some View {
+        ACPAgentSheet(model: model, agent: nil, draft: ACPAgent(
+            id: "amp", name: "Amp", command: "amp", arguments: ["acp"], signInArguments: ["login"]))
     }
 }

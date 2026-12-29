@@ -203,7 +203,8 @@ public final class ProjectsModel {
     /// Shows projects that are not saved or run: for screenshots and previews.
     public func loadDemo(_ states: [ProjectState], busy: [String: Set<String>] = [:],
                          queued: [String: [String: Set<String>]] = [:]) {
-        installedRuntimes = [.claudeCode, .codex, .antigravity]
+        installedRuntimes = [.claudeCode, .codex, .antigravity, .kiro, .opencode]
+        Demo.addACPAgents(to: self)
         accounts = [.claude: .signedIn("Claude Max · you@example.com"), .openai: .signedIn("ChatGPT account"),
                     .gemini: .unknown, .grok: .notInstalled]
         for state in states {
@@ -269,11 +270,17 @@ public final class ProjectsModel {
 
     // MARK: Models
 
+    /// Where an ACP agent's command is. The demo shows Kiro, OpenCode and
+    /// its own agents as installed.
+    func acpPath(_ agent: ACPAgent) -> String? {
+        isDemo ? "/usr/local/bin/\(agent.command)" : agent.locate()
+    }
+
     /// Whether a model can run here: its CLI is installed, or its key is set.
     public func isAvailable(_ choice: ModelChoice) -> Bool {
         switch choice.runtime {
         case .api: return choice.provider == .local || credentials.apiKey(for: choice.provider) != nil
-        case .acp: return customACPAgents.first { $0.id == choice.acpParts.agent }?.locate() != nil
+        case .acp: return customACPAgents.first { $0.id == choice.acpParts.agent }.flatMap(acpPath) != nil
         default: return installedRuntimes.contains(choice.runtime)
         }
     }
