@@ -106,3 +106,31 @@ jobs:
           name: snapshots
           path: ${{ runner.temp }}/*.png
           if-no-files-found: ignore
+
+  linux-serve:
+    # `meshvy-serve` is the headless server for a Linux VPS (Docs/serve.md).
+    # Only it and the modules under it build on Linux; the app needs macOS.
+    runs-on: ubuntu-24.04
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build meshvy-serve
+        run: |
+          set -o pipefail
+          swift build -c release --product meshvy-serve 2>&1 | tee /tmp/build.log
+          if grep "warning:" /tmp/build.log | grep -qE "Packages/Features/ServeKit|Apps/Server"; then
+            echo "::error::warnings in ServeKit or meshvy-serve"
+            exit 1
+          fi
+      - name: Smoke test
+        run: |
+          BIN="$(swift build -c release --show-bin-path)/meshvy-serve"
+          "$BIN" --help
+          mkdir -p /tmp/library
+          "$BIN" --library /tmp/library --port 7420 > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:7420/ > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:7420/ | grep -q "<title>Meshvy</title>"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7420/api/waiting)" = 401
+          TOKEN="$(cat ~/.meshvy/serve-token)"
+          curl -sf -H "Authorization: Bearer $TOKEN" http://127.0.0.1:7420/api/projects | grep -q '^\[\]$'
+          echo "meshvy-serve OK"

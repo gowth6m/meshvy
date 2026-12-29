@@ -69,6 +69,23 @@ opens without a warning. Check for yourself:
 
 Once installed, Meshvy updates itself — see [Updating](#updating).
 
+## On a Mac mini or a server, with your phone
+
+`Meshvy serve` runs your projects with no window, on an always-on Mac or (as
+`meshvy-serve`) a Linux box, and serves a web app for your phone: every
+question waiting on you in one list, answered in a tap, plus each thread's
+chat, live, to read and reply to. With `--notify` your phone gets a
+notification (through [ntfy](https://ntfy.sh)) when a thread needs you.
+
+```sh
+/Applications/Meshvy.app/Contents/MacOS/Meshvy serve --url https://mac-mini.your-tailnet.ts.net
+```
+
+Setup with Tailscale, LaunchAgent and systemd, pairing and the API are in
+[Docs/serve.md](Docs/serve.md).
+
+<img src="Docs/phone-light.png" width="300" alt="The phone client: questions waiting on you, answered in one tap">
+
 ## Uninstall
 
 **Meshvy → Uninstall Meshvy…**, or run the script that ships inside the app:
@@ -205,6 +222,8 @@ Packages/
   Features/ProjectKit       the engine: projects, runtimes, model clients, tools,
                             the catalog, the MCP bridge (no UI; tested on Linux)
   Features/ProjectsUI       the window
+  Features/ServeKit         `meshvy serve`: headless projects, HTTP API, phone app
+Apps/Server/Sources/MeshvyServe  `meshvy-serve`, the same server for Linux
 Docs/Architecture           decisions, newest last
 ```
 

@@ -53,7 +53,10 @@ let package = Package(
     name: "Meshvy",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Meshvy", targets: ["Meshvy"])
+        .executable(name: "Meshvy", targets: ["Meshvy"]),
+        // `meshvy serve` without the app, for a Linux VPS. The Mac app has
+        // the same command built in (`Meshvy serve`).
+        .executable(name: "meshvy-serve", targets: ["MeshvyServe"]),
     ],
     targets: [
 
@@ -83,6 +86,11 @@ let package = Package(
         // See Docs/Architecture/0009-projects-on-any-model.md.
         .meshvy("ProjectKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
 
+        // Runs a library of projects with no window and serves the phone
+        // client over HTTP. Foundation and sockets only, so it builds on
+        // Linux. See Docs/Architecture/0011-headless-serve.md.
+        .meshvy("ServeKit", tier: "Features", deps: ["ProjectKit"]),
+
         // MARK: - Feature UI
         // The window: projects, the coordinator's chat, the Overview of
         // threads, the model picker, settings.
@@ -96,8 +104,17 @@ let package = Package(
 
         .executableTarget(
             name: "Meshvy",
-            dependencies: ["ProjectsUI", "ProjectKit", "DesignSystem", "UpdateKit"],
+            dependencies: ["ProjectsUI", "ProjectKit", "ServeKit", "DesignSystem", "UpdateKit"],
             path: "Apps/macOS/Sources/Meshvy",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+
+        // The headless server alone: `meshvy-serve` (and `meshvy-serve mcp`
+        // for the CLI agents it starts). API keys come from the environment.
+        .executableTarget(
+            name: "MeshvyServe",
+            dependencies: ["ServeKit", "ProjectKit"],
+            path: "Apps/Server/Sources/MeshvyServe",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
 
@@ -107,6 +124,7 @@ let package = Package(
         .meshvyTests("MeshvyCore", tier: "Foundation"),
         .meshvyTests("ProcessKit", tier: "Platform"),
         .meshvyTests("ProjectKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
+        .meshvyTests("ServeKit", tier: "Features", deps: ["ProjectKit"]),
     ]
 )
 

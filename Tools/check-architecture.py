@@ -22,8 +22,8 @@ TIERS = {
     0: ["MeshvyCore"],
     1: ["ProcessKit", "DesignSystem"],
     2: ["UpdateKit", "ProjectKit"],
-    3: ["ProjectsUI"],
-    4: ["Meshvy"],
+    3: ["ProjectsUI", "ServeKit"],
+    4: ["Meshvy", "MeshvyServe"],
 }
 RANK = {name: rank for rank, names in TIERS.items() for name in names}
 
