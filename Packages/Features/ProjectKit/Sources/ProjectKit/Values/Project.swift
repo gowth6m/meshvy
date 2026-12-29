@@ -417,6 +417,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var usageByModel: [String: Usage]
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
+    /// Where each turn began, oldest first, so an earlier message can be
+    /// edited and the conversation (and its files) taken back to it.
+    public var checkpoints: [TurnCheckpoint]
     /// Plan mode: the thread may read and explore but change nothing until
     /// the person approves its plan.
     public var planning: Bool
@@ -443,6 +446,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         usageByModel: [String: Usage] = [:],
         pullRequests: [PullRequest] = [],
         carriedContext: String? = nil,
+        checkpoints: [TurnCheckpoint] = [],
         planning: Bool = false,
         issue: IssueLink? = nil
     ) {
@@ -460,6 +464,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.usage = usage
         self.usageByModel = usageByModel
         self.pullRequests = pullRequests
+        self.checkpoints = checkpoints
         self.carriedContext = carriedContext
         self.planning = planning
         self.issue = issue
@@ -479,6 +484,11 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     public var lastActivity: Date { messages.last?.at ?? createdAt }
 
+    /// The checkpoint of the turn that answered one of the person's messages.
+    public func checkpoint(for messageID: String) -> TurnCheckpoint? {
+        checkpoints.last { $0.messageIDs.contains(messageID) }
+    }
+
     /// Where this thread stands, given whether a turn is running now.
     public func state(running: Bool) -> ThreadState {
         if resolvedAt != nil { return .resolved }
@@ -493,7 +503,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext, planning
+        case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext, checkpoints, planning
         case issue
     }
 
@@ -513,6 +523,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         usage = c.value(.usage, or: Usage())
         usageByModel = c.value(.usageByModel, or: [:])
         pullRequests = c.value(.pullRequests, or: [])
+        checkpoints = c.value(.checkpoints, or: [])
         carriedContext = c.optional(String.self, .carriedContext)
         planning = c.value(.planning, or: false)
         issue = c.optional(IssueLink.self, .issue)
