@@ -65,6 +65,8 @@ public actor ProjectEngine {
     private var resumes: [String: Task<Void, Never>] = [:]
     /// When each waiting conversation runs again.
     public private(set) var resumesAt: [String: Date] = [:]
+    /// Conversations being compacted, and the summary posted so far.
+    private var compacting: [String: String] = [:]
 
     public init(
         state: ProjectState,
@@ -469,6 +471,219 @@ public actor ProjectEngine {
         changed(id)
     }
 
+    // MARK: - Fork and compact
+
+    /// The person's `/fork`: a new thread with this thread's chat, model and
+    /// checklist, that carries on from here while the original stays as it
+    /// is. Its model is given the history once, before its first wake. A
+    /// first message, when given, is sent to the fork at once.
+    @discardableResult
+    public func fork(_ id: String, message: String? = nil) async throws -> String {
+        guard id != Conversation.coordinatorID, let source = state.conversation(id) else {
+            throw ToolInputError("Only a thread can be forked.")
+        }
+        _ = try runtimes.runtime(for: source.model)
+        let title = Self.forkTitle(source.title, taken: Set(state.threads.map(\.title)))
+        let newID = Identifier.make("t")
+        let folder = try await folders.folder(forThread: newID, title: title, settings: state.settings)
+        let now = clock()
+
+        var fork = Conversation(id: newID, title: title, model: source.model, createdAt: now, folder: folder)
+        // An open question stays with the original: answering it in two
+        // places would wake two threads.
+        fork.messages = source.messages.filter { !($0.kind == .decision && $0.decision?.chosen == nil) }
+        fork.messages.append(ChatMessage(at: now, author: .system, text: "Forked from \(source.title)."))
+        fork.checklist = source.checklist
+        // The API runtime can take the history as it is; a CLI's session
+        // can't be shared, so its model reads the chat instead.
+        let copiesTranscript = source.model.runtime == .api && !source.transcript.isEmpty
+        if copiesTranscript { fork.transcript = source.transcript }
+        fork.carriedContext = Self.forkContext(of: source, folder: folder, includeHistory: !copiesTranscript)
+        state.threads.append(fork)
+        state.update(Conversation.coordinatorID) {
+            $0.messages.append(ChatMessage(at: now, author: .person, kind: .threadStarted, text: title, threadID: newID))
+        }
+        save()
+        changed(Conversation.coordinatorID)
+        changed(newID)
+        if let message = message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
+            personSays(message, in: newID)
+        }
+        return newID
+    }
+
+    /// "Fix login (fork)", then "Fix login (fork 2)".
+    static func forkTitle(_ title: String, taken: Set<String>) -> String {
+        var base = title
+        if let range = base.range(of: #" \(fork( \d+)?\)$"#, options: .regularExpression) {
+            base.removeSubrange(range)
+        }
+        var candidate = "\(base) (fork)"
+        var n = 2
+        while taken.contains(candidate) {
+            candidate = "\(base) (fork \(n))"
+            n += 1
+        }
+        return candidate
+    }
+
+    /// What a fork's first turn is told about where it came from.
+    static func forkContext(of source: Conversation, folder: String?, includeHistory: Bool) -> String {
+        var lines = ["<fork from=\"\(source.title)\">",
+                     "The person forked the thread \"\(source.title)\" into this one. You carry on from where it was; the original thread stays as it is and may keep working on its own."]
+        if let folder, folder != source.folder {
+            var line = "Your folder, \(folder), is new and does not have the original thread's uncommitted changes."
+            if let old = source.folder { line += " The original worked in \(old), which you may read." }
+            lines.append(line)
+        }
+        if includeHistory {
+            lines.append("The conversation so far, as the person saw it:")
+            lines.append("<history>\n\(history(of: source))\n</history>")
+        } else {
+            lines.append("You have the conversation so far in your history.")
+        }
+        lines.append("</fork>")
+        return lines.joined(separator: "\n")
+    }
+
+    /// The chat as text, newest last, cut from the front to stay short.
+    static func history(of conversation: Conversation, limit: Int = 60_000) -> String {
+        var entries: [String] = []
+        for message in conversation.messages {
+            let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            switch message.kind {
+            case .text:
+                guard !text.isEmpty || !message.attachments.isEmpty else { continue }
+                let who: String
+                switch message.author.kind {
+                case .person: who = "person"
+                case .system: who = "meshvy"
+                default: who = "you"
+                }
+                var entry = "[\(who)] \(text)"
+                if !message.attachments.isEmpty { entry += "\n(attached: \(message.attachments.joined(separator: ", ")))" }
+                entries.append(entry)
+            case .relay:
+                let who = message.author.kind == .coordinator ? "coordinator" : "you, to the coordinator"
+                entries.append("[\(who)] \(text)")
+            case .decision:
+                guard let decision = message.decision else { continue }
+                var entry = "[you asked] \(decision.question)"
+                if let chosen = decision.chosen, decision.options.indices.contains(chosen) {
+                    entry += "\n[person chose] \(decision.options[chosen].label)"
+                }
+                entries.append(entry)
+            case .turnLog:
+                if !message.steps.isEmpty {
+                    entries.append("[you worked] " + message.steps.map { "\($0.name) \($0.summary)" }.joined(separator: "; "))
+                }
+            case .compacted:
+                entries.append("[summary of everything before this point]\n\(text)")
+            case .error:
+                entries.append("[error] \(text)")
+            case .threadStarted:
+                continue
+            }
+        }
+        var out = entries.joined(separator: "\n\n")
+        if out.count > limit {
+            out = "[earlier messages left out]\n\n" + String(out.suffix(limit))
+        }
+        return out
+    }
+
+    /// The person's `/compact`: the model writes a summary of the work so
+    /// far in its own session, then its history and session are dropped
+    /// and its next turn starts from the summary. Frees the context of a
+    /// long thread on any runtime.
+    public func compact(_ id: String) throws {
+        guard let conversation = state.conversation(id) else { return }
+        guard running[id] == nil else {
+            throw ToolInputError("Wait for this turn to end, or stop it, before compacting.")
+        }
+        guard conversation.runtimeSessionID != nil || !conversation.transcript.isEmpty else {
+            throw ToolInputError("There is nothing to compact yet.")
+        }
+        _ = try runtimes.runtime(for: conversation.model)
+        compacting[id] = ""
+        running[id] = Task { await self.compactTurn(id) }
+        changed(id)
+    }
+
+    static let compactPrompt = """
+        <compact>
+        The person asked to compact this conversation. Write a summary that you \
+        will continue from in place of the conversation so far: the goal, what \
+        the person asked for and decided, what is done, files and branches \
+        involved, pull requests, open questions, and the next steps. Be \
+        specific and complete but brief. Do not call any tool or change \
+        anything: answer with the summary alone, as plain text.
+        </compact>
+        """
+
+    private func compactTurn(_ id: String) async {
+        guard let conversation = state.conversation(id) else {
+            compacting[id] = nil
+            return finish(id)
+        }
+        do {
+            let runtime = try runtimes.runtime(for: conversation.model)
+            var input = Self.compactPrompt
+            if let carried = conversation.carriedContext { input = carried + "\n\n" + input }
+            let context = TurnContext(
+                system: brief(for: conversation),
+                history: conversation.transcript,
+                input: input,
+                tools: [],
+                model: conversation.model,
+                sessionID: conversation.runtimeSessionID,
+                folder: conversation.folder,
+                conversationID: id,
+                allowCommands: false
+            )
+            let result = try await runtime.runTurn(
+                context,
+                tools: { [weak self] name, input in
+                    guard let self else { return .error("The project closed.") }
+                    return await self.handleTool(name, input, from: id)
+                },
+                activity: { [weak self] activity in Task { await self?.setActivity(id, activity) } }
+            )
+            let posted = compacting[id] ?? ""
+            let summary = (posted.isEmpty ? result.finalText : posted).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !summary.isEmpty else { throw ToolInputError("The model wrote no summary, so nothing was compacted.") }
+            let now = clock()
+            state.update(id) {
+                $0.transcript = []
+                $0.runtimeSessionID = nil
+                $0.carriedContext = "<summary>\nThe conversation so far was compacted at the person's request. Your summary of it:\n\n\(summary)\n</summary>"
+                $0.usage = $0.usage + result.usage
+                $0.messages.append(ChatMessage(at: now, author: .system, kind: .compacted, text: summary))
+            }
+        } catch is CancellationError {
+            note("Stopped compacting.", in: id)
+        } catch {
+            let now = clock()
+            let reason = Self.message(error)
+            state.update(id) {
+                $0.messages.append(ChatMessage(at: now, author: .system, kind: .error, text: "Could not compact: \(reason)"))
+            }
+        }
+        compacting[id] = nil
+        finish(id)
+    }
+
+    /// While compacting, the summary is the only thing the model may hand
+    /// over: a post_message is kept as the summary, and nothing else runs.
+    private func compactingTool(_ name: String, _ input: JSONValue, from id: String) -> ToolOutput {
+        let bare = name.components(separatedBy: "__").last ?? name
+        if bare == "post_message", let text = input["text"]?.string {
+            compacting[id] = text
+            return ToolOutput("Kept as the summary. End your turn now.")
+        }
+        return .error("Not now: answer with the summary alone, as plain text.")
+    }
+
     // MARK: - Turns
 
     private func deliver(_ wake: Wake, to id: String) {
@@ -496,10 +711,12 @@ public actor ProjectEngine {
         guard let conversation = state.conversation(id) else { return finish(id) }
         do {
             let runtime = try runtimes.runtime(for: conversation.model)
+            var input = Wake.render(wakes)
+            if let carried = conversation.carriedContext { input = carried + "\n\n" + input }
             let context = TurnContext(
                 system: brief(for: conversation),
                 history: conversation.transcript,
-                input: Wake.render(wakes),
+                input: input,
                 tools: tools(for: conversation, runtime: runtime),
                 model: conversation.model,
                 sessionID: conversation.runtimeSessionID,
@@ -526,6 +743,7 @@ public actor ProjectEngine {
                 $0.transcript += result.newMessages
                 $0.usage = $0.usage + result.usage
                 $0.runtimeSessionID = result.sessionID ?? $0.runtimeSessionID
+                $0.carriedContext = nil
                 $0.failed = false
             }
             // A model that answered in plain text instead of calling
@@ -626,6 +844,7 @@ public actor ProjectEngine {
 
     func handleTool(_ name: String, _ input: JSONValue, from id: String) async -> ToolOutput {
         guard let conversation = state.conversation(id) else { return .error("This conversation is gone.") }
+        if compacting[id] != nil { return compactingTool(name, input, from: id) }
         if WorkspaceTools.names.contains(name) {
             guard let workspace = workspace(for: conversation) else { return .error("You have no folder.") }
             if conversation.folder == nil && !["read_file", "list_files"].contains(name) {
