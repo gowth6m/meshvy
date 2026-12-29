@@ -124,14 +124,24 @@ struct ExternalAPITests {
         let server = try ExternalAPI.startServer(at: path, api: ExternalAPI { [app] in [app] })
         defer { server.stop() }
 
-        let output = await Task.detached {
+        let output = await offPool {
             MCPServer.external(socket: path).call(ToolBridge.Request(conversation: "external:x", name: "list_projects", input: [:]))
-        }.value
+        }
         #expect(output.text.contains("\"P\": 0 threads"))
 
-        let closed = await Task.detached {
+        let closed = await offPool {
             MCPServer.external(socket: path + ".none").call(ToolBridge.Request(conversation: "external:", name: "list_projects", input: [:]))
-        }.value
+        }
         #expect(closed == .error(ExternalAPI.unreachable))
+    }
+}
+
+/// Runs a blocking call on a GCD thread. A socket call blocks its thread
+/// until the server answers, and the server answers on the Swift
+/// concurrency pool, so blocking a pool thread for it can starve the pool
+/// on a small runner and hang the suite.
+private func offPool<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T {
+    await withCheckedContinuation { continuation in
+        DispatchQueue.global().async { continuation.resume(returning: body()) }
     }
 }
