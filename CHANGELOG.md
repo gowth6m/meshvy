@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- **A terminal in every thread.** The terminal button in a thread's header,
+  or ⌘J, opens a drawer under the chat with your login shell already in
+  that thread's worktree, so you can run the app, look at a diff or try a
+  command on the thread's branch without leaving Meshvy. Drag its top edge
+  to resize it. Hiding the drawer or switching threads keeps the shell
+  running (a dot on the button says so); Restart, Stop and Open in
+  Terminal are on the drawer's bar, and every shell is hung up when Meshvy
+  quits.
 - **Scheduled tasks.** A project's coordinator can now be woken on a
   schedule, once, hourly, daily, on weekdays or weekly, with a prompt such as
   "triage new GitHub issues and post a summary". Ask the coordinator in the

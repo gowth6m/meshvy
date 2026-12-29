@@ -62,6 +62,7 @@ Apps/macOS/                  the app: entry point, menus, Meshvy mcp, harnesses
 Packages/
   Foundation/MeshvyCore/     lenient decoding, formatting
   Platform/ProcessKit/       running a subprocess without blocking
+  Platform/TerminalKit/      a shell on a pseudo-terminal, through SwiftTerm
   DesignSystem/              palette, type, the mark, sheet chrome
   Features/
     UpdateKit/               finding and installing a new Meshvy

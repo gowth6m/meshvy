@@ -516,6 +516,7 @@ struct ThreadView: View {
                         PlanModeChip { model.setPlanning(false, for: threadID, in: project) }
                     }
                     Spacer()
+                    TerminalToggle(project: project, thread: thread)
                     if thread.folder != nil {
                         PanelIconButton(systemName: "plus.forwardslash.minus", help: "Review changes") {
                             model.showChanges(of: threadID, in: project)
@@ -557,7 +558,12 @@ struct ThreadView: View {
                         .padding(.horizontal, 14)
                         .padding(.top, 10)
                 }
-                ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
+                ThreadTerminalSplit(project: project, thread: thread) {
+                    ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .meshvyToggleTerminal)) { _ in
+                withAnimation(.easeOut(duration: 0.16)) { ThreadTerminals.shared.toggle(project: project.id, thread: threadID) }
             }
         }
     }

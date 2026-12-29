@@ -184,7 +184,8 @@ open dist/Meshvy.app
 `xcbuild`, which the Command Line Tools do not ship. `UNIVERSAL=0` gives a
 faster native-only build while developing.
 
-There are no package dependencies. Brand assets are in `Resources/brand/`;
+The one package dependency is [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm),
+the terminal emulator behind each thread's terminal drawer. Brand assets are in `Resources/brand/`;
 `./Scripts/make-icon.sh` rebuilds the icon from `app-icon.png`.
 
 ## Releasing
@@ -223,6 +224,7 @@ Apps/macOS/Sources/Meshvy   entry point, menus, Meshvy mcp, --mcptest and --snap
 Packages/
   Foundation/MeshvyCore     lenient decoding, formatting
   Platform/ProcessKit       running processes without blocking
+  Platform/TerminalKit      a shell on a pseudo-terminal (SwiftTerm), for thread terminals
   DesignSystem              palette, type, the mark, sheet chrome
   Features/UpdateKit        self-update from GitHub Releases
   Features/ProjectKit       the engine: projects, runtimes, model clients, tools,

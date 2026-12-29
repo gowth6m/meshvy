@@ -10,7 +10,7 @@ import SwiftUI
 ///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
 ///     Meshvy --snapshot out.png [--thread ID] [--page projects|plugins]
 ///                                [--panel context|expanded|hidden] [--sidebar-closed]
-///                                [--search QUERY]
+///                                [--search QUERY] [-meshvy.snapshotTerminal YES]
 ///                                             the window, on the demo project
 ///     Meshvy --snapshot-settings out.png [--tab accounts]
 ///                                             Settings, on the demo accounts, on one page
@@ -71,7 +71,8 @@ enum DevTools {
             Snapshot.run(to: path, thread: value("--thread", in: arguments),
                          page: value("--page", in: arguments).flatMap(SidebarPage.init(rawValue:)) ?? .project,
                          panel: value("--panel", in: arguments),
-                         search: value("--search", in: arguments))
+                         search: value("--search", in: arguments),
+                         terminal: UserDefaults.standard.bool(forKey: "meshvy.snapshotTerminal"))
             return true
         }
         return false
@@ -147,7 +148,7 @@ enum MCPTest {
 @MainActor
 enum Snapshot {
     static func run(to path: String, thread: String?, page: SidebarPage = .project, panel: String? = nil,
-                    search: String? = nil) {
+                    search: String? = nil, terminal: Bool = false) {
         let model = AppModel.projects
         model.loadDemo(Demo.projects(), busy: Demo.busy, queued: Demo.queued)
         model.openThreadID = thread
@@ -167,9 +168,17 @@ enum Snapshot {
                 if let search {
                     NotificationCenter.default.post(name: .meshvySearch, object: search)
                 }
+                // Opened once the window is up, as a person would, so the
+                // shell starts in a laid-out drawer.
+                if terminal, let thread, let project = model.selected {
+                    print("terminal: opening with \(NSApp.windows.count) window(s)")
+                    fflush(stdout)
+                    ThreadTerminals.shared.demo = true
+                    ThreadTerminals.shared.setOpen(true, project: project.id, thread: thread)
+                }
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (terminal ? 3.5 : 2.5)) {
             MainActor.assumeIsolated { capture(to: path) }
         }
     }
@@ -193,7 +202,8 @@ enum Snapshot {
     private static func capture(to path: String, window chosen: NSWindow? = nil) {
         guard let window = chosen ?? NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
               let view = window.contentView?.superview ?? window.contentView else {
-            DevTools.fail("no window to capture")
+            let windows = NSApp.windows.map { "\(type(of: $0)) visible=\($0.isVisible) frame=\($0.frame)" }
+            DevTools.fail("no window to capture; windows: \(windows)")
         }
         // Drawn at 2x whatever the runner's display is, so it reads like a
         // Retina screenshot rather than a 1x capture.

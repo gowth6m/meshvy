@@ -78,6 +78,7 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/handoff-$theme.png" --thread t-api-bench -meshvy.theme "$theme" -meshvy.expandTurnLogs YES
             "$BIN" --snapshot "$RUNNER_TEMP/delegate-$theme.png" --thread t-api-bench -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/pull-request-$theme.png" --thread t-payments -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/terminal-$theme.png" --thread t-payments -meshvy.theme "$theme" -meshvy.snapshotTerminal YES
             "$BIN" --snapshot "$RUNNER_TEMP/edit-message-$theme.png" --thread t-coupons -meshvy.theme "$theme" -meshvy.editMessage m-coupons-2
             "$BIN" --snapshot "$RUNNER_TEMP/edit-message-wide-$theme.png" --thread t-coupons --panel expanded -meshvy.theme "$theme" -meshvy.editMessage m-coupons-2
             "$BIN" --snapshot "$RUNNER_TEMP/turn-log-$theme.png" --thread t-payments --panel expanded -meshvy.theme "$theme" -meshvy.expandTurnLogs YES

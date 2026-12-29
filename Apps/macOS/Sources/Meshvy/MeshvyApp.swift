@@ -94,6 +94,8 @@ struct MeshvyCommands: Commands {
                 .keyboardShortcut(.newThread)
             Button("Next Thread Waiting on Me") { post(.meshvyNextWaiting) }
                 .keyboardShortcut(.nextWaiting)
+            Button("Show or Hide Terminal") { post(.meshvyToggleTerminal) }
+                .keyboardShortcut(.toggleTerminal)
             Divider()
             Button("Refresh Model List") { MainActor.assumeIsolated { AppModel.projects.refreshCatalog() } }
         }
@@ -129,6 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // Hang up thread terminals, so their shells' children don't outlive Meshvy.
+        MainActor.assumeIsolated { ThreadTerminals.shared.stopAll() }
         // Dev servers started from a thread's Run button live in their own
         // process groups, so they would outlive the app.
         ActionRunner.stopEverything()

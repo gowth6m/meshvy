@@ -47,6 +47,7 @@ extension AppShortcut {
     public static let settings = AppShortcut("Settings", ",")
     public static let projectSettings = AppShortcut("Project settings", ",", [.command, .shift])
     public static let nextWaiting = AppShortcut("Next thread waiting on me", "n", [.command, .option])
+    public static let toggleTerminal = AppShortcut("Show or hide the thread's terminal", "j")
     public static let shortcuts = AppShortcut("Keyboard shortcuts", "/")
     public static let send = AppShortcut("Send message", .return, [])
     public static let newLine = AppShortcut("New line in a message", .return, .shift)
@@ -87,7 +88,7 @@ struct ShortcutsSheet: View {
                 ("Open recent project 1 to 9", "⌘1 … ⌘9"),
             ]),
             ShortcutGroup(title: "Threads", rows: [
-                row(.newThread), row(.nextWaiting), row(.send), row(.newLine),
+                row(.newThread), row(.nextWaiting), row(.toggleTerminal), row(.send), row(.newLine),
             ]),
         ]
     }
