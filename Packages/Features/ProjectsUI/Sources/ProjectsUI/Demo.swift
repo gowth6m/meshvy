@@ -66,6 +66,12 @@ public enum Demo {
                             The PR is open: **#212**.
                             """,
                             update: .ready),
+                // PR Watch woke the thread for a review on GitHub.
+                ChatMessage(at: ago(22), author: .system,
+                            text: "PR Watch: Changes requested on #212 by sam-lee."),
+                ChatMessage(at: ago(20), author: Author(kind: .thread, threadID: "t-payments", model: sonnet),
+                            text: "sam-lee asked for the merchant check to time out after 5 seconds and for a test of a declined card. Both are in and pushed to **#212**, and checks are green again.",
+                            update: .ready),
             ],
             checklist: "Add Apple Pay to checkout\n\n✓ Read the payment step\n✓ Add the Apple Pay button and session\n✓ Tests for the new flow\n✓ Open the PR",
             folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12",

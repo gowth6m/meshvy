@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **PR Watch.** A thread now wakes on its own when its pull request's checks
+  fail, a reviewer comments or requests changes, or the pull request is
+  merged or closed on GitHub. It gets the failing checks with links, or the
+  review comments with file and line, and a line in its chat says why it
+  woke. Each failure is reported once per push, bot chatter is skipped, and
+  a resolved thread reopens. Turn it off under Project settings > General >
+  Watch pull requests. An eye on the pull request card shows it's on.
 - **Other apps can start threads.** Meshvy is now an MCP server for apps
   such as Claude Code, Claude Desktop and Cursor: turn on Settings ▸ Other
   apps, paste the command or JSON it shows, and that app can list your

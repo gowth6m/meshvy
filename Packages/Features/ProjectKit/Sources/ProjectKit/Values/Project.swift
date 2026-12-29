@@ -30,6 +30,10 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
     /// Whether this project's coordinator and other projects' may message
     /// each other. Both ends must allow it.
     public var crossProjectMessages: Bool
+    /// PR Watch: whether a thread is woken on its own when its pull
+    /// request's checks fail, a review or comment comes in, or it is merged
+    /// or closed on GitHub.
+    public var watchPullRequests: Bool
     /// Whether new threads start in plan mode: they read and explore, post
     /// a plan for the person to approve, and change nothing until then.
     public var planFirst: Bool
@@ -53,6 +57,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         allowCommands: Bool = true,
         continueAfterLimits: Bool = true,
         crossProjectMessages: Bool = false,
+        watchPullRequests: Bool = true,
         planFirst: Bool = false,
         notifications: NotificationSettings = NotificationSettings()
     ) {
@@ -69,6 +74,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         self.allowCommands = allowCommands
         self.continueAfterLimits = continueAfterLimits
         self.crossProjectMessages = crossProjectMessages
+        self.watchPullRequests = watchPullRequests
         self.planFirst = planFirst
         self.notifications = notifications
     }
@@ -76,7 +82,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case name, icon, goal, instructions, folders, contextFiles, coordinatorModel, threadModel
         case allowedThreadModels, maxRunningThreads, allowCommands, continueAfterLimits, crossProjectMessages
-        case planFirst, notifications
+        case planFirst, notifications, watchPullRequests
     }
 
     public init(from decoder: Decoder) throws {
@@ -95,6 +101,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         allowCommands = c.value(.allowCommands, or: true)
         continueAfterLimits = c.value(.continueAfterLimits, or: true)
         crossProjectMessages = c.value(.crossProjectMessages, or: false)
+        watchPullRequests = c.value(.watchPullRequests, or: true)
         planFirst = c.value(.planFirst, or: false)
         notifications = c.value(.notifications, or: NotificationSettings())
     }
