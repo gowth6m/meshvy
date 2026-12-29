@@ -670,7 +670,7 @@ private struct PersonBubble: View {
 
     var body: some View {
         HStack {
-            Spacer(minLength: 80)
+            Spacer(minLength: editing ? 24 : 80)
             VStack(alignment: .trailing, spacing: 5) {
                 if !message.attachments.isEmpty {
                     FlowRow(items: message.attachments) { AttachmentChip(path: $0) }
@@ -764,20 +764,22 @@ private struct EditInPlace: View {
                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceRaised))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.accent.opacity(0.55), lineWidth: 1))
                 .onKeyPress(.escape) { cancel(); return .handled }
-                .frame(minWidth: 320)
             if filesCanGoBack {
                 Toggle(isOn: $rollBack) {
                     Text("Put the files back as they were before this message")
                         .font(Theme.ui(11))
                         .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .toggleStyle(.checkbox)
                 .help("Undo the changes the thread made to its files after this message, including commits it hasn't pushed")
             }
+            Text(canSend ? "Messages after this one will be removed." : "Stop the turn to send this.")
+                .font(Theme.ui(10.5))
+                .foregroundStyle(Theme.textTertiary)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
-                Text(canSend ? "Messages after this one will be removed." : "Stop the turn to send this.")
-                    .font(Theme.ui(10.5))
-                    .foregroundStyle(Theme.textTertiary)
                 QuietButton(title: "Cancel", help: "Keep the message as it was", action: cancel)
                 Button("Send", action: send)
                     .buttonStyle(.borderedProminent)
@@ -787,6 +789,9 @@ private struct EditInPlace: View {
                     .disabled(!canSend || empty)
             }
         }
+        // As wide as the bubble may grow, so it never runs past a narrow
+        // panel's edge.
+        .frame(maxWidth: .infinity, alignment: .trailing)
         .onAppear { focused = true }
     }
 }
