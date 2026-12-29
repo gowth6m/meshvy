@@ -17,6 +17,7 @@ import SwiftUI
 ///     Meshvy --snapshot-project-settings out.png [--tab usage]
 ///                                             Project settings for the demo project, on one page
 ///     Meshvy --snapshot-new-project out.png   the New project window
+///     Meshvy --snapshot-diff out.png          a thread's diff, with a comment
 ///
 /// Add `-meshvy.theme light` or `dark` to pick the theme for one run: an
 /// argument of that form overrides the saved setting without changing it.
@@ -27,7 +28,8 @@ import SwiftUI
 enum DevTools {
     static var isRunning: Bool {
         let arguments = CommandLine.arguments
-        return ["--mcptest", "--snapshot", "--snapshot-settings", "--snapshot-project-settings", "--snapshot-new-project"]
+        return ["--mcptest", "--snapshot", "--snapshot-settings", "--snapshot-project-settings", "--snapshot-new-project",
+                "--snapshot-diff"]
             .contains(where: arguments.contains)
     }
 
@@ -44,6 +46,10 @@ enum DevTools {
             Snapshot.window(to: path, title: "Project settings") { model in
                 AnyView(ProjectWindows.settings(model: model, tab: value("--tab", in: arguments) ?? "general"))
             }
+            return true
+        }
+        if let path = value("--snapshot-diff", in: arguments) {
+            Snapshot.window(to: path, title: "Changes") { model in AnyView(ProjectWindows.diff(model: model)) }
             return true
         }
         if let path = value("--snapshot-new-project", in: arguments) {
