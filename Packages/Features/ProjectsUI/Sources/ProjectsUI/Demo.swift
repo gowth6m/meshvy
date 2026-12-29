@@ -41,9 +41,11 @@ public enum Demo {
         let payments = Conversation(
             id: "t-payments",
             title: "Add Apple Pay to checkout",
-            model: sonnet,
+            model: sonnet.with(effort: .high),
             createdAt: ago(48),
             messages: [
+                ChatMessage(at: ago(48), author: .system, kind: .compacted,
+                            text: "Goal: Apple Pay in checkout behind the `apple_pay` flag. Read the payment step; next, the button and a merchant session route."),
                 ChatMessage(at: ago(48), author: .system, kind: .turnLog, text: TurnStep.summary(paymentSteps),
                             steps: paymentSteps,
                             duration: 1_154,
