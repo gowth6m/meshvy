@@ -152,14 +152,6 @@ enum Snapshot {
         let model = AppModel.projects
         model.loadDemo(Demo.projects(), busy: Demo.busy, queued: Demo.queued)
         model.openThreadID = thread
-        if terminal, let thread, let project = model.selected {
-            // Says why, if the window goes away while the shell starts.
-            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: nil) { note in
-                print("window closing: \(String(describing: note.object))\n" + Thread.callStackSymbols.prefix(40).joined(separator: "\n"))
-            }
-            ThreadTerminals.shared.demo = true
-            ThreadTerminals.shared.setOpen(true, project: project.id, thread: thread)
-        }
         model.page = page
         switch panel {
         case "context":
@@ -176,9 +168,16 @@ enum Snapshot {
                 if let search {
                     NotificationCenter.default.post(name: .meshvySearch, object: search)
                 }
+                // Opened once the window is up, as a person would, so the
+                // shell starts in a laid-out drawer.
+                if terminal, let thread, let project = model.selected {
+                    print("terminal: opening with \(NSApp.windows.count) window(s)")
+                    ThreadTerminals.shared.demo = true
+                    ThreadTerminals.shared.setOpen(true, project: project.id, thread: thread)
+                }
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (terminal ? 3.5 : 2.5)) {
             MainActor.assumeIsolated { capture(to: path) }
         }
     }
