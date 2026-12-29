@@ -19,6 +19,8 @@ It follows the design of projects in Claude Code:
 - **The Overview** groups threads by what they need from you: *Waiting on you*,
   *Ready for review*, *Working*, *Idle*, *Resolved*. A thread that asks a
   question shows a decision card with a recommended option.
+- **Plan mode** makes a thread post its plan as a card to approve before it
+  changes anything, for every new thread or just the ones you pick.
 - **Memory**, **instructions** and a **goal** belong to the project, and every
   turn starts from them, whichever model runs it.
 
@@ -120,6 +122,24 @@ without tool use are left out: they could not start a thread or edit a file.
 Keys are kept in your login keychain; a key in the environment
 (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`)
 works too.
+
+## Other apps
+
+Meshvy is also an MCP server for other apps. Turn on **Settings ▸ Other
+apps ▸ Let other apps start threads**, then add Meshvy to Claude Code, Codex,
+Claude Desktop, Cursor or anything else that speaks MCP; the page shows the
+exact command or JSON to paste. For Claude Code:
+
+```sh
+claude mcp add --scope user meshvy -- /Applications/Meshvy.app/Contents/MacOS/Meshvy mcp --external
+```
+
+That app can then `list_projects`, `start_thread`, `thread_status`,
+`list_threads` and `message_thread`. Threads it starts are yours, like the
+ones you start from the Threads panel, with a note saying which app started
+them. It can't answer a thread's question or merge a pull request; those stay
+in the window. Meshvy has to be open. See
+[ADR 11](Docs/Architecture/0011-mcp-for-other-apps.md).
 
 ## Coming from 0.13
 

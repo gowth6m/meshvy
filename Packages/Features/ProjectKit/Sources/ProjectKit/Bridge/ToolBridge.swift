@@ -36,12 +36,15 @@ public enum ToolBridge {
 
     /// Sends one call and waits for the answer. Blocking: it runs in the
     /// `meshvy mcp` process, which does nothing else.
-    public static func call(socket path: String, _ request: Request, timeout: TimeInterval = 3600) -> ToolOutput {
+    public static func call(
+        socket path: String, _ request: Request, timeout: TimeInterval = 3600,
+        unreachable: String = "Meshvy isn't running, or this project isn't open in it, so the project tools are unavailable."
+    ) -> ToolOutput {
         let fd = makeSocket()
         guard fd >= 0 else { return .error("Meshvy's tool bridge could not open a socket.") }
         defer { close(fd) }
         guard connect(fd, path) else {
-            return .error("Meshvy isn't running, or this project isn't open in it, so the project tools are unavailable.")
+            return .error(unreachable)
         }
         var seconds = timeval(tv_sec: Int(timeout), tv_usec: 0)
         _ = setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &seconds, socklen_t(MemoryLayout<timeval>.size))
