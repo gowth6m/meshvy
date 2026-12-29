@@ -10,7 +10,7 @@ import SwiftUI
 ///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
 ///     Meshvy --snapshot out.png [--thread ID] [--page projects|plugins]
 ///                                [--panel context|expanded|hidden] [--sidebar-closed]
-///                                [--search QUERY] [--terminal]
+///                                [--search QUERY] [-meshvy.snapshotTerminal YES]
 ///                                             the window, on the demo project
 ///     Meshvy --snapshot-settings out.png [--tab accounts]
 ///                                             Settings, on the demo accounts, on one page
@@ -72,7 +72,7 @@ enum DevTools {
                          page: value("--page", in: arguments).flatMap(SidebarPage.init(rawValue:)) ?? .project,
                          panel: value("--panel", in: arguments),
                          search: value("--search", in: arguments),
-                         terminal: arguments.contains("--terminal"))
+                         terminal: UserDefaults.standard.bool(forKey: "meshvy.snapshotTerminal"))
             return true
         }
         return false
@@ -172,6 +172,7 @@ enum Snapshot {
                 // shell starts in a laid-out drawer.
                 if terminal, let thread, let project = model.selected {
                     print("terminal: opening with \(NSApp.windows.count) window(s)")
+                    fflush(stdout)
                     ThreadTerminals.shared.demo = true
                     ThreadTerminals.shared.setOpen(true, project: project.id, thread: thread)
                 }
