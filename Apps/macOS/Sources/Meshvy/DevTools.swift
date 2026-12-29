@@ -192,7 +192,8 @@ enum Snapshot {
     private static func capture(to path: String, window chosen: NSWindow? = nil) {
         guard let window = chosen ?? NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
               let view = window.contentView?.superview ?? window.contentView else {
-            DevTools.fail("no window to capture")
+            let windows = NSApp.windows.map { "\(type(of: $0)) visible=\($0.isVisible) frame=\($0.frame)" }
+            DevTools.fail("no window to capture; windows: \(windows)")
         }
         // Drawn at 2x whatever the runner's display is, so it reads like a
         // Retina screenshot rather than a 1x capture.
