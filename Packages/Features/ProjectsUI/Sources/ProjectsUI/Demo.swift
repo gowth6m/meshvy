@@ -127,6 +127,13 @@ public enum Demo {
                             kind: .relay,
                             text: "Benchmarked GET /cart with 140 items: 1.82s before, 0.21s with the batched query. Left bench/cart.swift uncommitted for you.",
                             threadID: "t-api-bench"),
+                // Auto-accept edits: the batching edit went ahead, the
+                // benchmark waits for the person's OK.
+                ChatMessage(at: ago(2), author: Author(kind: .thread, threadID: "t-api", model: gpt),
+                            kind: .decision, text: "Allow this command?",
+                            decision: ToolApproval(tool: "run_command", kind: .command,
+                                                   summary: "npm run bench -- --route /cart --items 140")
+                                .decision(mode: .acceptEdits)),
                 ChatMessage(id: "m-api-queued", at: ago(1), author: .person,
                             text: "Keep the old endpoint working for the mobile app."),
             ],

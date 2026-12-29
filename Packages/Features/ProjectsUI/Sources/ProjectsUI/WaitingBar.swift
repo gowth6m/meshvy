@@ -108,6 +108,9 @@ struct WaitingBar: View {
                 .font(Theme.ui(13, .semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
+            if let approval = decision.approval {
+                ApprovalDetail(approval: approval, maxLines: 2)
+            }
             ForEach(Array(decision.options.enumerated()), id: \.offset) { offset, option in
                 CompactOption(option: option, recommended: offset == decision.recommended) {
                     model.answer(message, option: offset, in: project, conversation: thread.id)
