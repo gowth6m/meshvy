@@ -475,8 +475,11 @@ public struct ProjectState: Codable, Hashable, Sendable {
     /// When the person archived the project: it moves out of the project
     /// list and starts no turns until it is restored.
     public var archivedAt: Date?
+    /// Prompts the coordinator is woken with on a schedule.
+    public var schedules: [ScheduledTask]
 
-    public init(id: String = Identifier.make("p"), settings: ProjectSettings, threads: [Conversation] = []) {
+    public init(id: String = Identifier.make("p"), settings: ProjectSettings, threads: [Conversation] = [],
+                schedules: [ScheduledTask] = []) {
         self.id = id
         self.settings = settings
         self.coordinator = Conversation(
@@ -486,6 +489,7 @@ public struct ProjectState: Codable, Hashable, Sendable {
             folder: settings.folders.first
         )
         self.threads = threads
+        self.schedules = schedules
     }
 
     public func conversation(_ id: String) -> Conversation? {
@@ -506,7 +510,7 @@ public struct ProjectState: Codable, Hashable, Sendable {
     /// Every conversation's token use added up.
     public var usage: Usage { threads.reduce(coordinator.usage) { $0 + $1.usage } }
 
-    private enum CodingKeys: String, CodingKey { case id, settings, coordinator, threads, archivedAt }
+    private enum CodingKeys: String, CodingKey { case id, settings, coordinator, threads, archivedAt, schedules }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -515,6 +519,7 @@ public struct ProjectState: Codable, Hashable, Sendable {
         coordinator = try c.decode(Conversation.self, forKey: .coordinator)
         threads = c.value(.threads, or: [])
         archivedAt = c.optional(Date.self, .archivedAt)
+        schedules = c.value(.schedules, or: [])
     }
 }
 

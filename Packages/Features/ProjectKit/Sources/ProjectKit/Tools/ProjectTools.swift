@@ -103,7 +103,7 @@ public enum ProjectTools {
                         "text": Schema.string("The message, complete enough to act on without this chat."),
                     ], required: ["project_id", "text"])
                 ),
-            ]
+            ] + scheduleSpecs
         case .thread:
             specs += [
                 ToolSpec(
@@ -155,6 +155,35 @@ public enum ProjectTools {
         }
         return specs
     }
+
+    /// The coordinator's tools for scheduled tasks.
+    static let scheduleSpecs: [ToolSpec] = [
+        ToolSpec(
+            name: "schedule_task",
+            description: "Set up a task that wakes you on a schedule, such as \"every weekday at 9:00, triage new GitHub issues\". Each run arrives as a <scheduled-task> wake with the prompt. Use it when the person asks for something recurring or for later. Runs happen while Meshvy is open; a missed run happens once when it next is.",
+            inputSchema: Schema.object([
+                "title": Schema.string("Three to six words, such as Triage new issues."),
+                "prompt": Schema.string("What to do on each run, complete enough to act on with nothing else: what to check, where, and what to report or start."),
+                "frequency": Schema.string("How often.", enum: Schedule.Frequency.allCases.map(\.rawValue)),
+                "time": Schema.string("24-hour local time, such as 09:00. For hourly, the minute past the hour, such as :15. Default 09:00."),
+                "weekday": Schema.string("For weekly: the day, such as monday."),
+                "date": Schema.string("For once: local date and time, such as 2026-12-30 09:00."),
+            ], required: ["title", "prompt", "frequency"])
+        ),
+        ToolSpec(
+            name: "list_scheduled_tasks",
+            description: "List the project's scheduled tasks with their id, schedule, next run and prompt.",
+            inputSchema: Schema.object([:])
+        ),
+        ToolSpec(
+            name: "change_scheduled_task",
+            description: "Pause, resume or delete a scheduled task. To change what or when it runs, delete it and schedule a new one.",
+            inputSchema: Schema.object([
+                "task_id": Schema.string("The task's id, from list_scheduled_tasks."),
+                "action": Schema.string("What to do.", enum: ["pause", "resume", "delete"]),
+            ], required: ["task_id", "action"])
+        ),
+    ]
 
     /// Tools that end the turn's obligation to answer the person.
     static let replies: Set<String> = ["post_message", "request_decision", "no_reply_needed"]
