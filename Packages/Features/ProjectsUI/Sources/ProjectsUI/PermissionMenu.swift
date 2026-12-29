@@ -13,6 +13,7 @@ struct PermissionMenu: View {
     var isThread: Bool
     var runtime: Runtime
     var onSelect: (PermissionMode?) -> Void
+    @Environment(\.composerDensity) private var density
     @State private var hovering = false
 
     private var effective: PermissionMode { current ?? project }
@@ -42,7 +43,9 @@ struct PermissionMenu: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: effective.symbol).font(Theme.ui(10.5, .medium))
-                Text(effective.shortTitle).font(Theme.ui(12, .medium)).lineLimit(1)
+                if density == .regular {
+                    Text(effective.shortTitle).font(Theme.ui(12, .medium)).lineLimit(1)
+                }
             }
             .foregroundStyle(effective == .fullAccess ? Theme.needsYou : Theme.textSecondary)
             .padding(.horizontal, 7)
