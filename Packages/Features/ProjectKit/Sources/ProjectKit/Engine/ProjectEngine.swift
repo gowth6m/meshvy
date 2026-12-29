@@ -41,6 +41,7 @@ public actor ProjectEngine {
     private let memory: MemoryStore
     private let folders: ThreadFolderProvider
     private let pullRequests: PullRequestService
+    private let diffs: DiffService
     private let store: ProjectStore?
     private let clock: @Sendable () -> Date
 
@@ -62,6 +63,8 @@ public actor ProjectEngine {
     /// The running turn's tool calls, and when and where in the chat it began.
     private var turnSteps: [String: StepLog] = [:]
     private var turnStarts: [String: (at: Date, index: Int)] = [:]
+    /// What the running turn changed in its folder, once it has ended.
+    private var turnChanges: [String: TurnChanges] = [:]
     /// A failed turn's wakes, kept so the person can retry it.
     private var failedWakes: [String: [Wake]] = [:]
     /// Turns stopped by a usage limit, waiting for it to reset.
@@ -77,6 +80,7 @@ public actor ProjectEngine {
         memory: MemoryStore,
         folders: ThreadFolderProvider = SharedFolder(),
         pullRequests: PullRequestService = GitHubPullRequests(),
+        diffs: DiffService = GitDiffs(),
         store: ProjectStore? = nil,
         attachments: String? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
@@ -87,6 +91,7 @@ public actor ProjectEngine {
         self.memory = memory
         self.folders = folders
         self.pullRequests = pullRequests
+        self.diffs = diffs
         self.store = store
         self.clock = clock
     }
@@ -293,6 +298,39 @@ public actor ProjectEngine {
             text += " " + (await merge(ask.url, method: ask.method, in: id))
         }
         deliver(Wake(kind: .decision, at: clock(), text: text), to: id)
+    }
+
+    // MARK: - Diffs
+
+    /// The newest turn in a thread that changed its files.
+    public func latestChangedTurn(in id: String) -> ChatMessage? {
+        state.conversation(id)?.messages.last { $0.changes != nil }
+    }
+
+    /// The changes a thread's diff view shows. For `.turn`, the turn logged
+    /// as `turn`, or the newest one that changed anything. The branch is
+    /// compared with its pull request's base, or the default branch.
+    public func diff(_ scope: DiffScope, in id: String, turn messageID: String? = nil) async throws -> [FileDiff] {
+        guard let conversation = state.conversation(id), let folder = conversation.folder else {
+            throw ToolInputError("This thread has no folder, so there are no changes to show.")
+        }
+        var changes: TurnChanges?
+        if scope == .turn {
+            let message = messageID.flatMap { messageID in conversation.messages.first { $0.id == messageID } }
+                ?? latestChangedTurn(in: id)
+            changes = message?.changes
+            guard changes != nil else { return [] }
+        }
+        let base = (conversation.pullRequests.last { $0.isOpen } ?? conversation.pullRequests.last)?.base
+        return try await diffs.diff(scope, folder: folder, turn: changes, base: base)
+    }
+
+    /// The person sends the comments they left on a diff. They reach the
+    /// thread as the person's own message, like anything they type.
+    public func personComments(_ comments: [DiffComment], scope: DiffScope, note: String = "", in id: String) {
+        guard !comments.isEmpty || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let text = comments.isEmpty ? note : DiffComment.message(comments, scope: scope, note: note)
+        personSays(text, in: id)
     }
 
     // MARK: - Pull requests
@@ -716,6 +754,10 @@ public actor ProjectEngine {
 
     private func turn(_ id: String, _ wakes: [Wake]) async {
         guard let conversation = state.conversation(id) else { return finish(id) }
+        // Threads change files; the folder before and after the turn is
+        // what its diff shows.
+        let watched = conversation.isCoordinator ? nil : conversation.folder
+        let before: FolderSnapshot? = if let watched { await diffs.snapshot(folder: watched) } else { nil }
         do {
             let runtime = try runtimes.runtime(for: conversation.model)
             var input = Wake.render(wakes)
@@ -774,6 +816,12 @@ public actor ProjectEngine {
         } catch {
             fail(id, String(describing: error), wakes: wakes)
         }
+        if let watched, let before, !before.isEmpty {
+            let changed = before.changes(to: await diffs.snapshot(folder: watched))
+            if !changed.isEmpty {
+                turnChanges[id] = TurnChanges(repositories: changed, stat: await diffs.stat(of: changed, folder: watched))
+            }
+        }
         finish(id)
     }
 
@@ -814,10 +862,11 @@ public actor ProjectEngine {
     /// Adds the finished turn's log above what the turn posted.
     private func logTurn(_ id: String) {
         let steps = turnSteps.removeValue(forKey: id)?.steps ?? []
-        guard let start = turnStarts.removeValue(forKey: id), !steps.isEmpty else { return }
+        let changes = turnChanges.removeValue(forKey: id)
+        guard let start = turnStarts.removeValue(forKey: id), !steps.isEmpty || changes != nil else { return }
         let duration = clock().timeIntervalSince(start.at)
         let log = ChatMessage(at: start.at, author: .system, kind: .turnLog,
-                              text: TurnStep.summary(steps), steps: steps, duration: duration)
+                              text: TurnStep.summary(steps), steps: steps, duration: duration, changes: changes)
         state.update(id) {
             $0.messages.insert(log, at: min(start.index, $0.messages.count))
         }
