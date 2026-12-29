@@ -77,6 +77,10 @@ public enum Handoff {
             return "[tools] \(message.text):\n\(steps)"
         case .modelSwitch:
             return "[meshvy] \(message.text)"
+        case .compacted:
+            // The summary the conversation was compacted to: everything
+            // before it, in the old model's words.
+            return "[summary of everything before this point] \(clip(message.text, 4_000))"
         case .threadStarted:
             return "[meshvy] Started the thread \"\(message.text)\"\(message.threadID.map { " (\($0))" } ?? "")."
         case .decision:

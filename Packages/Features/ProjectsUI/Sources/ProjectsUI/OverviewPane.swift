@@ -499,6 +499,11 @@ struct ThreadView: View {
                         .help("Open the thread that delegated this")
                     }
                     Spacer()
+                    if thread.folder != nil {
+                        PanelIconButton(systemName: "plus.forwardslash.minus", help: "Review changes") {
+                            model.showChanges(of: threadID, in: project)
+                        }
+                    }
                     Menu {
                         Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread") {
                             model.setResolved(threadID, thread.resolvedAt == nil, in: project)
@@ -551,7 +556,8 @@ struct PullRequestsPanel: View {
                 ForEach(pullRequests) { pullRequest in
                     PullRequestRow(pullRequest: pullRequest,
                                    merging: model.merging.contains(pullRequest.url),
-                                   merge: { model.mergePullRequest(pullRequest, in: threadID, project: project) })
+                                   merge: { model.mergePullRequest(pullRequest, in: threadID, project: project) },
+                                   viewDiff: { model.showChanges(of: threadID, in: project, scope: .branch) })
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -566,6 +572,8 @@ struct PullRequestRow: View {
     var pullRequest: PullRequest
     var merging: Bool
     var merge: () -> Void
+    /// Opens the branch's diff in Meshvy, to comment on before merging.
+    var viewDiff: (() -> Void)? = nil
     @State private var confirmingMerge = false
 
     var body: some View {
@@ -594,6 +602,9 @@ struct PullRequestRow: View {
                 .foregroundStyle(Theme.textSecondary)
             }
             Spacer(minLength: 8)
+            if let viewDiff {
+                PanelIconButton(systemName: "plus.forwardslash.minus", help: "Review the diff and comment", action: viewDiff)
+            }
             if let url = URL(string: pullRequest.url) {
                 PanelIconButton(systemName: "arrow.up.right.square", help: "Open on GitHub") {
                     NSWorkspace.shared.open(url)

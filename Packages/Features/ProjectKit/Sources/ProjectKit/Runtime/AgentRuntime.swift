@@ -77,12 +77,16 @@ public struct TurnResult: Sendable {
     public var usage: Usage
     /// A CLI runtime's session id, to resume next turn.
     public var sessionID: String?
+    /// Subscription limit windows the CLI reported during the turn.
+    public var limits: [LimitWindow]
 
-    public init(newMessages: [LLMMessage] = [], finalText: String = "", usage: Usage = Usage(), sessionID: String? = nil) {
+    public init(newMessages: [LLMMessage] = [], finalText: String = "", usage: Usage = Usage(), sessionID: String? = nil,
+                limits: [LimitWindow] = []) {
         self.newMessages = newMessages
         self.finalText = finalText
         self.usage = usage
         self.sessionID = sessionID
+        self.limits = limits
     }
 }
 
