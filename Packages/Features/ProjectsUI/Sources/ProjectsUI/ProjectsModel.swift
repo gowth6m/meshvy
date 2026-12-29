@@ -67,10 +67,11 @@ public final class ProjectHandle: Identifiable {
     func close() {
         listener?.cancel()
         let engine = self.engine
-        Task { await engine.stopWatchingPullRequests() }
+        Task {
+            await engine.stopWatchingPullRequests()
+            await engine.stopScheduler()
+        }
         bridge?.stop()
-        let engine = self.engine
-        Task { await engine.stopScheduler() }
     }
 
     public var name: String { state.settings.name }
