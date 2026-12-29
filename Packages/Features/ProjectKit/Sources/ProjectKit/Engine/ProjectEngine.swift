@@ -56,6 +56,9 @@ public actor ProjectEngine {
     private var observers: [UUID: AsyncStream<EngineEvent>.Continuation] = [:]
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     private var directory: ProjectDirectory?
+    /// Where every turn's tokens and limits are logged, pooled across
+    /// projects. Nil logs nothing.
+    private var ledger: UsageLedger?
     /// The running turn's tool calls, and when and where in the chat it began.
     private var turnSteps: [String: StepLog] = [:]
     private var turnStarts: [String: (at: Date, index: Int)] = [:]
@@ -97,6 +100,10 @@ public actor ProjectEngine {
 
     public func setDirectory(_ directory: ProjectDirectory?) {
         self.directory = directory
+    }
+
+    public func setLedger(_ ledger: UsageLedger?) {
+        self.ledger = ledger
     }
 
     // MARK: - Observing
@@ -748,12 +755,22 @@ public actor ProjectEngine {
                     Task { await self?.setActivity(id, activity) }
                 }
             )
+            let spec = conversation.model.spec
             state.update(id) {
                 $0.transcript += result.newMessages
+                if $0.usageByModel.isEmpty && $0.usage.total > 0 {
+                    // Usage from before it was split by model.
+                    $0.usageByModel[$0.model.spec] = $0.usage
+                }
                 $0.usage = $0.usage + result.usage
+                $0.usageByModel[spec] = ($0.usageByModel[spec] ?? Usage()) + result.usage
                 $0.runtimeSessionID = result.sessionID ?? $0.runtimeSessionID
                 $0.carriedContext = nil
                 $0.failed = false
+            }
+            if result.usage.total > 0 || !result.limits.isEmpty {
+                ledger?.append(UsageEntry(at: clock(), project: state.id, conversation: id, model: conversation.model,
+                                          usage: result.usage, limits: result.limits.isEmpty ? nil : result.limits))
             }
             // A model that answered in plain text instead of calling
             // post_message still reaches the person.
@@ -1276,7 +1293,11 @@ public actor ProjectEngine {
         }
         if !wakes.isEmpty { failedWakes[id] = wakes }
         changed(id)
-        if state.settings.continueAfterLimits, let reset = UsageLimit.reset(in: reason, now: now) {
+        let limitReset = UsageLimit.reset(in: reason, now: now)
+        if let limitReset, let model = state.conversation(id)?.model {
+            ledger?.append(UsageEntry(at: now, project: state.id, conversation: id, model: model, limitedUntil: limitReset))
+        }
+        if state.settings.continueAfterLimits, let reset = limitReset {
             scheduleResume(id, at: reset, wakes: wakes)
             let formatter = DateFormatter()
             formatter.timeStyle = .short
