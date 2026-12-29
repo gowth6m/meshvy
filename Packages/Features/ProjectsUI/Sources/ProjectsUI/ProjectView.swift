@@ -50,6 +50,9 @@ struct ProjectView: View {
                 }
             }
         }
+        .sheet(item: Binding(get: { model.diff }, set: { model.diff = $0 })) { request in
+            DiffSheet(model: model, request: request)
+        }
         .onChange(of: model.openThreadID) { _, thread in
             if thread != nil, model.panelLayout == .hidden { model.panelLayout = .split }
         }

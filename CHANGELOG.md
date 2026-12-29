@@ -10,6 +10,13 @@
   resolve threads. Pair a phone by opening the link the server prints;
   `--notify` sends ntfy notifications when a thread needs you. Setup with
   Tailscale, launchd and systemd is in Docs/serve.md.
+- **Review a thread's changes and comment on them.** A turn that changed
+  files now shows its line counts and **Review changes**; the thread header
+  and its pull request card open the same diff. Switch between what this turn
+  changed, the whole branch, and what isn't committed yet. Hover a line and
+  press + to leave a comment, then **Send to thread**: the comments reach the
+  thread as one message from you, each with its file, line and code. Unsent
+  comments are kept if you close the diff.
 - **Slash commands in the message box.** Type `/` for a menu. `/fork` copies
   a thread into a new one that carries on from here (add words after it to
   send them as the fork's first message), while the original stays as it
@@ -24,6 +31,18 @@
 - **Prompt stash.** The tray button puts the message you're writing aside,
   attachments and all, and lists what you've stashed to put one back in the
   box. The stash is shared by every chat and kept across launches.
+- **Usage pooled by lab.** Settings ▸ Usage adds up every project's turns
+  per lab (Anthropic, OpenAI, Google, xAI, others, local), whichever way the
+  model was reached: a Claude Code thread, an Anthropic API thread and an
+  OpenRouter thread on a Claude model all count toward Anthropic. Pick 5
+  hours, 24 hours, 7 days, 30 days or All. Each lab shows its models, real
+  spend on API keys and OpenRouter, and what plan usage would cost at API
+  list prices.
+- **Subscription limits in one place.** Claude Code's five-hour and weekly
+  windows show as bars with when they reset, pooled across projects, since
+  every thread on one plan shares them. A turn stopped by any lab's limit
+  shows "A limit stopped a turn" with when it lifts.
+- Project settings ▸ Usage gains a By lab section with cost estimates.
 
 ## [1.5.0] - 2026-12-23
 
