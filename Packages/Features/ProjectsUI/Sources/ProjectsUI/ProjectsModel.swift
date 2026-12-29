@@ -67,6 +67,8 @@ public final class ProjectHandle: Identifiable {
     func close() {
         listener?.cancel()
         bridge?.stop()
+        let engine = self.engine
+        Task { await engine.stopScheduler() }
     }
 
     public var name: String { state.settings.name }
@@ -239,7 +241,10 @@ public final class ProjectsModel {
         }
         directory.add(engine, id: state.id)
         let directory = self.directory
-        Task { await engine.setDirectory(directory) }
+        Task {
+            await engine.setDirectory(directory)
+            await engine.startScheduler()
+        }
         handle.listen()
         projects.append(handle)
     }

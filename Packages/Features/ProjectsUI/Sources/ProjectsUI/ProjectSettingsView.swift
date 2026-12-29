@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// The pages of Project settings, in sidebar order.
 public enum ProjectSettingsTab: String, SettingsTab, Sendable {
-    case general, notifications, memory, environment, usage, advanced
+    case general, notifications, memory, scheduled, environment, usage, advanced
 
     public var id: String { rawValue }
 
@@ -15,6 +15,7 @@ public enum ProjectSettingsTab: String, SettingsTab, Sendable {
         case .general: return "General"
         case .notifications: return "Notifications"
         case .memory: return "Memory"
+        case .scheduled: return "Scheduled"
         case .environment: return "Environment"
         case .usage: return "Usage"
         case .advanced: return "Advanced"
@@ -26,6 +27,7 @@ public enum ProjectSettingsTab: String, SettingsTab, Sendable {
         case .general: return "gearshape"
         case .notifications: return "bell"
         case .memory: return "brain"
+        case .scheduled: return "clock"
         case .environment: return "cloud"
         case .usage: return "chart.line.uptrend.xyaxis"
         case .advanced: return "wrench.adjustable"
@@ -67,6 +69,8 @@ struct ProjectSettingsView: View {
             NotificationsPage(model: model, settings: $settings)
         case .memory:
             MemoryPage(model: model, project: project, settings: $settings)
+        case .scheduled:
+            ScheduledTasksPage(model: model, project: project)
         case .environment:
             EnvironmentPage(settings: $settings)
         case .usage:
@@ -138,7 +142,7 @@ struct LimitedTextEditor: View {
 }
 
 /// A small bordered button with an icon, like Archive.
-private struct ChipButton: View {
+struct ChipButton: View {
     var title: String
     var icon: String
     var role: ButtonRole?
