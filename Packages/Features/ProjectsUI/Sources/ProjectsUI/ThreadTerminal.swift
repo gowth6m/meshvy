@@ -22,7 +22,7 @@ public final class ThreadTerminals {
     let registry = TerminalRegistry()
     /// Drawers that are open, by `key(project:thread:)`.
     private(set) var open: Set<String> = []
-    /// Set by `--snapshot --terminal`: a thread whose folder is not on this
+    /// Set by `-meshvy.snapshotTerminal YES`: a thread whose folder is not on this
     /// Mac (the demo project's) gets a shell in a temporary folder instead.
     public var demo = false
 
@@ -124,10 +124,21 @@ struct TerminalDrawer: View {
             Divider().overlay(Theme.hairline)
             if let folder {
                 if let session, session.isRunning {
-                    TerminalHost(session: session)
-                        .padding(.leading, 8)
-                        .padding(.top, 4)
-                        .background(Color(hex: style.background))
+                    Group {
+                        if terminals.demo {
+                            // The window capture can't draw the terminal's
+                            // own view, so snapshots set its screen in text.
+                            TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                                TerminalScreenText(text: session.screenText, color: Color(hex: style.foreground))
+                            }
+                        } else {
+                            TerminalHost(session: session)
+                        }
+                    }
+                    .padding(.leading, 8)
+                    .padding(.top, 4)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(hex: style.background))
                 } else if let session {
                     exited(session)
                 } else {
@@ -138,7 +149,9 @@ struct TerminalDrawer: View {
                 missingFolder
             }
         }
+        .frame(maxWidth: .infinity)
         .background(Color(hex: style.background))
+        .clipped()
         .onChange(of: colorScheme) { _, _ in session?.apply(style) }
         .onChange(of: TextSize.shared.factor) { _, _ in session?.apply(style) }
     }
@@ -241,6 +254,13 @@ private struct TerminalHost: NSViewRepresentable {
         if session.surface.superview !== container { attach(to: container) }
     }
 
+    /// Whatever the drawer offers. Left to itself SwiftUI would size the
+    /// container to the terminal's starting 640pt frame and push the whole
+    /// thread pane wider than its column.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 120))
+    }
+
     private func attach(to container: NSView) {
         container.subviews.forEach { $0.removeFromSuperview() }
         let surface = session.surface
@@ -251,6 +271,27 @@ private struct TerminalHost: NSViewRepresentable {
         DispatchQueue.main.async {
             surface.window?.makeFirstResponder(surface)
         }
+    }
+}
+
+/// The terminal's visible screen as monospaced text, for snapshots.
+private struct TerminalScreenText: View {
+    var text: String
+    var color: Color
+
+    var body: some View {
+        Text(trimmed)
+            .font(Theme.mono(12))
+            .foregroundStyle(color)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// The emulator pads every row to full width and leaves blank rows below.
+    private var trimmed: String {
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression) }
+        while lines.last?.isEmpty == true { lines.removeLast() }
+        return lines.joined(separator: "\n")
     }
 }
 
