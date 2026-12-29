@@ -7,6 +7,26 @@ import SwiftUI
 // /stash, /effort), a reasoning effort picker beside the model picker, and a
 // prompt stash for messages put aside to send later.
 
+// MARK: - Fitting the row
+
+/// How much room the message box's bottom row has. The controls in the row
+/// drop their words as it narrows, so a narrow thread column never pushes
+/// the chat past its edges.
+enum ComposerDensity: Int, Comparable {
+    /// Every control with its label.
+    case regular
+    /// Effort and permission show only their icon; the model drops "API".
+    case compact
+    /// The model shows only its lab's dot too.
+    case tight
+
+    static func < (a: ComposerDensity, b: ComposerDensity) -> Bool { a.rawValue < b.rawValue }
+}
+
+extension EnvironmentValues {
+    @Entry var composerDensity: ComposerDensity = .regular
+}
+
 // MARK: - Prompt stash
 
 /// A message put aside from the box, to come back to.
@@ -134,6 +154,7 @@ struct StashMenu: View {
 struct EffortMenu: View {
     var current: ModelChoice
     var onSelect: (Effort?) -> Void
+    @Environment(\.composerDensity) private var density
     @State private var hovering = false
 
     var body: some View {
@@ -150,9 +171,11 @@ struct EffortMenu: View {
             HStack(spacing: 4) {
                 Image(systemName: Self.icon(current.effort))
                     .font(Theme.ui(11, .medium))
-                Text(current.effort?.title ?? "Effort")
-                    .font(Theme.ui(12, .medium))
-                Image(systemName: "chevron.down").font(Theme.ui(8, .bold)).foregroundStyle(Theme.textTertiary)
+                if density == .regular {
+                    Text(current.effort?.title ?? "Effort")
+                        .font(Theme.ui(12, .medium))
+                    Image(systemName: "chevron.down").font(Theme.ui(8, .bold)).foregroundStyle(Theme.textTertiary)
+                }
             }
             .foregroundStyle(current.effort == nil ? Theme.textTertiary : Theme.textSecondary)
             .padding(.horizontal, 7)
