@@ -66,6 +66,8 @@ public final class ProjectHandle: Identifiable {
 
     func close() {
         listener?.cancel()
+        let engine = self.engine
+        Task { await engine.stopWatchingPullRequests() }
         bridge?.stop()
     }
 
@@ -149,7 +151,7 @@ public final class ProjectsModel {
     /// The Meshvy executable, which CLI agents start as `meshvy mcp`.
     let executable: String
     private var cliRuntimes: [Runtime: AgentRuntime] = [:]
-    private let isDemo: Bool
+    let isDemo: Bool
 
     public init(
         library: ProjectLibrary = .standard,
@@ -204,6 +206,7 @@ public final class ProjectsModel {
         installedRuntimes = [.claudeCode, .codex, .antigravity]
         accounts = [.claude: .signedIn("Claude Max · you@example.com"), .openai: .signedIn("ChatGPT account"),
                     .gemini: .unknown, .grok: .notInstalled]
+        gitHosts = [.github: .signedIn("you on github.com"), .gitlab: .signedOut]
         for state in states {
             let engine = ProjectEngine(state: state, runtimes: StandardRuntimes(credentials: credentials), memory: library.memory(state.id))
             let handle = ProjectHandle(state: state, engine: engine)
@@ -228,6 +231,8 @@ public final class ProjectsModel {
             runtimes: runtimes,
             memory: library.memory(state.id),
             folders: WorktreeFolders(root: WorktreeFolders.root(forProject: state.id)),
+            checkpoints: GitCheckpoints(),
+            issues: IssueTrackers(credentials: credentials),
             store: library.store(state.id),
             attachments: library.attachments(state.id)
         )
@@ -248,6 +253,7 @@ public final class ProjectsModel {
             await engine.setLedger(ledger)
         }
         handle.listen()
+        Task { await engine.startWatchingPullRequests() }
         projects.append(handle)
     }
 
@@ -378,6 +384,10 @@ public final class ProjectsModel {
 
     /// Where each lab's subscription sign-in stands, through its own CLI.
     public private(set) var accounts: [AccountVendor: SignInState] = [:]
+    /// Where `gh` and `glab` stand, for Settings ▸ Connections.
+    public internal(set) var gitHosts: [GitHost: SignInState] = [:]
+    /// Bumped when a Linear or Jira token changes, so views redraw.
+    public internal(set) var trackersChanged = 0
 
     /// Looks for each CLI again and asks it whether it is signed in.
     public func refreshAccounts() {
@@ -578,6 +588,21 @@ public final class ProjectsModel {
     }
 
     /// Stops the turn; `then` gets the queued messages it took back.
+    /// Sends an edited version of one of the person's earlier messages: the
+    /// conversation goes back to just before it, and with `rollBackFiles`,
+    /// so do the thread's files.
+    public func editAndResend(_ messageID: String, text: String, rollBackFiles: Bool,
+                              in project: ProjectHandle, conversation: String) {
+        Task {
+            do {
+                try await project.engine.editAndResend(messageID, in: conversation, text: text, rollBackFiles: rollBackFiles)
+            } catch {
+                lastError = "Could not send the edited message: \(error.localizedDescription)"
+            }
+            await project.refresh()
+        }
+    }
+
     /// Runs a failed turn again.
     public func retry(_ conversation: String, in project: ProjectHandle) {
         Task {

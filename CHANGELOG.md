@@ -12,6 +12,13 @@
   ask through Meshvy; Codex, Antigravity and Grok Build can't ask from a
   headless run, so they run more restricted instead. New projects start on
   Auto-accept edits; existing projects keep Full access until you change it.
+- **PR Watch.** A thread now wakes on its own when its pull request's checks
+  fail, a reviewer comments or requests changes, or the pull request is
+  merged or closed on GitHub. It gets the failing checks with links, or the
+  review comments with file and line, and a line in its chat says why it
+  woke. Each failure is reported once per push, bot chatter is skipped, and
+  a resolved thread reopens. Turn it off under Project settings > General >
+  Watch pull requests. An eye on the pull request card shows it's on.
 - **Other apps can start threads.** Meshvy is now an MCP server for apps
   such as Claude Code, Claude Desktop and Cursor: turn on Settings ▸ Other
   apps, paste the command or JSON it shows, and that app can list your
@@ -58,6 +65,30 @@
   every thread on one plan shares them. A turn stopped by any lab's limit
   shows "A limit stopped a turn" with when it lifts.
 - Project settings ▸ Usage gains a By lab section with cost estimates.
+- **GitLab.** Threads in a repository on gitlab.com or a self-hosted GitLab
+  push their branch and open a merge request with the GitLab CLI (`glab`),
+  shown on the thread like a pull request, with its pipeline as the checks
+  and the same Merge button and card. Meshvy picks GitHub or GitLab from the
+  repository's `origin`.
+- **Start threads from Linear and Jira issues.** Paste an issue link or key
+  into a new thread and it starts with the issue's title, status, labels and
+  description, and shows the issue's key on the thread. The coordinator can
+  list your open issues (`list_issues`), read one (`read_issue`) and start a
+  thread for an issue (`start_thread` with `issue`); threads are told to put
+  the key in their branch and pull request title so the tracker links them.
+- **Settings ▸ Connections** shows whether `gh` and `glab` are installed and
+  signed in, with a Sign in button that runs the CLI's own sign-in in
+  Terminal, and connects Linear and Jira with a token kept in the keychain.
+- **Turn checkpoints: edit an earlier message and the files go back too.**
+  Each turn now starts by noting where the conversation stands, and a thread
+  with its own worktree also snapshots its files as a hidden git commit
+  (`refs/meshvy/checkpoints/<thread>/<turn>`, never a branch, never pushed).
+  The pencil on any message you sent now edits it in place. Send takes the
+  chat and the model's history back to just before that message and, with
+  "Put the files back" ticked, restores the thread's files: edits undone,
+  new files removed, deleted files back, ignored files left alone, and
+  commits it hasn't pushed undone. CLI sessions that can't be cut back start
+  again with the earlier chat retold.
 
 ## [1.5.0] - 2026-12-23
 
