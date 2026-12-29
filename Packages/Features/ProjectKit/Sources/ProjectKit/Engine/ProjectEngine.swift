@@ -41,6 +41,7 @@ public actor ProjectEngine {
     private let memory: MemoryStore
     private let folders: ThreadFolderProvider
     private let pullRequests: PullRequestService
+    private let diffs: DiffService
     private let issues: IssueService
     private let store: ProjectStore?
     private let clock: @Sendable () -> Date
@@ -57,9 +58,14 @@ public actor ProjectEngine {
     private var observers: [UUID: AsyncStream<EngineEvent>.Continuation] = [:]
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     private var directory: ProjectDirectory?
+    /// Where every turn's tokens and limits are logged, pooled across
+    /// projects. Nil logs nothing.
+    private var ledger: UsageLedger?
     /// The running turn's tool calls, and when and where in the chat it began.
     private var turnSteps: [String: StepLog] = [:]
     private var turnStarts: [String: (at: Date, index: Int)] = [:]
+    /// What the running turn changed in its folder, once it has ended.
+    private var turnChanges: [String: TurnChanges] = [:]
     /// A failed turn's wakes, kept so the person can retry it.
     private var failedWakes: [String: [Wake]] = [:]
     /// Turns stopped by a usage limit, waiting for it to reset.
@@ -75,6 +81,7 @@ public actor ProjectEngine {
         memory: MemoryStore,
         folders: ThreadFolderProvider = SharedFolder(),
         pullRequests: PullRequestService = HostedPullRequests(),
+        diffs: DiffService = GitDiffs(),
         issues: IssueService = IssueTrackers(),
         store: ProjectStore? = nil,
         attachments: String? = nil,
@@ -86,6 +93,7 @@ public actor ProjectEngine {
         self.memory = memory
         self.folders = folders
         self.pullRequests = pullRequests
+        self.diffs = diffs
         self.issues = issues
         self.store = store
         self.clock = clock
@@ -96,6 +104,10 @@ public actor ProjectEngine {
 
     public func setDirectory(_ directory: ProjectDirectory?) {
         self.directory = directory
+    }
+
+    public func setLedger(_ ledger: UsageLedger?) {
+        self.ledger = ledger
     }
 
     // MARK: - Observing
@@ -299,6 +311,39 @@ public actor ProjectEngine {
             text += " " + (await merge(ask.url, method: ask.method, in: id))
         }
         deliver(Wake(kind: .decision, at: clock(), text: text), to: id)
+    }
+
+    // MARK: - Diffs
+
+    /// The newest turn in a thread that changed its files.
+    public func latestChangedTurn(in id: String) -> ChatMessage? {
+        state.conversation(id)?.messages.last { $0.changes != nil }
+    }
+
+    /// The changes a thread's diff view shows. For `.turn`, the turn logged
+    /// as `turn`, or the newest one that changed anything. The branch is
+    /// compared with its pull request's base, or the default branch.
+    public func diff(_ scope: DiffScope, in id: String, turn messageID: String? = nil) async throws -> [FileDiff] {
+        guard let conversation = state.conversation(id), let folder = conversation.folder else {
+            throw ToolInputError("This thread has no folder, so there are no changes to show.")
+        }
+        var changes: TurnChanges?
+        if scope == .turn {
+            let message = messageID.flatMap { messageID in conversation.messages.first { $0.id == messageID } }
+                ?? latestChangedTurn(in: id)
+            changes = message?.changes
+            guard changes != nil else { return [] }
+        }
+        let base = (conversation.pullRequests.last { $0.isOpen } ?? conversation.pullRequests.last)?.base
+        return try await diffs.diff(scope, folder: folder, turn: changes, base: base)
+    }
+
+    /// The person sends the comments they left on a diff. They reach the
+    /// thread as the person's own message, like anything they type.
+    public func personComments(_ comments: [DiffComment], scope: DiffScope, note: String = "", in id: String) {
+        guard !comments.isEmpty || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let text = comments.isEmpty ? note : DiffComment.message(comments, scope: scope, note: note)
+        personSays(text, in: id)
     }
 
     // MARK: - Pull requests
@@ -722,6 +767,10 @@ public actor ProjectEngine {
 
     private func turn(_ id: String, _ wakes: [Wake]) async {
         guard let conversation = state.conversation(id) else { return finish(id) }
+        // Threads change files; the folder before and after the turn is
+        // what its diff shows.
+        let watched = conversation.isCoordinator ? nil : conversation.folder
+        let before: FolderSnapshot? = if let watched { await diffs.snapshot(folder: watched) } else { nil }
         do {
             let runtime = try runtimes.runtime(for: conversation.model)
             var input = Wake.render(wakes)
@@ -752,12 +801,22 @@ public actor ProjectEngine {
                     Task { await self?.setActivity(id, activity) }
                 }
             )
+            let spec = conversation.model.spec
             state.update(id) {
                 $0.transcript += result.newMessages
+                if $0.usageByModel.isEmpty && $0.usage.total > 0 {
+                    // Usage from before it was split by model.
+                    $0.usageByModel[$0.model.spec] = $0.usage
+                }
                 $0.usage = $0.usage + result.usage
+                $0.usageByModel[spec] = ($0.usageByModel[spec] ?? Usage()) + result.usage
                 $0.runtimeSessionID = result.sessionID ?? $0.runtimeSessionID
                 $0.carriedContext = nil
                 $0.failed = false
+            }
+            if result.usage.total > 0 || !result.limits.isEmpty {
+                ledger?.append(UsageEntry(at: clock(), project: state.id, conversation: id, model: conversation.model,
+                                          usage: result.usage, limits: result.limits.isEmpty ? nil : result.limits))
             }
             // A model that answered in plain text instead of calling
             // post_message still reaches the person.
@@ -769,6 +828,12 @@ public actor ProjectEngine {
             note("Stopped.", in: id)
         } catch {
             fail(id, String(describing: error), wakes: wakes)
+        }
+        if let watched, let before, !before.isEmpty {
+            let changed = before.changes(to: await diffs.snapshot(folder: watched))
+            if !changed.isEmpty {
+                turnChanges[id] = TurnChanges(repositories: changed, stat: await diffs.stat(of: changed, folder: watched))
+            }
         }
         finish(id)
     }
@@ -810,10 +875,11 @@ public actor ProjectEngine {
     /// Adds the finished turn's log above what the turn posted.
     private func logTurn(_ id: String) {
         let steps = turnSteps.removeValue(forKey: id)?.steps ?? []
-        guard let start = turnStarts.removeValue(forKey: id), !steps.isEmpty else { return }
+        let changes = turnChanges.removeValue(forKey: id)
+        guard let start = turnStarts.removeValue(forKey: id), !steps.isEmpty || changes != nil else { return }
         let duration = clock().timeIntervalSince(start.at)
         let log = ChatMessage(at: start.at, author: .system, kind: .turnLog,
-                              text: TurnStep.summary(steps), steps: steps, duration: duration)
+                              text: TurnStep.summary(steps), steps: steps, duration: duration, changes: changes)
         state.update(id) {
             $0.messages.insert(log, at: min(start.index, $0.messages.count))
         }
@@ -1206,7 +1272,11 @@ public actor ProjectEngine {
         }
         if !wakes.isEmpty { failedWakes[id] = wakes }
         changed(id)
-        if state.settings.continueAfterLimits, let reset = UsageLimit.reset(in: reason, now: now) {
+        let limitReset = UsageLimit.reset(in: reason, now: now)
+        if let limitReset, let model = state.conversation(id)?.model {
+            ledger?.append(UsageEntry(at: now, project: state.id, conversation: id, model: model, limitedUntil: limitReset))
+        }
+        if state.settings.continueAfterLimits, let reset = limitReset {
             scheduleResume(id, at: reset, wakes: wakes)
             let formatter = DateFormatter()
             formatter.timeStyle = .short

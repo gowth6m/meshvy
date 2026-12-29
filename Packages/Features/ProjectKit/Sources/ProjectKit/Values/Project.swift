@@ -244,6 +244,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     /// For `.turnLog`: each tool call, in order, and how long the turn took.
     public var steps: [TurnStep]
     public var duration: TimeInterval?
+    /// For `.turnLog`: what the turn changed in the thread's folder, so its
+    /// diff can be opened later.
+    public var changes: TurnChanges?
 
     public init(
         id: String = Identifier.make("m"),
@@ -256,7 +259,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         threadID: String? = nil,
         attachments: [String] = [],
         steps: [TurnStep] = [],
-        duration: TimeInterval? = nil
+        duration: TimeInterval? = nil,
+        changes: TurnChanges? = nil
     ) {
         self.id = id
         self.at = at
@@ -269,10 +273,11 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.attachments = attachments
         self.steps = steps
         self.duration = duration
+        self.changes = changes
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration
+        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration, changes
     }
 
     public init(from decoder: Decoder) throws {
@@ -288,6 +293,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         attachments = c.value(.attachments, or: [])
         steps = c.value(.steps, or: [])
         duration = c.optional(TimeInterval.self, .duration)
+        changes = c.optional(TurnChanges.self, .changes)
     }
 }
 
@@ -387,6 +393,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// The last turn ended in an error.
     public var failed: Bool
     public var usage: Usage
+    /// The same tokens split by the model that used them, keyed by
+    /// `ModelChoice.spec`, so usage can be pooled per lab.
+    public var usageByModel: [String: Usage]
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
     /// What the next turn is told before its wake, once: the summary after
@@ -409,6 +418,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt: Date? = nil,
         failed: Bool = false,
         usage: Usage = Usage(),
+        usageByModel: [String: Usage] = [:],
         pullRequests: [PullRequest] = [],
         carriedContext: String? = nil,
         issue: IssueLink? = nil
@@ -425,6 +435,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.resolvedAt = resolvedAt
         self.failed = failed
         self.usage = usage
+        self.usageByModel = usageByModel
         self.pullRequests = pullRequests
         self.carriedContext = carriedContext
         self.issue = issue
@@ -458,7 +469,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, pullRequests, carriedContext
+        case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext
         case issue
     }
 
@@ -476,6 +487,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt = c.optional(Date.self, .resolvedAt)
         failed = c.value(.failed, or: false)
         usage = c.value(.usage, or: Usage())
+        usageByModel = c.value(.usageByModel, or: [:])
         pullRequests = c.value(.pullRequests, or: [])
         carriedContext = c.optional(String.self, .carriedContext)
         issue = c.optional(IssueLink.self, .issue)
