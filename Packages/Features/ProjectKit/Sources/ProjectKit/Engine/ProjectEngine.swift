@@ -35,7 +35,7 @@ public enum EngineEvent: Hashable, Sendable {
 /// them. Every model, whatever its runtime, is driven through here, and every
 /// project tool lands here.
 public actor ProjectEngine {
-    public private(set) var state: ProjectState
+    public internal(set) var state: ProjectState
 
     private let runtimes: RuntimeFactory
     private let memory: MemoryStore
@@ -45,10 +45,10 @@ public actor ProjectEngine {
     private let diffs: DiffService
     private let issues: IssueService
     private let store: ProjectStore?
-    private let clock: @Sendable () -> Date
+    let clock: @Sendable () -> Date
 
     /// Wakes waiting for a conversation's next turn.
-    private var pending: [String: [Wake]] = [:]
+    var pending: [String: [Wake]] = [:]
     private var running: [String: Task<Void, Never>] = [:]
     /// Conversations that already answered the person this turn.
     private var replied: Set<String> = []
@@ -73,6 +73,10 @@ public actor ProjectEngine {
     private var resumes: [String: Task<Void, Never>] = [:]
     /// When each waiting conversation runs again.
     public private(set) var resumesAt: [String: Date] = [:]
+    /// Wakes the coordinator when scheduled tasks come due; see Schedules.swift.
+    var scheduler: Task<Void, Never>?
+    /// The calendar schedules are read in: the Mac's local time.
+    var scheduleCalendar: Calendar = .current
     /// Runs meshvy.json's setup and the person's Test, Lint and Run buttons.
     public nonisolated let actionRunner = ActionRunner()
     /// Tools waiting for the person's OK, by the approval card's message id.
@@ -1283,7 +1287,9 @@ public actor ProjectEngine {
             threads: state.threads.filter { $0.resolvedAt == nil }.map {
                 ($0.id, $0.title + ($0.parentID.map { " (delegate of \($0))" } ?? ""), threadState($0.id) ?? .idle, $0.model)
             },
-            now: clock()
+            now: clock(),
+            schedules: state.schedules,
+            calendar: scheduleCalendar
         )
         if conversation.isCoordinator { return Briefs.coordinator(context) + Briefs.issues(issues.connected()) }
         let parent = conversation.parentID.map { state.conversation($0)?.title ?? $0 }
@@ -1467,6 +1473,7 @@ public actor ProjectEngine {
                 return ToolOutput(target == Conversation.coordinatorID ? "Sent to the coordinator." : "Sent to the thread that delegated to you.")
 
             default:
+                if conversation.isCoordinator, let output = try scheduleTool(name, input) { return output }
                 return .error("\(name) is not one of your tools.")
             }
         } catch let error as ToolInputError {
@@ -1917,7 +1924,7 @@ public actor ProjectEngine {
 
     func changed(_ id: String) { emit(.changed(id)) }
 
-    private func save() {
+    func save() {
         try? store?.save(state)
     }
 }

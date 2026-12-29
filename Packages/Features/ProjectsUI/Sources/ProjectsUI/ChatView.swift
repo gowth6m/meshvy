@@ -275,7 +275,15 @@ struct Composer<Accessory: View>: View {
             HStack(spacing: 2) {
                 IconButton(systemImage: "paperclip", help: "Attach files", action: chooseFiles)
                 IconButton(systemImage: "mic", help: "Dictate (types what you say)", action: dictate)
-                accessory.padding(.leading, 4)
+                // The controls drop their words when the row is narrow, so
+                // a narrow thread column never pushes the chat past its
+                // edges: the first that fits is shown.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 2) { accessory }.environment(\.composerDensity, .regular)
+                    HStack(spacing: 2) { accessory }.environment(\.composerDensity, .compact)
+                    HStack(spacing: 2) { accessory }.environment(\.composerDensity, .tight)
+                }
+                .padding(.leading, 4)
                 Spacer(minLength: 0)
                 if running {
                     RoundButton(systemImage: "stop.fill", enabled: true, help: "Stop this turn", action: stop)

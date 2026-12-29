@@ -24,6 +24,9 @@ public struct Wake: Hashable, Sendable {
         case project
         /// A usage limit stopped the last turn and has now reset.
         case resume
+        /// A scheduled task came due. `fromTitle` is its title; `from` is
+        /// who set it up, the person or the coordinator.
+        case scheduled
         /// The person moved this conversation to another model, which gets
         /// Meshvy's summary of what happened before.
         case handoff
@@ -89,6 +92,12 @@ public struct Wake: Hashable, Sendable {
                 return "<relay from=\"project\" project=\"\(wake.fromTitle ?? "")\" trust=\"relay\" time=\"\(time)\">\n\(wake.text)\n</relay>"
             case .resume, .rewind:
                 return "<notice from=\"meshvy\" time=\"\(time)\">\n\(wake.text)\n</notice>"
+            case .scheduled:
+                // A task the person set up carries their authority; one the
+                // coordinator set up for them is its own words.
+                let byPerson = wake.from?.kind == .person
+                let attributes = "title=\"\(wake.fromTitle ?? "")\" set_up_by=\"\(byPerson ? "person" : "coordinator")\" trust=\"\(byPerson ? "principal" : "relay")\""
+                return "<scheduled-task \(attributes) time=\"\(time)\">\n\(wake.text)\n</scheduled-task>"
             case .handoff:
                 return "<handoff from=\"meshvy\" time=\"\(time)\">\n\(wake.text)\n</handoff>"
             case .pullRequest:

@@ -23,6 +23,9 @@ It follows the design of projects in Claude Code:
   changes anything, for every new thread or just the ones you pick.
 - **Memory**, **instructions** and a **goal** belong to the project, and every
   turn starts from them, whichever model runs it.
+- **Scheduled tasks** wake the coordinator at set times ("every weekday at 9,
+  triage new issues"). Ask the coordinator in the chat, or add them under
+  Project settings → Scheduled. They run while Meshvy is open.
 
 ![A project: the coordinator's chat, and its threads grouped by what they need](Docs/project-dark.png)
 
