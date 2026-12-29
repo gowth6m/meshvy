@@ -1391,7 +1391,7 @@ public actor ProjectEngine {
 
     // MARK: - Notes and failures
 
-    private func note(_ text: String, in id: String) {
+    func note(_ text: String, in id: String) {
         let now = clock()
         state.update(id) { $0.messages.append(ChatMessage(at: now, author: .system, text: text)) }
         changed(id)
