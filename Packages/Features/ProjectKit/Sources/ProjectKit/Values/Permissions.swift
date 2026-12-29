@@ -21,6 +21,11 @@ public enum PermissionMode: String, Codable, Hashable, Sendable, CaseIterable, C
         }
     }
 
+    /// For tight spots such as the message box.
+    public var shortTitle: String {
+        self == .acceptEdits ? "Auto-accept" : title
+    }
+
     public var symbol: String {
         switch self {
         case .supervised: return "hand.raised"

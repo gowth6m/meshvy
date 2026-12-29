@@ -42,7 +42,7 @@ struct PermissionMenu: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: effective.symbol).font(Theme.ui(10.5, .medium))
-                Text(effective.title).font(Theme.ui(12, .medium))
+                Text(effective.shortTitle).font(Theme.ui(12, .medium)).lineLimit(1)
             }
             .foregroundStyle(effective == .fullAccess ? Theme.needsYou : Theme.textSecondary)
             .padding(.horizontal, 7)
