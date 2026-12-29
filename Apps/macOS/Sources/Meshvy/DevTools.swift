@@ -147,6 +147,10 @@ enum Snapshot {
         model.loadDemo(Demo.projects(), busy: Demo.busy, queued: Demo.queued)
         model.openThreadID = thread
         if terminal, let thread, let project = model.selected {
+            // Says why, if the window goes away while the shell starts.
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: nil) { note in
+                print("window closing: \(String(describing: note.object))\n" + Thread.callStackSymbols.prefix(40).joined(separator: "\n"))
+            }
             ThreadTerminals.shared.demo = true
             ThreadTerminals.shared.setOpen(true, project: project.id, thread: thread)
         }
