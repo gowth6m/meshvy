@@ -7,9 +7,10 @@ import Testing
 struct CLITests {
     let mcp = MCPLaunch(executable: "/Applications/Meshvy.app/Contents/MacOS/Meshvy", socket: "/tmp/meshvy-501/p_1.sock")
 
-    func context(session: String? = nil, model: ModelChoice, folder: String? = nil) -> TurnContext {
+    func context(session: String? = nil, model: ModelChoice, folder: String? = nil,
+                 mode: PermissionMode = .fullAccess) -> TurnContext {
         TurnContext(system: "BRIEF", history: [], input: "<message>hi</message>", tools: [], model: model,
-                    sessionID: session, folder: folder, conversationID: "t_abc", allowCommands: true)
+                    sessionID: session, folder: folder, conversationID: "t_abc", permissionMode: mode)
     }
 
     @Test("Claude Code: headless, the brief appended, Meshvy's MCP server allowed, resumed by session")
