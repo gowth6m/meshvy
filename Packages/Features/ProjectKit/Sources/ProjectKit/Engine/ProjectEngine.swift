@@ -42,6 +42,7 @@ public actor ProjectEngine {
     private let folders: ThreadFolderProvider
     private let pullRequests: PullRequestService
     private let diffs: DiffService
+    private let issues: IssueService
     private let store: ProjectStore?
     private let clock: @Sendable () -> Date
 
@@ -79,8 +80,9 @@ public actor ProjectEngine {
         runtimes: RuntimeFactory,
         memory: MemoryStore,
         folders: ThreadFolderProvider = SharedFolder(),
-        pullRequests: PullRequestService = GitHubPullRequests(),
+        pullRequests: PullRequestService = HostedPullRequests(),
         diffs: DiffService = GitDiffs(),
+        issues: IssueService = IssueTrackers(),
         store: ProjectStore? = nil,
         attachments: String? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
@@ -92,6 +94,7 @@ public actor ProjectEngine {
         self.folders = folders
         self.pullRequests = pullRequests
         self.diffs = diffs
+        self.issues = issues
         self.store = store
         self.clock = clock
     }
@@ -219,17 +222,27 @@ public actor ProjectEngine {
     @discardableResult
     public func personStartsThread(_ task: String, title: String? = nil, model: ModelChoice? = nil,
                                    planFirst: Bool? = nil) async throws -> String {
-        let task = task.trimmingCharacters(in: .whitespacesAndNewlines)
+        var task = task.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !task.isEmpty else { throw ToolInputError("Say what the thread should do.") }
         let model = model ?? state.settings.threadModel
         _ = try runtimes.runtime(for: model)
-        let title = title.flatMap { $0.isEmpty ? nil : $0 } ?? Self.title(for: task)
+
+        // A Linear or Jira link (or a key) on its own starts the thread from
+        // that issue: its text becomes the task.
+        var issue: Issue?
+        if let reference = IssueReference.parse(task),
+           reference.source != nil || !issues.connected().isEmpty {
+            let found = try await issues.issue(task)
+            issue = found
+            task = Self.task(from: found)
+        }
+        let title = title.flatMap { $0.isEmpty ? nil : $0 } ?? issue.map { Self.title(for: $0.title) } ?? Self.title(for: task)
 
         let id = Identifier.make("t")
         let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
         state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder,
-                                          planning: planFirst ?? state.settings.planFirst))
+                                          planning: planFirst ?? state.settings.planFirst, issue: issue?.link))
         state.update(Conversation.coordinatorID) {
             $0.messages.append(ChatMessage(at: now, author: .person, kind: .threadStarted, text: title, threadID: id))
         }
@@ -453,15 +466,15 @@ public actor ProjectEngine {
         guard let pullRequest = state.conversation(id)?.pullRequests.first(where: { $0.url == url }) else {
             return "That pull request isn't one of this thread's."
         }
-        guard pullRequest.isOpen else { return "Pull request #\(pullRequest.number) is already \(pullRequest.state.title.lowercased())." }
+        guard pullRequest.isOpen else { return "\(pullRequest.host.requestNoun.capitalizedFirst) \(pullRequest.reference) is already \(pullRequest.state.title.lowercased())." }
         do {
             let merged = try await pullRequests.merge(pullRequest, method: method)
             record(merged, in: id)
             return merged.state == .merged
-                ? "Merged pull request #\(merged.number) into \(merged.base)."
-                : "Asked GitHub to merge #\(merged.number); it is \(merged.state.title.lowercased()) for now (it may be waiting on checks or a merge queue)."
+                ? "Merged \(merged.host.requestNoun) \(merged.reference) into \(merged.base)."
+                : "Asked \(merged.host.displayName) to merge \(merged.reference); it is \(merged.state.title.lowercased()) for now (it may be waiting on checks or a merge queue)."
         } catch {
-            return "Could not merge #\(pullRequest.number): \(Self.message(error))"
+            return "Could not merge \(pullRequest.reference): \(Self.message(error))"
         }
     }
 
@@ -977,9 +990,10 @@ public actor ProjectEngine {
             },
             now: clock()
         )
-        if conversation.isCoordinator { return Briefs.coordinator(context) }
+        if conversation.isCoordinator { return Briefs.coordinator(context) + Briefs.issues(issues.connected()) }
         return Briefs.thread(context, title: conversation.title, folder: conversation.folder, model: conversation.model,
                              planning: conversation.planning)
+            + Briefs.issue(conversation.issue)
     }
 
     private func tools(for conversation: Conversation, runtime: AgentRuntime) -> [ToolSpec] {
@@ -1054,12 +1068,20 @@ public actor ProjectEngine {
             case "list_threads":
                 guard !state.threads.isEmpty else { return ToolOutput("No threads yet.") }
                 return ToolOutput(state.threads.map { thread in
-                    let prs = thread.pullRequests.map { " · PR #\($0.number) \($0.state.title.lowercased())" }.joined()
-                    return "\(thread.id) \"\(thread.title)\": \((threadState(thread.id) ?? .idle).title), \(thread.model.spec)\(prs)"
+                    let prs = thread.pullRequests.map { " · PR \($0.reference) \($0.state.title.lowercased())" }.joined()
+                    let issue = thread.issue.map { " · issue \($0.key)" } ?? ""
+                    return "\(thread.id) \"\(thread.title)\": \((threadState(thread.id) ?? .idle).title), \(thread.model.spec)\(prs)\(issue)"
                 }.joined(separator: "\n"))
 
             case "read_thread":
                 return try readThread(input)
+
+            case "read_issue":
+                let issue = try await issues.issue(try input.required("issue"))
+                return ToolOutput(issue.brief)
+
+            case "list_issues" where conversation.isCoordinator:
+                return try await listIssues(input)
 
             case "start_thread" where conversation.isCoordinator:
                 return try await startThread(input)
@@ -1206,7 +1228,15 @@ public actor ProjectEngine {
 
     private func startThread(_ input: JSONValue) async throws -> ToolOutput {
         let title: String = try input.required("title")
-        let task: String = try input.required("task")
+        var task: String = try input.required("task")
+        var issue: Issue?
+        if let reference = input["issue"]?.string, !reference.isEmpty {
+            // Fetched before the thread exists, so a bad key fails here where
+            // the coordinator can fix it.
+            let found = try await issues.issue(reference)
+            issue = found
+            task += "\n\n# The issue\n" + found.brief
+        }
         var model = state.settings.threadModel
         if let spec = input["model"]?.string, !spec.isEmpty {
             guard let parsed = ModelChoice(spec: spec) else {
@@ -1222,7 +1252,8 @@ public actor ProjectEngine {
         let folder = try await folders.folder(forThread: id, title: title, settings: state.settings)
         let now = clock()
         let planning = input["plan_first"]?.bool ?? state.settings.planFirst
-        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder, planning: planning))
+        state.threads.append(Conversation(id: id, title: title, model: model, createdAt: now, folder: folder,
+                                          planning: planning, issue: issue?.link))
 
         let coordinatorAuthor = author(for: Conversation.coordinatorID)
         state.update(Conversation.coordinatorID) {
@@ -1233,7 +1264,27 @@ public actor ProjectEngine {
 
         let lastPerson = state.coordinator.messages.last { $0.author.kind == .person }?.text
         deliver(Wake(kind: .spawn, at: now, text: task, from: coordinatorAuthor, cited: lastPerson.map { [$0] } ?? []), to: id)
-        return ToolOutput("Started thread \(id) \"\(title)\" on \(model.spec)\(planning ? ", in plan mode: it posts a plan for the person to approve before changing anything" : "").")
+        return ToolOutput("Started thread \(id) \"\(title)\" on \(model.spec)" + (issue.map { " for \($0.key)" } ?? "")
+            + (planning ? ", in plan mode: it posts a plan for the person to approve before changing anything" : "") + ".")
+    }
+
+    // MARK: - Issues
+
+    private func listIssues(_ input: JSONValue) async throws -> ToolOutput {
+        let source = input["tracker"]?.string.flatMap { IssueSource(rawValue: $0.lowercased()) }
+        let found = try await issues.list(source, query: input["query"]?.string, limit: input["limit"]?.int ?? 20)
+        guard !found.isEmpty else { return ToolOutput("No open issues found.") }
+        // Say which already have a thread, so the coordinator doesn't start a second.
+        let owners = Dictionary(state.threads.compactMap { thread in thread.issue.map { ($0.key, thread.id) } },
+                                uniquingKeysWith: { first, _ in first })
+        return ToolOutput(found.map { issue in
+            "[\(issue.source.displayName)] \(issue.line)" + (owners[issue.key].map { " · thread \($0)" } ?? "")
+        }.joined(separator: "\n"))
+    }
+
+    /// A thread's first message when the person starts it from an issue.
+    static func task(from issue: Issue) -> String {
+        "Work on this \(issue.source.displayName) issue.\n\n" + issue.brief
     }
 
     private func openPullRequest(_ input: JSONValue, in conversation: Conversation) async throws -> ToolOutput {
@@ -1286,10 +1337,10 @@ public actor ProjectEngine {
         let method = input["method"]?.string.flatMap(MergeMethod.init(rawValue:)) ?? .squash
         let verb = method == .merge ? "Merges" : method == .rebase ? "Rebases and merges" : "Squash-merges"
         let decision = Decision(
-            question: "Merge pull request #\(pullRequest.number) into \(pullRequest.base)?",
+            question: "Merge \(pullRequest.host.requestNoun) \(pullRequest.reference) into \(pullRequest.base)?",
             options: [
-                .init(label: "Merge", consequence: "\(verb) \"\(pullRequest.title)\" into \(pullRequest.base) on GitHub now."),
-                .init(label: "Not yet", consequence: "Leaves the pull request open, and the thread hears you want to wait."),
+                .init(label: "Merge", consequence: "\(verb) \"\(pullRequest.title)\" into \(pullRequest.base) on \(pullRequest.host.displayName) now."),
+                .init(label: "Not yet", consequence: "Leaves the \(pullRequest.host.requestNoun) open, and the thread hears you want to wait."),
             ],
             recommended: 0,
             reason: input["reason"]?.string ?? "\(pullRequest.checks.title).",
