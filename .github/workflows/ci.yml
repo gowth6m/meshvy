@@ -87,6 +87,7 @@ jobs:
               "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
             done
             "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -meshvy.theme "$theme"
+            "$BIN" --snapshot-diff "$RUNNER_TEMP/diff-$theme.png" -meshvy.theme "$theme"
             for tab in general notifications memory environment usage advanced; do
               "$BIN" --snapshot-project-settings "$RUNNER_TEMP/project-settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
             done

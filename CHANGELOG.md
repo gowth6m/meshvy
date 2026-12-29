@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- **Review a thread's changes and comment on them.** A turn that changed
+  files now shows its line counts and **Review changes**; the thread header
+  and its pull request card open the same diff. Switch between what this turn
+  changed, the whole branch, and what isn't committed yet. Hover a line and
+  press + to leave a comment, then **Send to thread**: the comments reach the
+  thread as one message from you, each with its file, line and code. Unsent
+  comments are kept if you close the diff.
+
 ## [1.5.0] - 2026-12-23
 
 - **Answer questions from the project chat.** Threads waiting on you now

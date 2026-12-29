@@ -137,6 +137,8 @@ public final class ProjectsModel {
     public var startingThread = false
     /// Pull requests whose Merge is in flight, by URL.
     public private(set) var merging: Set<String> = []
+    /// The thread changes shown in the diff sheet, if it is open.
+    public var diff: DiffRequest?
     public private(set) var catalog = ModelCatalog()
     public private(set) var refreshingCatalog = false
     public private(set) var installedRuntimes: Set<Runtime> = []
