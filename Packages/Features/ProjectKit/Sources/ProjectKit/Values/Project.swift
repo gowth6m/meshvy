@@ -238,6 +238,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         /// What a turn did with its tools ("Ran 3 commands, edited 2
         /// files"), shown folded above the turn's reply.
         case turnLog
+        /// The person compacted the conversation: `text` is the summary the
+        /// next turn starts from, shown folded.
+        case compacted
     }
 
     public var id: String
@@ -401,6 +404,10 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var pullRequests: [PullRequest]
     /// This thread's own permission mode. Nil follows the project's.
     public var permissionMode: PermissionMode?
+    /// What the next turn is told before its wake, once: the summary after
+    /// /compact, or the copied history after /fork. Cleared when a turn
+    /// succeeds, by which time the model's own history holds it.
+    public var carriedContext: String?
 
     public init(
         id: String,
@@ -416,7 +423,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         failed: Bool = false,
         usage: Usage = Usage(),
         pullRequests: [PullRequest] = [],
-        permissionMode: PermissionMode? = nil
+        permissionMode: PermissionMode? = nil,
+        carriedContext: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -432,6 +440,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.usage = usage
         self.pullRequests = pullRequests
         self.permissionMode = permissionMode
+        self.carriedContext = carriedContext
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
@@ -471,7 +480,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, pullRequests, permissionMode
+        case checklist, folder, resolvedAt, failed, usage, pullRequests, permissionMode, carriedContext
     }
 
     public init(from decoder: Decoder) throws {
@@ -490,6 +499,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         usage = c.value(.usage, or: Usage())
         pullRequests = c.value(.pullRequests, or: [])
         permissionMode = c.optional(PermissionMode.self, .permissionMode)
+        carriedContext = c.optional(String.self, .carriedContext)
     }
 }
 
