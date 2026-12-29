@@ -48,7 +48,8 @@ public enum Demo {
                             text: "Goal: Apple Pay in checkout behind the `apple_pay` flag. Read the payment step; next, the button and a merchant session route."),
                 ChatMessage(at: ago(48), author: .system, kind: .turnLog, text: TurnStep.summary(paymentSteps),
                             steps: paymentSteps,
-                            duration: 1_154),
+                            duration: 1_154,
+                            changes: TurnChanges(repositories: [], stat: DiffStat(UnifiedDiff.parse(turnDiff)))),
                 ChatMessage(at: ago(47), author: Author(kind: .thread, threadID: "t-payments", model: sonnet),
                             text: """
                             Apple Pay is wired into the payment step behind the `apple_pay` flag.
@@ -197,6 +198,68 @@ public enum Demo {
         ]
         return [project, docs]
     }
+
+    /// What the Apple Pay thread's turn changed, for the diff snapshot.
+    public static let turnDiff = #"""
+    diff --git a/src/checkout/PaymentStep.tsx b/src/checkout/PaymentStep.tsx
+    index 3f2a1c0..8b9d4e2 100644
+    --- a/src/checkout/PaymentStep.tsx
+    +++ b/src/checkout/PaymentStep.tsx
+    @@ -1,9 +1,12 @@
+     import { useCart } from "../cart/useCart"
+     import { CardForm } from "./CardForm"
+    +import { ApplePayButton, supportsApplePay } from "./ApplePayButton"
+     import { Step } from "./Step"
+     
+     export function PaymentStep() {
+       const cart = useCart()
+    -  const methods = ["card"]
+    +  const methods = supportsApplePay()
+    +    ? ["apple_pay", "card"]
+    +    : ["card"]
+       return (
+         <Step title="Payment">
+    @@ -18,6 +21,9 @@ export function PaymentStep() {
+           {methods.includes("card") && (
+             <CardForm total={cart.total} onPaid={cart.complete} />
+           )}
+    +      {methods.includes("apple_pay") && (
+    +        <ApplePayButton total={cart.total} onPaid={cart.complete} />
+    +      )}
+         </Step>
+       )
+     }
+    diff --git a/src/api/apple-pay/session.ts b/src/api/apple-pay/session.ts
+    new file mode 100644
+    index 0000000..1b2c3d4
+    --- /dev/null
+    +++ b/src/api/apple-pay/session.ts
+    @@ -0,0 +1,14 @@
+    +import { stripe } from "../stripe"
+    +
+    +// Apple asks the merchant to prove who it is before the sheet opens.
+    +export async function POST(request: Request) {
+    +  const { validationURL } = await request.json()
+    +  if (!validationURL?.startsWith("https://apple-pay-gateway")) {
+    +    return new Response("Bad validation URL", { status: 400 })
+    +  }
+    +  const session = await stripe.applePay.createSession({
+    +    validationURL,
+    +    domain: process.env.SHOP_DOMAIN!,
+    +  })
+    +  return Response.json(session)
+    +}
+    diff --git a/src/checkout/flags.ts b/src/checkout/flags.ts
+    index 77aa001..9e0c2b1 100644
+    --- a/src/checkout/flags.ts
+    +++ b/src/checkout/flags.ts
+    @@ -2,3 +2,4 @@ export const flags = {
+       one_page_checkout: true,
+    -  saved_cards: false
+    +  saved_cards: false,
+    +  apple_pay: process.env.APPLE_PAY === "1",
+     }
+    """#
 
     /// Memory files for the demo project's settings window.
     public static func writeMemory(to store: MemoryStore) {

@@ -256,6 +256,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     /// For `.turnLog`: each tool call, in order, and how long the turn took.
     public var steps: [TurnStep]
     public var duration: TimeInterval?
+    /// For `.turnLog`: what the turn changed in the thread's folder, so its
+    /// diff can be opened later.
+    public var changes: TurnChanges?
 
     public init(
         id: String = Identifier.make("m"),
@@ -268,7 +271,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         threadID: String? = nil,
         attachments: [String] = [],
         steps: [TurnStep] = [],
-        duration: TimeInterval? = nil
+        duration: TimeInterval? = nil,
+        changes: TurnChanges? = nil
     ) {
         self.id = id
         self.at = at
@@ -281,10 +285,11 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.attachments = attachments
         self.steps = steps
         self.duration = duration
+        self.changes = changes
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration
+        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration, changes
     }
 
     public init(from decoder: Decoder) throws {
@@ -300,6 +305,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         attachments = c.value(.attachments, or: [])
         steps = c.value(.steps, or: [])
         duration = c.optional(TimeInterval.self, .duration)
+        changes = c.optional(TurnChanges.self, .changes)
     }
 }
 

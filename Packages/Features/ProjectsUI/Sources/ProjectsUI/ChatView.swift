@@ -443,7 +443,9 @@ struct MessageRow: View {
                 model.retry(conversationID, in: project)
             }
         case .turnLog:
-            TurnLogRow(message: message)
+            TurnLogRow(message: message) {
+                model.showChanges(of: conversationID, in: project, scope: .turn, turn: message.id)
+            }
         case .compacted:
             CompactedRow(message: message)
         case .text:
@@ -512,10 +514,39 @@ private struct ErrorRow: View {
     }
 }
 
+/// "+48 −6 · 3 files  Review" under a turn that changed files: opens its diff.
+private struct TurnChangesButton: View {
+    var stat: DiffStat
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "plus.forwardslash.minus").font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
+                DiffStatLabel(stat: stat)
+                Text("Review changes").font(Theme.ui(11.5, .medium))
+                    .foregroundStyle(hovering ? Theme.accent : Theme.textSecondary)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Theme.fill : Theme.fillSubtle))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.hairline, lineWidth: 0.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .onHover { hovering = $0 }
+        .help("See what this turn changed and comment on any line")
+    }
+}
+
 /// What a turn did with its tools, folded to one line ("Ran 3 commands,
 /// edited 2 files · 48s") and opened to each step, as in Claude and Codex.
 private struct TurnLogRow: View {
     var message: ChatMessage
+    /// Opens the diff of what this turn changed.
+    var openChanges: () -> Void = {}
     /// Folded at first. `-meshvy.expandTurnLogs YES` opens them, for snapshots.
     @State private var expanded = UserDefaults.standard.bool(forKey: "meshvy.expandTurnLogs")
 
@@ -540,6 +571,9 @@ private struct TurnLogRow: View {
             .buttonStyle(.plain)
             .pointingHandCursor()
             .help(expanded ? "Hide steps" : "Show each step")
+            if let changes = message.changes {
+                TurnChangesButton(stat: changes.stat, action: openChanges)
+            }
             if expanded {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(message.steps.enumerated()), id: \.offset) { _, step in
