@@ -225,6 +225,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         /// What a turn did with its tools ("Ran 3 commands, edited 2
         /// files"), shown folded above the turn's reply.
         case turnLog
+        /// The person compacted the conversation: `text` is the summary the
+        /// next turn starts from, shown folded.
+        case compacted
     }
 
     public var id: String
@@ -386,6 +389,10 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var usage: Usage
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
+    /// What the next turn is told before its wake, once: the summary after
+    /// /compact, or the copied history after /fork. Cleared when a turn
+    /// succeeds, by which time the model's own history holds it.
+    public var carriedContext: String?
     /// The Linear or Jira issue the thread was started from.
     public var issue: IssueLink?
 
@@ -403,6 +410,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         failed: Bool = false,
         usage: Usage = Usage(),
         pullRequests: [PullRequest] = [],
+        carriedContext: String? = nil,
         issue: IssueLink? = nil
     ) {
         self.id = id
@@ -418,6 +426,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.failed = failed
         self.usage = usage
         self.pullRequests = pullRequests
+        self.carriedContext = carriedContext
         self.issue = issue
     }
 
@@ -449,7 +458,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, pullRequests
+        case checklist, folder, resolvedAt, failed, usage, pullRequests, carriedContext
         case issue
     }
 
@@ -468,6 +477,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         failed = c.value(.failed, or: false)
         usage = c.value(.usage, or: Usage())
         pullRequests = c.value(.pullRequests, or: [])
+        carriedContext = c.optional(String.self, .carriedContext)
         issue = c.optional(IssueLink.self, .issue)
     }
 }

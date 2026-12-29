@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- **Slash commands in the message box.** Type `/` for a menu. `/fork` copies
+  a thread into a new one that carries on from here (add words after it to
+  send them as the fork's first message), while the original stays as it
+  is. `/compact` has the model summarize the conversation so far and start
+  afresh from the summary, which frees a long thread's context on every
+  runtime; the summary stays in the chat, folded. `/effort high` and
+  `/stash` do what the two new buttons do.
+- **Reasoning effort picker** beside the model picker: Default, Low, Medium,
+  High or Max, for models Meshvy can pass an effort to (Claude Code, Codex,
+  Antigravity, and the Anthropic, OpenAI and OpenRouter APIs). It carries
+  over when you switch to another model that takes one.
+- **Prompt stash.** The tray button puts the message you're writing aside,
+  attachments and all, and lists what you've stashed to put one back in the
+  box. The stash is shared by every chat and kept across launches.
 - **GitLab.** Threads in a repository on gitlab.com or a self-hosted GitLab
   push their branch and open a merge request with the GitLab CLI (`glab`),
   shown on the thread like a pull request, with its pipeline as the checks
