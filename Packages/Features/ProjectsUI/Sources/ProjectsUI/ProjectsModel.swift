@@ -66,6 +66,8 @@ public final class ProjectHandle: Identifiable {
 
     func close() {
         listener?.cancel()
+        let engine = self.engine
+        Task { await engine.stopWatchingPullRequests() }
         bridge?.stop()
     }
 
@@ -250,6 +252,7 @@ public final class ProjectsModel {
             await engine.setLedger(ledger)
         }
         handle.listen()
+        Task { await engine.startWatchingPullRequests() }
         projects.append(handle)
     }
 
