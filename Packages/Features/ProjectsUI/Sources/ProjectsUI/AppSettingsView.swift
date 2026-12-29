@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The pages of Settings, in sidebar order.
 public enum AppSettingsTab: String, SettingsTab, Sendable {
-    case appearance, accounts, models
+    case appearance, accounts, models, usage, apps
 
     public var id: String { rawValue }
 
@@ -14,6 +14,8 @@ public enum AppSettingsTab: String, SettingsTab, Sendable {
         case .appearance: return "Appearance"
         case .accounts: return "Accounts"
         case .models: return "Models"
+        case .usage: return "Usage"
+        case .apps: return "Other apps"
         }
     }
 
@@ -22,6 +24,8 @@ public enum AppSettingsTab: String, SettingsTab, Sendable {
         case .appearance: return "paintbrush"
         case .accounts: return "person.crop.circle"
         case .models: return "cpu"
+        case .usage: return "chart.bar"
+        case .apps: return "app.connected.to.app.below.fill"
         }
     }
 
@@ -47,6 +51,8 @@ public struct AppSettingsView: View {
             case .appearance: AppearancePage()
             case .accounts: AccountsPage(model: model)
             case .models: ModelsPage(model: model)
+            case .usage: UsageDashboardPage(model: model)
+            case .apps: OtherAppsPage(model: model)
             }
         }
         .onAppear { model.refreshAccounts() }

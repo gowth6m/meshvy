@@ -11,6 +11,8 @@ final class EngineDirectory: ProjectDirectory, @unchecked Sendable {
 
     func add(_ engine: ProjectEngine, id: String) { lock.withLock { engines[id] = engine } }
     func remove(_ id: String) { _ = lock.withLock { engines.removeValue(forKey: id) } }
+    /// Every open engine, for other apps over MCP.
+    func all() -> [ProjectEngine] { lock.withLock { Array(engines.values) } }
 
     func peers(of id: String) async -> [(id: String, name: String)] {
         let others = lock.withLock { engines.filter { $0.key != id } }

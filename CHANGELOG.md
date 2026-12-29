@@ -10,6 +10,52 @@
   to the thread to fix. Stopping Run stops the dev server too. Project
   settings › Environment shows each folder's file and can create a starter
   one.
+- **Other apps can start threads.** Meshvy is now an MCP server for apps
+  such as Claude Code, Claude Desktop and Cursor: turn on Settings ▸ Other
+  apps, paste the command or JSON it shows, and that app can list your
+  projects, start a thread, message it and read its status. Off by default.
+- **Plan mode for threads.** A thread in plan mode reads and explores, then
+  posts its plan as a card with Approve and Change. It can't edit files, run
+  commands that change things, commit or open a pull request until you
+  approve. Turn it on for every new thread in Project settings (New threads
+  plan first), tick Plan first when you start a thread yourself, or let the
+  coordinator ask for it on large or risky work. Claude Code, Antigravity and
+  Codex run in their own plan or read-only modes while planning; Grok Build
+  and API models get read-only tools. Writing back to the thread, or Change,
+  asks for a new plan; the Plan mode chip in the thread's header turns it off.
+- **Review a thread's changes and comment on them.** A turn that changed
+  files now shows its line counts and **Review changes**; the thread header
+  and its pull request card open the same diff. Switch between what this turn
+  changed, the whole branch, and what isn't committed yet. Hover a line and
+  press + to leave a comment, then **Send to thread**: the comments reach the
+  thread as one message from you, each with its file, line and code. Unsent
+  comments are kept if you close the diff.
+- **Slash commands in the message box.** Type `/` for a menu. `/fork` copies
+  a thread into a new one that carries on from here (add words after it to
+  send them as the fork's first message), while the original stays as it
+  is. `/compact` has the model summarize the conversation so far and start
+  afresh from the summary, which frees a long thread's context on every
+  runtime; the summary stays in the chat, folded. `/effort high` and
+  `/stash` do what the two new buttons do.
+- **Reasoning effort picker** beside the model picker: Default, Low, Medium,
+  High or Max, for models Meshvy can pass an effort to (Claude Code, Codex,
+  Antigravity, and the Anthropic, OpenAI and OpenRouter APIs). It carries
+  over when you switch to another model that takes one.
+- **Prompt stash.** The tray button puts the message you're writing aside,
+  attachments and all, and lists what you've stashed to put one back in the
+  box. The stash is shared by every chat and kept across launches.
+- **Usage pooled by lab.** Settings ▸ Usage adds up every project's turns
+  per lab (Anthropic, OpenAI, Google, xAI, others, local), whichever way the
+  model was reached: a Claude Code thread, an Anthropic API thread and an
+  OpenRouter thread on a Claude model all count toward Anthropic. Pick 5
+  hours, 24 hours, 7 days, 30 days or All. Each lab shows its models, real
+  spend on API keys and OpenRouter, and what plan usage would cost at API
+  list prices.
+- **Subscription limits in one place.** Claude Code's five-hour and weekly
+  windows show as bars with when they reset, pooled across projects, since
+  every thread on one plan shares them. A turn stopped by any lab's limit
+  shows "A limit stopped a turn" with when it lifts.
+- Project settings ▸ Usage gains a By lab section with cost estimates.
 
 ## [1.5.0] - 2026-12-23
 
