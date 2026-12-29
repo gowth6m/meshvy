@@ -239,9 +239,19 @@ public final class ProjectsModel {
         }
         directory.add(engine, id: state.id)
         let directory = self.directory
-        Task { await engine.setDirectory(directory) }
+        let ledger = UsageLedger.beside(library)
+        Task {
+            await engine.setDirectory(directory)
+            await engine.setLedger(ledger)
+        }
         handle.listen()
         projects.append(handle)
+    }
+
+    /// Every project's turns, pooled, for Settings ▸ Usage. The demo makes
+    /// up its own.
+    public func usageEntries() -> [UsageEntry] {
+        isDemo ? Demo.usageEntries() : UsageLedger.beside(library).entries()
     }
 
     public func refreshCatalog() {

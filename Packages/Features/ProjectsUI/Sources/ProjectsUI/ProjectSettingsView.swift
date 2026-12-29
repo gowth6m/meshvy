@@ -834,6 +834,8 @@ private struct UsagePage: View {
             }
             .padding(.top, 8)
 
+            ProjectLabUsage(project: project, catalog: model.catalog)
+
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text("Threads").font(Theme.ui(13)).foregroundStyle(Theme.textPrimary)

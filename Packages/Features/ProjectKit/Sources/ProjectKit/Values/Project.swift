@@ -237,6 +237,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         /// What a turn did with its tools ("Ran 3 commands, edited 2
         /// files"), shown folded above the turn's reply.
         case turnLog
+        /// The person compacted the conversation: `text` is the summary the
+        /// next turn starts from, shown folded.
+        case compacted
     }
 
     public var id: String
@@ -396,11 +399,18 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// The last turn ended in an error.
     public var failed: Bool
     public var usage: Usage
+    /// The same tokens split by the model that used them, keyed by
+    /// `ModelChoice.spec`, so usage can be pooled per lab.
+    public var usageByModel: [String: Usage]
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
     /// Plan mode: the thread may read and explore but change nothing until
     /// the person approves its plan.
     public var planning: Bool
+    /// What the next turn is told before its wake, once: the summary after
+    /// /compact, or the copied history after /fork. Cleared when a turn
+    /// succeeds, by which time the model's own history holds it.
+    public var carriedContext: String?
 
     public init(
         id: String,
@@ -415,7 +425,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt: Date? = nil,
         failed: Bool = false,
         usage: Usage = Usage(),
+        usageByModel: [String: Usage] = [:],
         pullRequests: [PullRequest] = [],
+        carriedContext: String? = nil,
         planning: Bool = false
     ) {
         self.id = id
@@ -430,7 +442,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.resolvedAt = resolvedAt
         self.failed = failed
         self.usage = usage
+        self.usageByModel = usageByModel
         self.pullRequests = pullRequests
+        self.carriedContext = carriedContext
         self.planning = planning
     }
 
@@ -462,7 +476,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, pullRequests, planning
+        case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext, planning
     }
 
     public init(from decoder: Decoder) throws {
@@ -479,7 +493,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt = c.optional(Date.self, .resolvedAt)
         failed = c.value(.failed, or: false)
         usage = c.value(.usage, or: Usage())
+        usageByModel = c.value(.usageByModel, or: [:])
         pullRequests = c.value(.pullRequests, or: [])
+        carriedContext = c.optional(String.self, .carriedContext)
         planning = c.value(.planning, or: false)
     }
 }
