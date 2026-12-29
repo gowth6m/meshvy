@@ -386,6 +386,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var usage: Usage
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
+    /// The Linear or Jira issue the thread was started from.
+    public var issue: IssueLink?
 
     public init(
         id: String,
@@ -400,7 +402,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt: Date? = nil,
         failed: Bool = false,
         usage: Usage = Usage(),
-        pullRequests: [PullRequest] = []
+        pullRequests: [PullRequest] = [],
+        issue: IssueLink? = nil
     ) {
         self.id = id
         self.title = title
@@ -415,6 +418,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.failed = failed
         self.usage = usage
         self.pullRequests = pullRequests
+        self.issue = issue
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
@@ -446,6 +450,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
         case checklist, folder, resolvedAt, failed, usage, pullRequests
+        case issue
     }
 
     public init(from decoder: Decoder) throws {
@@ -463,6 +468,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         failed = c.value(.failed, or: false)
         usage = c.value(.usage, or: Usage())
         pullRequests = c.value(.pullRequests, or: [])
+        issue = c.optional(IssueLink.self, .issue)
     }
 }
 

@@ -116,7 +116,9 @@ public enum Demo {
                             text: "Keep the old endpoint working for the mobile app."),
             ],
             checklist: "Speed up the cart API\n\n✓ Profile GET /cart\n✱ Batch the price lookups\n○ Benchmark",
-            usage: Usage(inputTokens: 31_000, outputTokens: 88_000, cacheReadTokens: 12_600_000)
+            usage: Usage(inputTokens: 31_000, outputTokens: 88_000, cacheReadTokens: 12_600_000),
+            issue: IssueLink(source: .linear, key: "SHOP-142", title: "Cart API is slow for big baskets",
+                             url: "https://linear.app/acme/issue/SHOP-142/cart-api-is-slow-for-big-baskets")
         )
         let coupons = Conversation(
             id: "t-coupons",

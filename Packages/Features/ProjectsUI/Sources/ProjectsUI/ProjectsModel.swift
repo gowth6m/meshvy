@@ -147,7 +147,7 @@ public final class ProjectsModel {
     /// The Meshvy executable, which CLI agents start as `meshvy mcp`.
     let executable: String
     private var cliRuntimes: [Runtime: AgentRuntime] = [:]
-    private let isDemo: Bool
+    let isDemo: Bool
 
     public init(
         library: ProjectLibrary = .standard,
@@ -201,6 +201,7 @@ public final class ProjectsModel {
         installedRuntimes = [.claudeCode, .codex, .antigravity]
         accounts = [.claude: .signedIn("Claude Max · you@example.com"), .openai: .signedIn("ChatGPT account"),
                     .gemini: .unknown, .grok: .notInstalled]
+        gitHosts = [.github: .signedIn("you on github.com"), .gitlab: .signedOut]
         for state in states {
             let engine = ProjectEngine(state: state, runtimes: StandardRuntimes(credentials: credentials), memory: library.memory(state.id))
             let handle = ProjectHandle(state: state, engine: engine)
@@ -225,6 +226,7 @@ public final class ProjectsModel {
             runtimes: runtimes,
             memory: library.memory(state.id),
             folders: WorktreeFolders(root: WorktreeFolders.root(forProject: state.id)),
+            issues: IssueTrackers(credentials: credentials),
             store: library.store(state.id),
             attachments: library.attachments(state.id)
         )
@@ -325,6 +327,10 @@ public final class ProjectsModel {
 
     /// Where each lab's subscription sign-in stands, through its own CLI.
     public private(set) var accounts: [AccountVendor: SignInState] = [:]
+    /// Where `gh` and `glab` stand, for Settings ▸ Connections.
+    public internal(set) var gitHosts: [GitHost: SignInState] = [:]
+    /// Bumped when a Linear or Jira token changes, so views redraw.
+    public internal(set) var trackersChanged = 0
 
     /// Looks for each CLI again and asks it whether it is signed in.
     public func refreshAccounts() {

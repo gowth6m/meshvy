@@ -127,6 +127,8 @@ struct ActivityLine: View {
         case "open_pull_request": return "Opening a pull request"
         case "pull_request_status": return "Checking the pull request"
         case "merge_pull_request": return "Asking to merge"
+        case "read_issue": return "Reading the issue"
+        case "list_issues": return "Looking at issues"
         default: return tool.replacingOccurrences(of: "_", with: " ").capitalized
         }
     }

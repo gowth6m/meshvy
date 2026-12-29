@@ -61,6 +61,13 @@ public enum ProjectTools {
                 inputSchema: Schema.object([:])
             ),
             ToolSpec(
+                name: "read_issue",
+                description: "Read a Linear or Jira issue: its title, status, assignee, labels and description. Works when the person connected the tracker in Settings.",
+                inputSchema: Schema.object([
+                    "issue": Schema.string("The issue's link or key, such as ENG-123 or https://linear.app/acme/issue/ENG-123."),
+                ], required: ["issue"])
+            ),
+            ToolSpec(
                 name: "read_thread",
                 description: "Read the latest messages of a thread.",
                 inputSchema: Schema.object([
@@ -80,7 +87,17 @@ public enum ProjectTools {
                         "title": Schema.string("Three to six words, leading with the verb of the goal, such as Fix Safari export button."),
                         "task": Schema.string("A complete brief: the goal, what you already know, where to look, and what done looks like. The thread sees nothing else of this chat."),
                         "model": Schema.string("Optional model for this thread, as a spec from the allowed list in your brief, such as codex:gpt-6.2-sol. Leave out to use the project default."),
+                        "issue": Schema.string("Optional Linear or Jira issue the thread works on, by key or link. Meshvy adds the issue's text to the brief and links the thread to it."),
                     ], required: ["title", "task"])
+                ),
+                ToolSpec(
+                    name: "list_issues",
+                    description: "List open Linear or Jira issues: those assigned to the person, or those matching a query. Says which already have a thread.",
+                    inputSchema: Schema.object([
+                        "tracker": Schema.string("Only this tracker. Default: every connected one.", enum: IssueSource.allCases.map(\.rawValue)),
+                        "query": Schema.string("Words to look for in the title (Linear) or text (Jira). Leave out for the person's own open issues."),
+                        "limit": Schema.integer("How many per tracker, at most 50. Default 20."),
+                    ])
                 ),
                 ToolSpec(
                     name: "message_thread",
@@ -123,7 +140,7 @@ public enum ProjectTools {
                 ),
                 ToolSpec(
                     name: "open_pull_request",
-                    description: "Push your branch to GitHub and open a pull request for it, once the work is committed and ready for review. Meshvy shows it on your thread with its checks. If one is already open for your branch, the push updates it. Never force-pushes.",
+                    description: "Push your branch and open a pull request for it (a merge request when the repository is on GitLab), once the work is committed and ready for review. Meshvy shows it on your thread with its checks. If one is already open for your branch, the push updates it. Never force-pushes.",
                     inputSchema: Schema.object([
                         "title": Schema.string("The pull request's title, such as fix: login works again after a token refresh."),
                         "body": Schema.string("What changed and why, and how it was tested, in Markdown. Follow the repository's PR template if it has one."),
