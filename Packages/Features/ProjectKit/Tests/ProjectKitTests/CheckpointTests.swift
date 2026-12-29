@@ -5,12 +5,13 @@ import Testing
 import ProcessKit
 
 /// Runs git for a test, with signing off and a name set, whatever the
-/// machine's own git config says.
+/// machine's own git config says. Async, because a blocking `Shell.run`
+/// inside Swift concurrency can deadlock the macOS test runner.
 @discardableResult
-private func git(_ arguments: [String], in folder: String) -> String {
-    let result = Shell.run(Shell.gitPath, ["-C", folder, "-c", "commit.gpgsign=false",
-                                           "-c", "user.name=Test", "-c", "user.email=test@example.com"] + arguments,
-                           cwd: nil, timeout: 30)
+private func git(_ arguments: [String], in folder: String) async -> String {
+    let result = await Shell.runAsync(Shell.gitPath, ["-C", folder, "-c", "commit.gpgsign=false",
+                                                      "-c", "user.name=Test", "-c", "user.email=test@example.com"] + arguments,
+                                      cwd: nil, timeout: 30)
     return result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
@@ -27,18 +28,18 @@ private func exists(_ path: String) -> Bool { FileManager.default.fileExists(atP
 
 /// A repository with one commit, and a worktree of it on its own branch,
 /// as a thread gets.
-private func makeWorktree() -> (repository: String, worktree: String) {
+private func makeWorktree() async -> (repository: String, worktree: String) {
     let root = temporaryFolder()
     let repository = root + "/repo"
     let worktree = root + "/thread"
     try? FileManager.default.createDirectory(atPath: repository, withIntermediateDirectories: true)
-    git(["init", "-q", "-b", "main"], in: repository)
+    await git(["init", "-q", "-b", "main"], in: repository)
     write("one\n", to: repository + "/a.txt")
     write("keep\n", to: repository + "/keep.txt")
     write("*.log\n", to: repository + "/.gitignore")
-    git(["add", "-A"], in: repository)
-    git(["commit", "-qm", "base"], in: repository)
-    git(["worktree", "add", "-q", "-b", "meshvy/thread", worktree, "HEAD"], in: repository)
+    await git(["add", "-A"], in: repository)
+    await git(["commit", "-qm", "base"], in: repository)
+    await git(["worktree", "add", "-q", "-b", "meshvy/thread", worktree, "HEAD"], in: repository)
     return (repository, worktree)
 }
 
@@ -54,8 +55,8 @@ struct CheckpointTests {
 
     @Test("a snapshot puts back changed, deleted and new files, leaves ignored ones, and undoes unpushed commits")
     func snapshotRoundTrip() async throws {
-        let (repository, worktree) = makeWorktree()
-        let base = git(["rev-parse", "HEAD"], in: worktree)
+        let (repository, worktree) = await makeWorktree()
+        let base = await git(["rev-parse", "HEAD"], in: worktree)
         // Work in progress when the turn starts.
         write("one\ndirty\n", to: worktree + "/a.txt")
         write("new\n", to: worktree + "/untracked.txt")
@@ -68,16 +69,16 @@ struct CheckpointTests {
         #expect(snapshot.head == base)
         #expect(snapshot.ref == "refs/meshvy/checkpoints/t_1/1")
         // Nothing the person sees changed: no branch, same status.
-        #expect(git(["branch", "--list"], in: repository).contains("checkpoint") == false)
-        #expect(git(["rev-parse", "refs/meshvy/checkpoints/t_1/1"], in: repository) == snapshot.commit)
-        #expect(git(["status", "--porcelain"], in: worktree).contains("?? untracked.txt"))
+        #expect(await git(["branch", "--list"], in: repository).contains("checkpoint") == false)
+        #expect(await git(["rev-parse", "refs/meshvy/checkpoints/t_1/1"], in: repository) == snapshot.commit)
+        #expect(await git(["status", "--porcelain"], in: worktree).contains("?? untracked.txt"))
 
         // The turn edits, deletes, adds and commits.
         write("one\ndirty\nmore\n", to: worktree + "/a.txt")
         try FileManager.default.removeItem(atPath: worktree + "/keep.txt")
         write("z\n", to: worktree + "/dir/z.txt")
-        git(["add", "-A"], in: worktree)
-        git(["commit", "-qm", "turn"], in: worktree)
+        await git(["add", "-A"], in: worktree)
+        await git(["commit", "-qm", "turn"], in: worktree)
         write("after\n", to: worktree + "/after.txt")
         write("ignored too\n", to: worktree + "/later.log")
 
@@ -90,29 +91,29 @@ struct CheckpointTests {
         #expect(!exists(worktree + "/after.txt"))
         #expect(read(worktree + "/build.log") == "ignored\n")
         #expect(read(worktree + "/later.log") == "ignored too\n")
-        #expect(git(["rev-parse", "HEAD"], in: worktree) == base)
+        #expect(await git(["rev-parse", "HEAD"], in: worktree) == base)
 
         await service.discard(snapshots)
-        #expect(git(["for-each-ref", "refs/meshvy"], in: repository).isEmpty)
+        #expect(await git(["for-each-ref", "refs/meshvy"], in: repository).isEmpty)
     }
 
     @Test("pushed commits stay; only the files go back")
     func pushedCommitsStay() async throws {
-        let (repository, worktree) = makeWorktree()
+        let (repository, worktree) = await makeWorktree()
         let remote = temporaryFolder() + "/remote.git"
-        git(["init", "-q", "--bare", remote], in: repository)
-        git(["remote", "add", "origin", remote], in: repository)
+        await git(["init", "-q", "--bare", remote], in: repository)
+        await git(["remote", "add", "origin", remote], in: repository)
 
         let service = GitCheckpoints()
         let snapshots = try await service.capture(folder: worktree, conversation: "t_2", turn: 1)
         write("two\n", to: worktree + "/a.txt")
-        git(["commit", "-qam", "turn"], in: worktree)
-        git(["push", "-q", "origin", "meshvy/thread"], in: worktree)
-        let pushed = git(["rev-parse", "HEAD"], in: worktree)
+        await git(["commit", "-qam", "turn"], in: worktree)
+        await git(["push", "-q", "origin", "meshvy/thread"], in: worktree)
+        let pushed = await git(["rev-parse", "HEAD"], in: worktree)
 
         try await service.restore(snapshots)
         #expect(read(worktree + "/a.txt") == "one\n")
-        #expect(git(["rev-parse", "HEAD"], in: worktree) == pushed)
+        #expect(await git(["rev-parse", "HEAD"], in: worktree) == pushed)
     }
 
     @Test("a folder holding several repositories gets a snapshot of each; a plain folder gets none")
@@ -121,7 +122,7 @@ struct CheckpointTests {
         for name in ["api", "web"] {
             let path = root + "/" + name
             try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-            git(["init", "-q"], in: path)
+            await git(["init", "-q"], in: path)
             write("x\n", to: path + "/x.txt")
         }
         let snapshots = try await GitCheckpoints().capture(folder: root, conversation: "t_3", turn: 2)
@@ -144,7 +145,7 @@ struct CheckpointTests {
 
     @Test("editing an earlier message rewinds the chat, the model's history and the thread's files")
     func editAndResend() async throws {
-        let (_, worktree) = makeWorktree()
+        let (_, worktree) = await makeWorktree()
         let client = ScriptedClient { request in .assistant("Answered: \(request.lastWake.suffix(20))") }
         let engine = engine(client, threadFolder: worktree)
 
@@ -188,7 +189,7 @@ struct CheckpointTests {
 
     @Test("the files can be kept as they are, and the model is told so")
     func keepFiles() async throws {
-        let (_, worktree) = makeWorktree()
+        let (_, worktree) = await makeWorktree()
         let client = ScriptedClient { _ in .assistant("ok") }
         let engine = engine(client, threadFolder: worktree)
         let thread = try await engine.personStartsThread("Add a readme", title: "Readme")
@@ -206,7 +207,7 @@ struct CheckpointTests {
 
     @Test("a thread working in the project's shared folder gets no file snapshots, but its chat still rewinds")
     func sharedFolder() async throws {
-        let (_, worktree) = makeWorktree()
+        let (_, worktree) = await makeWorktree()
         let client = ScriptedClient { _ in .assistant("ok") }
         let engine = engine(client, threadFolder: nil, projectFolder: worktree)
         let thread = try await engine.personStartsThread("Look around", title: "Look")
