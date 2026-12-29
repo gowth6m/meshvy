@@ -48,6 +48,20 @@
   every thread on one plan shares them. A turn stopped by any lab's limit
   shows "A limit stopped a turn" with when it lifts.
 - Project settings ▸ Usage gains a By lab section with cost estimates.
+- **GitLab.** Threads in a repository on gitlab.com or a self-hosted GitLab
+  push their branch and open a merge request with the GitLab CLI (`glab`),
+  shown on the thread like a pull request, with its pipeline as the checks
+  and the same Merge button and card. Meshvy picks GitHub or GitLab from the
+  repository's `origin`.
+- **Start threads from Linear and Jira issues.** Paste an issue link or key
+  into a new thread and it starts with the issue's title, status, labels and
+  description, and shows the issue's key on the thread. The coordinator can
+  list your open issues (`list_issues`), read one (`read_issue`) and start a
+  thread for an issue (`start_thread` with `issue`); threads are told to put
+  the key in their branch and pull request title so the tracker links them.
+- **Settings ▸ Connections** shows whether `gh` and `glab` are installed and
+  signed in, with a Sign in button that runs the CLI's own sign-in in
+  Terminal, and connects Linear and Jira with a token kept in the keychain.
 - **Turn checkpoints: edit an earlier message and the files go back too.**
   Each turn now starts by noting where the conversation stands, and a thread
   with its own worktree also snapshots its files as a hidden git commit

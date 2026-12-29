@@ -420,6 +420,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// /compact, or the copied history after /fork. Cleared when a turn
     /// succeeds, by which time the model's own history holds it.
     public var carriedContext: String?
+    /// The Linear or Jira issue the thread was started from.
+    public var issue: IssueLink?
 
     public init(
         id: String,
@@ -438,7 +440,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         pullRequests: [PullRequest] = [],
         carriedContext: String? = nil,
         checkpoints: [TurnCheckpoint] = [],
-        planning: Bool = false
+        planning: Bool = false,
+        issue: IssueLink? = nil
     ) {
         self.id = id
         self.title = title
@@ -457,6 +460,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.checkpoints = checkpoints
         self.carriedContext = carriedContext
         self.planning = planning
+        self.issue = issue
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
@@ -493,6 +497,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
         case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext, checkpoints, planning
+        case issue
     }
 
     public init(from decoder: Decoder) throws {
@@ -514,6 +519,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         checkpoints = c.value(.checkpoints, or: [])
         carriedContext = c.optional(String.self, .carriedContext)
         planning = c.value(.planning, or: false)
+        issue = c.optional(IssueLink.self, .issue)
     }
 }
 

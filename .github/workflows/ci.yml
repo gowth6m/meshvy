@@ -87,7 +87,7 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/panel-expanded-$theme.png" --panel expanded -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-$theme.png" --search "" -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-query-$theme.png" --search "api" -meshvy.theme "$theme"
-            for tab in appearance accounts models usage apps; do
+            for tab in appearance accounts models usage connections apps; do
               "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
             done
             "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -meshvy.theme "$theme"
