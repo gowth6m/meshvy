@@ -92,6 +92,8 @@ struct LabUsageCard: View {
     var lab: LabUsage
     var now: Date
     var showLimits = true
+    /// Off where rows add up whole conversations rather than turns.
+    var showTurns = true
 
     var body: some View {
         Panel(padding: 14) {
@@ -131,9 +133,11 @@ struct LabUsageCard: View {
                                 ModelBadge(model: row.choice)
                                 Text(row.billing.displayName).font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
                                 Spacer(minLength: 8)
-                                Text(row.turns == 1 ? "1 turn" : "\(row.turns) turns")
-                                    .foregroundStyle(Theme.textTertiary)
-                                    .frame(width: 70, alignment: .trailing)
+                                if showTurns {
+                                    Text(row.turns == 1 ? "1 turn" : "\(row.turns) turns")
+                                        .foregroundStyle(Theme.textTertiary)
+                                        .frame(width: 70, alignment: .trailing)
+                                }
                                 Text(UsageFormat.compact(row.usage.total)).frame(width: 64, alignment: .trailing)
                                 Text(row.cost.map(Dollars.text) ?? "—")
                                     .foregroundStyle(row.billing == .subscription ? Theme.textSecondary : Theme.textPrimary)
@@ -224,7 +228,7 @@ struct ProjectLabUsage: View {
                     }
                 }
                 ForEach(labs) { lab in
-                    LabUsageCard(lab: lab, now: Date(), showLimits: false)
+                    LabUsageCard(lab: lab, now: Date(), showLimits: false, showTurns: false)
                 }
             }
             .padding(.top, 8)
