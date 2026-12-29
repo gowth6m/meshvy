@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- **Other apps can start threads.** Meshvy is now an MCP server for apps
+  such as Claude Code, Claude Desktop and Cursor: turn on Settings ▸ Other
+  apps, paste the command or JSON it shows, and that app can list your
+  projects, start a thread, message it and read its status. Off by default.
+
 ## [1.5.0] - 2026-12-23
 
 - **Answer questions from the project chat.** Threads waiting on you now
