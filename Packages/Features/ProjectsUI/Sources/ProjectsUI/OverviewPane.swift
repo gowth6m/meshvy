@@ -152,9 +152,13 @@ private struct NewThreadPopover: View {
     var project: ProjectHandle
     var done: () -> Void
     @State private var task = ""
+    @State private var planFirst: Bool?
     @FocusState private var focused: Bool
 
     private var empty: Bool { task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var plans: Binding<Bool> {
+        Binding(get: { planFirst ?? project.state.settings.planFirst }, set: { planFirst = $0 })
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -168,6 +172,12 @@ private struct NewThreadPopover: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 0.5))
                 .onSubmit(start)
+            Toggle(isOn: plans) {
+                Text("Plan first: approve a plan before it changes anything")
+                    .font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
+            }
+            .toggleStyle(.checkbox)
+            .pointingHandCursor()
             HStack(spacing: 6) {
                 Text("Runs on").font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                 ModelBadge(model: project.state.settings.threadModel, compact: true)
@@ -186,7 +196,7 @@ private struct NewThreadPopover: View {
 
     private func start() {
         guard !empty else { return }
-        model.startThread(task, in: project)
+        model.startThread(task, planFirst: plans.wrappedValue, in: project)
         done()
     }
 }
@@ -498,6 +508,9 @@ struct ThreadView: View {
                         .pointingHandCursor()
                         .help("Open the thread that delegated this")
                     }
+                    if thread.planning {
+                        PlanModeChip { model.setPlanning(false, for: threadID, in: project) }
+                    }
                     Spacer()
                     if thread.folder != nil {
                         PanelIconButton(systemName: "plus.forwardslash.minus", help: "Review changes") {
@@ -507,6 +520,9 @@ struct ThreadView: View {
                     Menu {
                         Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread") {
                             model.setResolved(threadID, thread.resolvedAt == nil, in: project)
+                        }
+                        Button(thread.planning ? "Turn Plan Mode Off" : "Turn Plan Mode On") {
+                            model.setPlanning(!thread.planning, for: threadID, in: project)
                         }
                         if let folder = thread.folder {
                             Button("Reveal Folder in Finder") {
@@ -539,6 +555,29 @@ struct ThreadView: View {
                 ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
             }
         }
+    }
+}
+
+/// Shown in a thread's header while it is in plan mode. Clicking it turns
+/// plan mode off, which approves a plan that is waiting.
+private struct PlanModeChip: View {
+    var turnOff: () -> Void
+
+    var body: some View {
+        Button(action: turnOff) {
+            HStack(spacing: 4) {
+                Image(systemName: "list.bullet.clipboard")
+                Text("Plan mode")
+            }
+            .font(Theme.ui(10.5, .semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Theme.accent.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .help("This thread posts a plan for you to approve before it changes anything. Click to turn plan mode off and let it go ahead.")
     }
 }
 

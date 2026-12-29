@@ -94,6 +94,7 @@ public enum ProjectTools {
                         "title": Schema.string("Three to six words, leading with the verb of the goal, such as Fix Safari export button."),
                         "task": Schema.string("A complete brief: the goal, what you already know, where to look, and what done looks like. The thread sees nothing else of this chat."),
                         "model": Schema.string("Optional model for this thread, as a spec from the allowed list in your brief, such as codex:gpt-6.2-sol. Leave out to use the project default."),
+                        "plan_first": Schema.boolean("Start the thread in plan mode: it explores, posts a plan for the person to approve, and changes nothing until they do. Leave out to follow the project setting; set true when the person asks to see a plan first or the change is large or risky."),
                     ], required: ["title", "task"])
                 ),
                 ToolSpec(
@@ -125,6 +126,14 @@ public enum ProjectTools {
                     name: "update_checklist",
                     description: "Show your progress as a checklist. Each call replaces it. A short header, a blank line, then one step per line starting with ✓ (done), ✱ (in progress) or ○ (not started).",
                     inputSchema: Schema.object(["text": Schema.string("The whole checklist.")], required: ["text"])
+                ),
+                ToolSpec(
+                    name: "submit_plan",
+                    description: "Put your plan in front of the person as a card with Approve and Change. In plan mode this is the only way to start changing things: Meshvy turns plan mode off when they approve, and the answer arrives as a new turn. Outside plan mode you may still use it before a large or risky change.",
+                    inputSchema: Schema.object([
+                        "plan": Schema.string("The plan in Markdown: what you found, the steps you will take, the files you will change, and how you will check it works. Short headings and lists."),
+                        "summary": Schema.string("One line for the card's title, such as Add retry to the upload client."),
+                    ], required: ["plan"])
                 ),
                 ToolSpec(
                     name: "rename_thread",

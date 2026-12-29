@@ -23,7 +23,7 @@ public enum Plugins {
         let all = coordinator.union(thread)
 
         func pick(_ names: [String]) -> [String] { names.filter(all.contains) }
-        let conversation = pick(["post_message", "request_decision", "no_reply_needed", "update_checklist", "rename_thread"])
+        let conversation = pick(["post_message", "request_decision", "submit_plan", "no_reply_needed", "update_checklist", "rename_thread"])
         let memory = pick(["memory_list", "memory_read", "memory_write"])
         let threads = pick(["start_thread", "list_threads", "read_thread", "message_thread", "delegate", "message_coordinator", "resolve_thread"])
         let projects = pick(["list_projects", "message_project"])

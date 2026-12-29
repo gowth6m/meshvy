@@ -73,6 +73,7 @@ jobs:
           for theme in dark light; do
             "$BIN" --snapshot "$RUNNER_TEMP/project-$theme.png" -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/thread-$theme.png" --thread t-audit -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/plan-$theme.png" --thread t-sessions -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/handoff-$theme.png" --thread t-api-bench -meshvy.theme "$theme" -meshvy.expandTurnLogs YES
             "$BIN" --snapshot "$RUNNER_TEMP/delegate-$theme.png" --thread t-api-bench -meshvy.theme "$theme"
@@ -86,7 +87,7 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/panel-expanded-$theme.png" --panel expanded -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-$theme.png" --search "" -meshvy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-query-$theme.png" --search "api" -meshvy.theme "$theme"
-            for tab in appearance accounts models usage; do
+            for tab in appearance accounts models usage apps; do
               "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
             done
             "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -meshvy.theme "$theme"

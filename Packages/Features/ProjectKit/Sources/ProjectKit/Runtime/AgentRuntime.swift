@@ -19,6 +19,8 @@ public struct TurnContext: Sendable {
     public var allowCommands: Bool
     /// A delegate thread, which gets fewer project tools.
     public var isDelegate: Bool
+    /// Plan mode: the turn may read and explore but not change anything.
+    public var planning: Bool
 
     public init(
         system: String,
@@ -30,7 +32,8 @@ public struct TurnContext: Sendable {
         folder: String? = nil,
         conversationID: String = Conversation.coordinatorID,
         allowCommands: Bool = true,
-        isDelegate: Bool = false
+        isDelegate: Bool = false,
+        planning: Bool = false
     ) {
         self.system = system
         self.history = history
@@ -42,6 +45,7 @@ public struct TurnContext: Sendable {
         self.conversationID = conversationID
         self.allowCommands = allowCommands
         self.isDelegate = isDelegate
+        self.planning = planning
     }
 
     public var isCoordinator: Bool { conversationID == Conversation.coordinatorID }
