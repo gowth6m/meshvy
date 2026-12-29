@@ -19,6 +19,8 @@ It follows the design of projects in Claude Code:
 - **The Overview** groups threads by what they need from you: *Waiting on you*,
   *Ready for review*, *Working*, *Idle*, *Resolved*. A thread that asks a
   question shows a decision card with a recommended option.
+- **Plan mode** makes a thread post its plan as a card to approve before it
+  changes anything, for every new thread or just the ones you pick.
 - **Memory**, **instructions** and a **goal** belong to the project, and every
   turn starts from them, whichever model runs it.
 
@@ -223,6 +225,21 @@ GitHub sign-in.
 
 Meshvy never force-pushes, never pushes to your default branch, and never
 merges unless you say so.
+
+## Reviewing changes
+
+Every turn that changes files shows **Review changes** with its line counts,
+and a thread's header and pull request card open the same diff. It shows
+**This turn** (what the turn changed), **Branch** (its commits since the base
+branch) or **Uncommitted** (what isn't committed yet, new files included).
+Hover any line and press **+** to comment on it; **Send to thread** sends all
+your comments as one message, with each file, line and the code it is about,
+and the thread picks them up as your request.
+
+Before and after each turn Meshvy writes the thread's working tree into a
+snapshot commit through a scratch index, so your staging and branch are left
+alone. Snapshots are kept under `refs/meshvy/snapshots/` so `git gc` never
+takes an old turn's diff away.
 
 ## Licence
 

@@ -139,6 +139,8 @@ public final class ProjectsModel {
     public var startingThread = false
     /// Pull requests whose Merge is in flight, by URL.
     public private(set) var merging: Set<String> = []
+    /// The thread changes shown in the diff sheet, if it is open.
+    public var diff: DiffRequest?
     public private(set) var catalog = ModelCatalog()
     public private(set) var refreshingCatalog = false
     public private(set) var installedRuntimes: Set<Runtime> = []
@@ -241,10 +243,20 @@ public final class ProjectsModel {
         }
         directory.add(engine, id: state.id)
         let directory = self.directory
-        Task { await engine.setDirectory(directory) }
+        let ledger = UsageLedger.beside(library)
+        Task {
+            await engine.setDirectory(directory)
+            await engine.setLedger(ledger)
+        }
         handle.listen()
         Task { await engine.startWatchingPullRequests() }
         projects.append(handle)
+    }
+
+    /// Every project's turns, pooled, for Settings ▸ Usage. The demo makes
+    /// up its own.
+    public func usageEntries() -> [UsageEntry] {
+        isDemo ? Demo.usageEntries() : UsageLedger.beside(library).entries()
     }
 
     public func refreshCatalog() {
@@ -546,10 +558,10 @@ public final class ProjectsModel {
     }
 
     /// The person starts a thread from the panel's +, and it opens.
-    public func startThread(_ task: String, in project: ProjectHandle) {
+    public func startThread(_ task: String, planFirst: Bool? = nil, in project: ProjectHandle) {
         Task {
             do {
-                let id = try await project.engine.personStartsThread(task)
+                let id = try await project.engine.personStartsThread(task, planFirst: planFirst)
                 await project.refresh()
                 panelTab = .threads
                 openThreadID = id
@@ -594,6 +606,15 @@ public final class ProjectsModel {
         guard stale else { return }
         Task {
             await project.engine.refreshPullRequests(in: thread)
+            await project.refresh()
+        }
+    }
+
+    /// Turns plan mode on or off for a thread. Off while a plan waits
+    /// approves it.
+    public func setPlanning(_ planning: Bool, for thread: String, in project: ProjectHandle) {
+        Task {
+            await project.engine.setPlanning(planning, for: thread)
             await project.refresh()
         }
     }

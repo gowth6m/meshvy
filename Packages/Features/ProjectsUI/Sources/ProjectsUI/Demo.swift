@@ -41,12 +41,15 @@ public enum Demo {
         let payments = Conversation(
             id: "t-payments",
             title: "Add Apple Pay to checkout",
-            model: sonnet,
+            model: sonnet.with(effort: .high),
             createdAt: ago(48),
             messages: [
+                ChatMessage(at: ago(48), author: .system, kind: .compacted,
+                            text: "Goal: Apple Pay in checkout behind the `apple_pay` flag. Read the payment step; next, the button and a merchant session route."),
                 ChatMessage(at: ago(48), author: .system, kind: .turnLog, text: TurnStep.summary(paymentSteps),
                             steps: paymentSteps,
-                            duration: 1_154),
+                            duration: 1_154,
+                            changes: TurnChanges(repositories: [], stat: DiffStat(UnifiedDiff.parse(turnDiff)))),
                 ChatMessage(at: ago(47), author: Author(kind: .thread, threadID: "t-payments", model: sonnet),
                             text: """
                             Apple Pay is wired into the payment step behind the `apple_pay` flag.
@@ -142,7 +145,42 @@ public enum Demo {
                             additions: 86, deletions: 41),
             ]
         )
-        project.threads = [payments, audit, api, coupons]
+        let sessionsPlan = """
+            Sessions live in the API's memory today, so a deploy signs everyone out and the two API instances don't share carts.
+
+            **Steps**
+            1. Add a `SessionStore` protocol with the current in-memory store behind it.
+            2. Add `RedisSessionStore` using the `REDIS_URL` the app already reads for rate limits.
+            3. Switch to Redis behind `redis_sessions`, off by default.
+            4. Tests for expiry and for a session read from the other instance.
+
+            **Files:** `src/session/store.ts`, `src/session/redis.ts`, `src/app.ts`, `test/session.test.ts`
+
+            **Check:** run the API twice locally against one Redis and keep a cart across both.
+            """
+        let sessions = Conversation(
+            id: "t-sessions",
+            title: "Move sessions to Redis",
+            model: opus,
+            createdAt: ago(20),
+            messages: [
+                ChatMessage(at: ago(20), author: .person, text: "Move API sessions to Redis so deploys stop signing people out. Show me the plan first."),
+                ChatMessage(at: ago(16), author: Author(kind: .thread, threadID: "t-sessions", model: opus),
+                            kind: .decision, text: "Move API sessions to Redis behind a flag", update: .needsYou,
+                            decision: Decision(
+                                question: "Move API sessions to Redis behind a flag",
+                                options: [
+                                    .init(label: "Approve", consequence: "Ends plan mode, and the thread starts the work as planned."),
+                                    .init(label: "Change", consequence: "The thread keeps planning. Tell it what to change in the message box."),
+                                ],
+                                recommended: 0,
+                                plan: sessionsPlan
+                            )),
+            ],
+            usage: Usage(inputTokens: 9_000, outputTokens: 7_400, cacheReadTokens: 1_200_000),
+            planning: true
+        )
+        project.threads = [payments, audit, sessions, api, coupons]
         project.coordinator.usage = Usage(inputTokens: 22_000, outputTokens: 51_000, cacheWriteTokens: 640_000, cacheReadTokens: 17_800_000)
         project.coordinator.messages = [
             ChatMessage(at: ago(50), author: .person, text: "Can we get Apple Pay into checkout, check the flow for accessibility, and look at why the cart is slow?"),
@@ -166,6 +204,68 @@ public enum Demo {
         ]
         return [project, docs]
     }
+
+    /// What the Apple Pay thread's turn changed, for the diff snapshot.
+    public static let turnDiff = #"""
+    diff --git a/src/checkout/PaymentStep.tsx b/src/checkout/PaymentStep.tsx
+    index 3f2a1c0..8b9d4e2 100644
+    --- a/src/checkout/PaymentStep.tsx
+    +++ b/src/checkout/PaymentStep.tsx
+    @@ -1,9 +1,12 @@
+     import { useCart } from "../cart/useCart"
+     import { CardForm } from "./CardForm"
+    +import { ApplePayButton, supportsApplePay } from "./ApplePayButton"
+     import { Step } from "./Step"
+     
+     export function PaymentStep() {
+       const cart = useCart()
+    -  const methods = ["card"]
+    +  const methods = supportsApplePay()
+    +    ? ["apple_pay", "card"]
+    +    : ["card"]
+       return (
+         <Step title="Payment">
+    @@ -18,6 +21,9 @@ export function PaymentStep() {
+           {methods.includes("card") && (
+             <CardForm total={cart.total} onPaid={cart.complete} />
+           )}
+    +      {methods.includes("apple_pay") && (
+    +        <ApplePayButton total={cart.total} onPaid={cart.complete} />
+    +      )}
+         </Step>
+       )
+     }
+    diff --git a/src/api/apple-pay/session.ts b/src/api/apple-pay/session.ts
+    new file mode 100644
+    index 0000000..1b2c3d4
+    --- /dev/null
+    +++ b/src/api/apple-pay/session.ts
+    @@ -0,0 +1,14 @@
+    +import { stripe } from "../stripe"
+    +
+    +// Apple asks the merchant to prove who it is before the sheet opens.
+    +export async function POST(request: Request) {
+    +  const { validationURL } = await request.json()
+    +  if (!validationURL?.startsWith("https://apple-pay-gateway")) {
+    +    return new Response("Bad validation URL", { status: 400 })
+    +  }
+    +  const session = await stripe.applePay.createSession({
+    +    validationURL,
+    +    domain: process.env.SHOP_DOMAIN!,
+    +  })
+    +  return Response.json(session)
+    +}
+    diff --git a/src/checkout/flags.ts b/src/checkout/flags.ts
+    index 77aa001..9e0c2b1 100644
+    --- a/src/checkout/flags.ts
+    +++ b/src/checkout/flags.ts
+    @@ -2,3 +2,4 @@ export const flags = {
+       one_page_checkout: true,
+    -  saved_cards: false
+    +  saved_cards: false,
+    +  apple_pay: process.env.APPLE_PAY === "1",
+     }
+    """#
 
     /// Memory files for the demo project's settings window.
     public static func writeMemory(to store: MemoryStore) {

@@ -28,6 +28,15 @@ struct CLITurn {
     var usage = Usage()
     var error: String?
     var finished = false
+    /// Limit windows reported so far, the latest for each kind.
+    var limits: [LimitWindow] = []
+
+    mutating func report(_ windows: [LimitWindow]) {
+        for window in windows {
+            limits.removeAll { $0.kind == window.kind }
+            limits.append(window)
+        }
+    }
 }
 
 /// The shared shape of the CLI runtimes: build argv, run it, read one
@@ -62,7 +71,8 @@ extension CLIRuntime {
             let detail = exit.stderr.trimmingCharacters(in: .whitespacesAndNewlines).suffix(600)
             throw RuntimeError.notAvailable("\(displayName) exited with status \(exit.status). \(detail)")
         }
-        return TurnResult(finalText: turn.lastText, usage: turn.usage, sessionID: turn.sessionID ?? context.sessionID)
+        return TurnResult(finalText: turn.lastText, usage: turn.usage, sessionID: turn.sessionID ?? context.sessionID,
+                          limits: turn.limits)
     }
 
     /// A CLI with no system prompt flag gets the brief with its first turn.
@@ -110,9 +120,16 @@ public struct ClaudeCodeRuntime: CLIRuntime {
             "--append-system-prompt", context.system,
             "--mcp-config", mcp.config(for: context).jsonText,
             "--allowedTools", "mcp__meshvy",
-            // Nobody is there to answer a permission prompt in a headless run.
-            "--permission-mode", context.allowCommands ? "bypassPermissions" : "acceptEdits",
         ]
+        if context.planning {
+            // Claude Code's own plan mode blocks edits; the plan goes to the
+            // person through submit_plan, not ExitPlanMode, which has nobody
+            // to answer it in a headless run.
+            arguments += ["--permission-mode", "plan", "--disallowedTools", "ExitPlanMode"]
+        } else {
+            // Nobody is there to answer a permission prompt in a headless run.
+            arguments += ["--permission-mode", context.allowCommands ? "bypassPermissions" : "acceptEdits"]
+        }
         if let effort = context.model.effort { arguments += ["--effort", effort.rawValue] }
         if let session = context.sessionID { arguments += ["--resume", session] }
         return arguments
@@ -133,6 +150,8 @@ public struct ClaudeCodeRuntime: CLIRuntime {
                 }
             }
             if !text.isEmpty { turn.lastText = text.joined(separator: "\n") }
+        case "rate_limit_event":
+            if let window = LimitWindow.claude(event["rate_limit_info"]) { turn.report([window]) }
         case "result":
             turn.finished = true
             if let usage = event["usage"] {
@@ -166,7 +185,7 @@ public struct CodexRuntime: CLIRuntime {
         let args = JSONValue.array(mcp.arguments(for: context).map { .string($0) }).jsonText
         var arguments = [
             "exec", "--json", "--skip-git-repo-check",
-            "--sandbox", context.allowCommands ? "workspace-write" : "read-only",
+            "--sandbox", context.allowCommands && !context.planning ? "workspace-write" : "read-only",
             "-m", context.model.model,
             // TOML values: a JSON string or array of strings is valid TOML.
             "-c", "mcp_servers.meshvy.command=\(JSONValue.string(mcp.executable).jsonText)",
@@ -182,6 +201,11 @@ public struct CodexRuntime: CLIRuntime {
     }
 
     static func read(_ event: JSONValue, into turn: inout CLITurn, activity: (RuntimeActivity) -> Void) {
+        // Not in `codex exec --json`'s documented events, but Codex's own
+        // protocol carries a snapshot this shape; read it wherever it shows.
+        if let snapshot = event["rate_limits"] ?? event["info"]?["rate_limits"] {
+            turn.report(LimitWindow.codex(snapshot))
+        }
         switch event["type"]?.string {
         case "thread.started":
             turn.sessionID = event["thread_id"]?.string
@@ -239,7 +263,13 @@ public struct AntigravityRuntime: CLIRuntime {
         if let folder = context.folder { try installConfig(in: folder, context: context) }
         var arguments = ["-p", firstTurnInput(context), "--output-format", "stream-json", "--model", context.model.model]
         if let effort = context.model.effort { arguments += ["--effort", effort.rawValue] }
-        arguments += context.allowCommands ? ["--dangerously-skip-permissions"] : ["--mode", "accept-edits"]
+        if context.planning {
+            // Antigravity's plan mode; without the skip flag, edits wait for
+            // an approval nobody gives in a headless run.
+            arguments += ["--mode", "plan"]
+        } else {
+            arguments += context.allowCommands ? ["--dangerously-skip-permissions"] : ["--mode", "accept-edits"]
+        }
         if let session = context.sessionID { arguments += ["--resume", session] }
         return arguments
     }
@@ -313,10 +343,19 @@ public struct GrokBuildRuntime: CLIRuntime {
             "--no-auto-update",
         ]
         if let folder = context.folder { arguments += ["--cwd", folder] }
-        if context.allowCommands { arguments.append("--always-approve") }
+        if context.planning {
+            // Grok Build has no plan mode flag: allow only its read-only
+            // tools. The project's MCP tools stay available.
+            arguments += ["--tools", GrokBuildRuntime.readOnlyTools]
+        } else if context.allowCommands {
+            arguments.append("--always-approve")
+        }
         if let session = context.sessionID { arguments += ["--resume", session] }
         return arguments
     }
+
+    /// Grok Build's built-in tools that only look, for plan mode.
+    static let readOnlyTools = "read_file,grep,list_dir"
 
     func installConfig(in folder: String, context: TurnContext) throws {
         let directory = (folder as NSString).appendingPathComponent(".grok")

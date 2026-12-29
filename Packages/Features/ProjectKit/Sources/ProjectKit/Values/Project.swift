@@ -34,6 +34,9 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
     /// request's checks fail, a review or comment comes in, or it is merged
     /// or closed on GitHub.
     public var watchPullRequests: Bool
+    /// Whether new threads start in plan mode: they read and explore, post
+    /// a plan for the person to approve, and change nothing until then.
+    public var planFirst: Bool
     public var notifications: NotificationSettings
 
     public static let instructionsLimit = 32_768
@@ -55,6 +58,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         continueAfterLimits: Bool = true,
         crossProjectMessages: Bool = false,
         watchPullRequests: Bool = true,
+        planFirst: Bool = false,
         notifications: NotificationSettings = NotificationSettings()
     ) {
         self.name = name
@@ -71,13 +75,14 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         self.continueAfterLimits = continueAfterLimits
         self.crossProjectMessages = crossProjectMessages
         self.watchPullRequests = watchPullRequests
+        self.planFirst = planFirst
         self.notifications = notifications
     }
 
     private enum CodingKeys: String, CodingKey {
         case name, icon, goal, instructions, folders, contextFiles, coordinatorModel, threadModel
         case allowedThreadModels, maxRunningThreads, allowCommands, continueAfterLimits, crossProjectMessages
-        case notifications, watchPullRequests
+        case planFirst, notifications, watchPullRequests
     }
 
     public init(from decoder: Decoder) throws {
@@ -97,6 +102,7 @@ public struct ProjectSettings: Codable, Hashable, Sendable {
         continueAfterLimits = c.value(.continueAfterLimits, or: true)
         crossProjectMessages = c.value(.crossProjectMessages, or: false)
         watchPullRequests = c.value(.watchPullRequests, or: true)
+        planFirst = c.value(.planFirst, or: false)
         notifications = c.value(.notifications, or: NotificationSettings())
     }
 }
@@ -195,16 +201,22 @@ public struct Decision: Codable, Hashable, Sendable {
     /// Set on the card Meshvy itself puts up when a thread asks to merge a
     /// pull request: picking the first option merges it.
     public var merge: MergeAsk?
+    /// Set on a plan card: the plan a thread asks the person to approve, in
+    /// Markdown. Picking the first option approves it and ends plan mode.
+    public var plan: String?
 
     public init(question: String, options: [Option], recommended: Int, reason: String? = nil, chosen: Int? = nil,
-                merge: MergeAsk? = nil) {
+                merge: MergeAsk? = nil, plan: String? = nil) {
         self.question = question
         self.options = options
         self.recommended = recommended
         self.reason = reason
         self.chosen = chosen
         self.merge = merge
+        self.plan = plan
     }
+
+    public var isPlan: Bool { plan != nil }
 }
 
 /// A thread's request to merge one of its pull requests.
@@ -232,6 +244,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         /// What a turn did with its tools ("Ran 3 commands, edited 2
         /// files"), shown folded above the turn's reply.
         case turnLog
+        /// The person compacted the conversation: `text` is the summary the
+        /// next turn starts from, shown folded.
+        case compacted
     }
 
     public var id: String
@@ -248,6 +263,9 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     /// For `.turnLog`: each tool call, in order, and how long the turn took.
     public var steps: [TurnStep]
     public var duration: TimeInterval?
+    /// For `.turnLog`: what the turn changed in the thread's folder, so its
+    /// diff can be opened later.
+    public var changes: TurnChanges?
 
     public init(
         id: String = Identifier.make("m"),
@@ -260,7 +278,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         threadID: String? = nil,
         attachments: [String] = [],
         steps: [TurnStep] = [],
-        duration: TimeInterval? = nil
+        duration: TimeInterval? = nil,
+        changes: TurnChanges? = nil
     ) {
         self.id = id
         self.at = at
@@ -273,10 +292,11 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.attachments = attachments
         self.steps = steps
         self.duration = duration
+        self.changes = changes
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration
+        case id, at, author, kind, text, update, decision, threadID, attachments, steps, duration, changes
     }
 
     public init(from decoder: Decoder) throws {
@@ -292,6 +312,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         attachments = c.value(.attachments, or: [])
         steps = c.value(.steps, or: [])
         duration = c.optional(TimeInterval.self, .duration)
+        changes = c.optional(TurnChanges.self, .changes)
     }
 }
 
@@ -391,8 +412,18 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// The last turn ended in an error.
     public var failed: Bool
     public var usage: Usage
+    /// The same tokens split by the model that used them, keyed by
+    /// `ModelChoice.spec`, so usage can be pooled per lab.
+    public var usageByModel: [String: Usage]
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
+    /// Plan mode: the thread may read and explore but change nothing until
+    /// the person approves its plan.
+    public var planning: Bool
+    /// What the next turn is told before its wake, once: the summary after
+    /// /compact, or the copied history after /fork. Cleared when a turn
+    /// succeeds, by which time the model's own history holds it.
+    public var carriedContext: String?
 
     public init(
         id: String,
@@ -407,7 +438,10 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt: Date? = nil,
         failed: Bool = false,
         usage: Usage = Usage(),
-        pullRequests: [PullRequest] = []
+        usageByModel: [String: Usage] = [:],
+        pullRequests: [PullRequest] = [],
+        carriedContext: String? = nil,
+        planning: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -421,7 +455,10 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.resolvedAt = resolvedAt
         self.failed = failed
         self.usage = usage
+        self.usageByModel = usageByModel
         self.pullRequests = pullRequests
+        self.carriedContext = carriedContext
+        self.planning = planning
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
@@ -452,7 +489,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, pullRequests
+        case checklist, folder, resolvedAt, failed, usage, usageByModel, pullRequests, carriedContext, planning
     }
 
     public init(from decoder: Decoder) throws {
@@ -469,7 +506,10 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt = c.optional(Date.self, .resolvedAt)
         failed = c.value(.failed, or: false)
         usage = c.value(.usage, or: Usage())
+        usageByModel = c.value(.usageByModel, or: [:])
         pullRequests = c.value(.pullRequests, or: [])
+        carriedContext = c.optional(String.self, .carriedContext)
+        planning = c.value(.planning, or: false)
     }
 }
 
