@@ -344,4 +344,71 @@ public enum Demo {
 
     /// Messages shown as waiting for the running turn to end.
     public static let queued: [String: [String: Set<String>]] = ["p-demo": ["t-api": ["m-api-queued"]]]
+
+    // MARK: - meshvy.json
+
+    /// The demo project's meshvy.json, for Project settings > Environment.
+    public static func actionsFile(for folder: String) -> ProjectActions? {
+        switch folder {
+        case "~/code/shop-web":
+            return ProjectActions(setup: ["pnpm install", "cp \"$MESHVY_REPOSITORY/.env\" .env"], actions: [
+                ProjectAction(name: "Test", command: "pnpm test"),
+                ProjectAction(name: "Lint", command: "pnpm lint"),
+                ProjectAction(name: "Run", command: "pnpm dev"),
+                ProjectAction(name: "Storybook", command: "pnpm storybook", icon: "book"),
+            ])
+        default:
+            return nil
+        }
+    }
+
+    /// The Apple Pay thread's buttons: Test failed, Lint passed, the dev
+    /// server is running.
+    public static func actionRuns(thread: String, now: Date = Date()) -> (actions: [ProjectAction], runs: [ActionRun])? {
+        guard thread == "t-payments" else { return nil }
+        let folder = "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12"
+        let actions = (actionsFile(for: "~/code/shop-web")?.actions ?? []).map { action -> ProjectAction in
+            var action = action
+            action.folder = folder
+            return action
+        }
+        func run(_ name: String, minutes: Double, took: Double?, status: Int32?, output: String) -> ActionRun? {
+            guard let action = actions.first(where: { $0.name == name }) else { return nil }
+            let start = now.addingTimeInterval(-minutes * 60)
+            var run = ActionRun(id: "demo-\(name)", threadID: thread, action: action, startedAt: start)
+            run.endedAt = took.map { start.addingTimeInterval($0) }
+            run.status = status
+            run.output = output
+            return run
+        }
+        let runs = [
+            run("Test", minutes: 2, took: 14, status: 1, output: """
+            > shop-web@4.2.0 test
+            > vitest run
+
+             ✓ src/checkout/CartSummary.test.tsx (6 tests) 41ms
+             ✓ src/checkout/ShippingStep.test.tsx (9 tests) 77ms
+             ❯ src/checkout/PaymentStep.test.tsx (14 tests | 1 failed) 112ms
+               × shows Apple Pay only on supported devices
+                 → expected "Apple Pay" not to be in the document
+
+             Test Files  1 failed | 2 passed (3)
+                  Tests  1 failed | 28 passed (29)
+               Duration  2.31s
+
+            """),
+            run("Lint", minutes: 3, took: 6, status: 0, output: "> eslint .\n\n✔ No problems found.\n"),
+            run("Run", minutes: 9, took: nil, status: nil, output: """
+            > shop-web@4.2.0 dev
+            > vite
+
+              VITE v7.1.2  ready in 412 ms
+
+              ➜  Local:   http://localhost:5173/
+              ➜  Network: use --host to expose
+
+            """),
+        ].compactMap { $0 }
+        return (actions, runs)
+    }
 }

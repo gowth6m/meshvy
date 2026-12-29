@@ -552,6 +552,8 @@ private struct EnvironmentPage: View {
             )
             .padding(.top, 6)
 
+            ProjectActionsSection(folders: settings.folders)
+
             Divider().overlay(Theme.hairline)
 
             GroupTitle(title: "Permissions",

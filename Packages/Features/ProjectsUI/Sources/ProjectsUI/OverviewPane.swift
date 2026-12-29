@@ -547,6 +547,7 @@ struct ThreadView: View {
                 .background(Theme.chrome)
                 Divider().overlay(Theme.hairline)
 
+                ThreadActionsBar(model: model, project: project, threadID: threadID)
                 if let checklist = thread.checklist {
                     ChecklistView(text: checklist, threadTitle: thread.title)
                         .padding(.horizontal, 14)

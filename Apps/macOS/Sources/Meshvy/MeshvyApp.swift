@@ -133,6 +133,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // Hang up thread terminals, so their shells' children don't outlive Meshvy.
         MainActor.assumeIsolated { ThreadTerminals.shared.stopAll() }
+        // Dev servers started from a thread's Run button live in their own
+        // process groups, so they would outlive the app.
+        ActionRunner.stopEverything()
     }
 }
 
