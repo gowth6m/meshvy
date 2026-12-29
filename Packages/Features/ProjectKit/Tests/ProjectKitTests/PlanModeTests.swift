@@ -192,7 +192,7 @@ struct PlanModeCLITests {
 
     func context(_ model: String, folder: String? = nil) -> TurnContext {
         TurnContext(system: "BRIEF", history: [], input: "<message>hi</message>", tools: [], model: ModelChoice(spec: model)!,
-                    folder: folder, conversationID: "t_abc", allowCommands: true, planning: true)
+                    folder: folder, conversationID: "t_abc", permissionMode: .fullAccess, planning: true)
     }
 
     @Test("each CLI gets its own read-only or plan mode, never its skip-permissions flag")

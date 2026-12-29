@@ -66,6 +66,12 @@ public enum Demo {
                             The PR is open: **#212**.
                             """,
                             update: .ready),
+                // PR Watch woke the thread for a review on GitHub.
+                ChatMessage(at: ago(22), author: .system,
+                            text: "PR Watch: Changes requested on #212 by sam-lee."),
+                ChatMessage(at: ago(20), author: Author(kind: .thread, threadID: "t-payments", model: sonnet),
+                            text: "sam-lee asked for the merchant check to time out after 5 seconds and for a test of a declined card. Both are in and pushed to **#212**, and checks are green again.",
+                            update: .ready),
             ],
             checklist: "Add Apple Pay to checkout\n\n✓ Read the payment step\n✓ Add the Apple Pay button and session\n✓ Tests for the new flow\n✓ Open the PR",
             folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12",
@@ -115,11 +121,26 @@ public enum Demo {
                 ChatMessage(at: ago(8), author: Author(kind: .thread, threadID: "t-api", model: gpt),
                             text: "The trace shows one price lookup per item, 140 round trips for a big basket. I'm batching them into a single query now.",
                             update: .progress),
+                ChatMessage(at: ago(7), author: Author(kind: .thread, threadID: "t-api", model: gpt),
+                            kind: .threadStarted, text: "Benchmark the batched query", threadID: "t-api-bench"),
+                ChatMessage(at: ago(3), author: Author(kind: .thread, threadID: "t-api-bench", model: gemini),
+                            kind: .relay,
+                            text: "Benchmarked GET /cart with 140 items: 1.82s before, 0.21s with the batched query. Left bench/cart.swift uncommitted for you.",
+                            threadID: "t-api-bench"),
+                // Auto-accept edits: the batching edit went ahead, the
+                // benchmark waits for the person's OK.
+                ChatMessage(at: ago(2), author: Author(kind: .thread, threadID: "t-api", model: gpt),
+                            kind: .decision, text: "Allow this command?",
+                            decision: ToolApproval(tool: "run_command", kind: .command,
+                                                   summary: "npm run bench -- --route /cart --items 140")
+                                .decision(mode: .acceptEdits)),
                 ChatMessage(id: "m-api-queued", at: ago(1), author: .person,
                             text: "Keep the old endpoint working for the mobile app."),
             ],
             checklist: "Speed up the cart API\n\n✓ Profile GET /cart\n✱ Batch the price lookups\n○ Benchmark",
-            usage: Usage(inputTokens: 31_000, outputTokens: 88_000, cacheReadTokens: 12_600_000)
+            usage: Usage(inputTokens: 31_000, outputTokens: 88_000, cacheReadTokens: 12_600_000),
+            issue: IssueLink(source: .linear, key: "SHOP-142", title: "Cart API is slow for big baskets",
+                             url: "https://linear.app/acme/issue/SHOP-142/cart-api-is-slow-for-big-baskets")
         )
         let coupons = Conversation(
             id: "t-coupons",
@@ -127,6 +148,13 @@ public enum Demo {
             model: sonnet,
             createdAt: ago(60 * 26),
             messages: [
+                ChatMessage(id: "m-coupons-1", at: ago(60 * 26), author: .person,
+                            text: "A 10% coupon on three items comes out a cent off. Find out why."),
+                ChatMessage(at: ago(60 * 26), author: Author(kind: .thread, threadID: "t-coupons", model: sonnet),
+                            text: "The discount is rounded once for the whole order, so lines don't add up to the total.",
+                            update: .progress),
+                ChatMessage(id: "m-coupons-2", at: ago(60 * 25 + 40), author: .person,
+                            text: "Round each line instead, and open a PR."),
                 ChatMessage(at: ago(60 * 25), author: Author(kind: .thread, threadID: "t-coupons", model: sonnet),
                             text: "Merged **#205**: coupons now round per line, not per order.", update: .result),
             ],
@@ -137,7 +165,15 @@ public enum Demo {
                             branch: "meshvy/fix-coupon-rounding-x7k2", base: "main", state: .merged, checks: .passing,
                             folder: "~/.meshvy/projects/p-demo/threads/fix-coupon-rounding-x7k2", updatedAt: ago(60 * 25),
                             additions: 86, deletions: 41),
-            ]
+            ],
+            // Both turns kept a snapshot of the worktree, so editing either
+            // message can also put the files back.
+            checkpoints: [1, 2].map { turn in
+                TurnCheckpoint(turn: turn, at: ago(60 * 26), messageIDs: ["m-coupons-\(turn)"], snapshots: [
+                    FileSnapshot(repository: "~/.meshvy/projects/p-demo/threads/fix-coupon-rounding-x7k2",
+                                 ref: "refs/meshvy/checkpoints/t-coupons/\(turn)", commit: "0000000", head: nil),
+                ])
+            }
         )
         let sessionsPlan = """
             Sessions live in the API's memory today, so a deploy signs everyone out and the two API instances don't share carts.
@@ -174,7 +210,38 @@ public enum Demo {
             usage: Usage(inputTokens: 9_000, outputTokens: 7_400, cacheReadTokens: 1_200_000),
             planning: true
         )
-        project.threads = [payments, audit, sessions, api, coupons]
+        
+        // A delegate: the cart thread handed its benchmark to Gemini.
+        let bench = Conversation(
+            id: "t-api-bench",
+            title: "Benchmark the batched query",
+            model: gemini,
+            createdAt: ago(7),
+            messages: [
+                ChatMessage(at: ago(5), author: .system, kind: .modelSwitch,
+                            text: "Switched from \(sonnet.label) to \(gemini.label). Its context can't move across, so its next turn starts with a summary of this thread.",
+                            detail: """
+                            You are taking over the thread "Benchmark the batched query" from \(sonnet.label). Its context did not carry over to \(gemini.label), so Meshvy wrote down what happened so far. Carry on from where it left off.
+
+                            ## The task, from the thread "Speed up the cart API"
+                            Benchmark GET /cart with 10, 40 and 140 items, before and after the batched price query.
+
+                            ## Folder
+                            ~/.meshvy/projects/p-demo/threads/speed-up-cart-api-k2m9
+
+                            ## The conversation so far
+                            [you (\(sonnet.label))] Wrote bench/cart.swift; 10 and 40 items done.
+                            [error] Usage limit reached. Resets at 6:00 PM.
+                            """),
+                ChatMessage(at: ago(3), author: Author(kind: .thread, threadID: "t-api-bench", model: gemini),
+                            text: "Benchmarked GET /cart with 140 items: 1.82s before, 0.21s with the batched query. Left bench/cart.swift uncommitted for you.",
+                            update: .result),
+            ],
+            usage: Usage(inputTokens: 18_000, outputTokens: 6_200),
+            task: "Benchmark GET /cart with 10, 40 and 140 items, before and after the batched price query.",
+            parentID: "t-api"
+        )
+        project.threads = [payments, audit, sessions, api, bench, coupons]
         project.coordinator.usage = Usage(inputTokens: 22_000, outputTokens: 51_000, cacheWriteTokens: 640_000, cacheReadTokens: 17_800_000)
         project.coordinator.messages = [
             ChatMessage(at: ago(50), author: .person, text: "Can we get Apple Pay into checkout, check the flow for accessibility, and look at why the cart is slow?"),
@@ -294,4 +361,71 @@ public enum Demo {
 
     /// Messages shown as waiting for the running turn to end.
     public static let queued: [String: [String: Set<String>]] = ["p-demo": ["t-api": ["m-api-queued"]]]
+
+    // MARK: - meshvy.json
+
+    /// The demo project's meshvy.json, for Project settings > Environment.
+    public static func actionsFile(for folder: String) -> ProjectActions? {
+        switch folder {
+        case "~/code/shop-web":
+            return ProjectActions(setup: ["pnpm install", "cp \"$MESHVY_REPOSITORY/.env\" .env"], actions: [
+                ProjectAction(name: "Test", command: "pnpm test"),
+                ProjectAction(name: "Lint", command: "pnpm lint"),
+                ProjectAction(name: "Run", command: "pnpm dev"),
+                ProjectAction(name: "Storybook", command: "pnpm storybook", icon: "book"),
+            ])
+        default:
+            return nil
+        }
+    }
+
+    /// The Apple Pay thread's buttons: Test failed, Lint passed, the dev
+    /// server is running.
+    public static func actionRuns(thread: String, now: Date = Date()) -> (actions: [ProjectAction], runs: [ActionRun])? {
+        guard thread == "t-payments" else { return nil }
+        let folder = "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12"
+        let actions = (actionsFile(for: "~/code/shop-web")?.actions ?? []).map { action -> ProjectAction in
+            var action = action
+            action.folder = folder
+            return action
+        }
+        func run(_ name: String, minutes: Double, took: Double?, status: Int32?, output: String) -> ActionRun? {
+            guard let action = actions.first(where: { $0.name == name }) else { return nil }
+            let start = now.addingTimeInterval(-minutes * 60)
+            var run = ActionRun(id: "demo-\(name)", threadID: thread, action: action, startedAt: start)
+            run.endedAt = took.map { start.addingTimeInterval($0) }
+            run.status = status
+            run.output = output
+            return run
+        }
+        let runs = [
+            run("Test", minutes: 2, took: 14, status: 1, output: """
+            > shop-web@4.2.0 test
+            > vitest run
+
+             ✓ src/checkout/CartSummary.test.tsx (6 tests) 41ms
+             ✓ src/checkout/ShippingStep.test.tsx (9 tests) 77ms
+             ❯ src/checkout/PaymentStep.test.tsx (14 tests | 1 failed) 112ms
+               × shows Apple Pay only on supported devices
+                 → expected "Apple Pay" not to be in the document
+
+             Test Files  1 failed | 2 passed (3)
+                  Tests  1 failed | 28 passed (29)
+               Duration  2.31s
+
+            """),
+            run("Lint", minutes: 3, took: 6, status: 0, output: "> eslint .\n\n✔ No problems found.\n"),
+            run("Run", minutes: 9, took: nil, status: nil, output: """
+            > shop-web@4.2.0 dev
+            > vite
+
+              VITE v7.1.2  ready in 412 ms
+
+              ➜  Local:   http://localhost:5173/
+              ➜  Network: use --host to expose
+
+            """),
+        ].compactMap { $0 }
+        return (actions, runs)
+    }
 }

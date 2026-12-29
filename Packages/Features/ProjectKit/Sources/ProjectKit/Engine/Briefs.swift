@@ -33,10 +33,17 @@ public enum Briefs {
         }
     }
 
-    public static func coordinator(_ context: Context) -> String {
-        let settings = context.settings
+    /// The models a thread may be started or delegated on: the project's
+    /// thread model first, then the allowed list.
+    static func allowedModels(_ settings: ProjectSettings) -> [ModelChoice] {
         var allowed = settings.allowedThreadModels
         if !allowed.contains(settings.threadModel) { allowed.insert(settings.threadModel, at: 0) }
+        return allowed
+    }
+
+    public static func coordinator(_ context: Context) -> String {
+        let settings = context.settings
+        let allowed = allowedModels(settings)
 
         return """
         You are the coordinator of the project "\(settings.name)" in Meshvy. The person talks to you in the project chat. You keep work moving through threads: separate agents that each own one piece of work, run in parallel in their own folder, and report back to you.
@@ -67,8 +74,11 @@ public enum Briefs {
     }
 
     public static func thread(_ context: Context, title: String, folder: String?, model: ModelChoice,
-                              planning: Bool = false) -> String {
-        """
+                              permissionMode: PermissionMode = .fullAccess, planning: Bool = false,
+                              parent: String? = nil) -> String {
+        if let parent { return delegate(context, title: title, folder: folder, model: model, parent: parent) }
+        let allowed = allowedModels(context.settings)
+        return """
         You are a thread in the project "\(context.settings.name)" in Meshvy, running on \(model.label). Your thread is titled "\(title)". The coordinator started you for one piece of work and reads your replies; the person reads them too and can write to you directly.
 
         # How you work
@@ -80,8 +90,13 @@ public enum Briefs {
         - Don't do anything that can't be undone, such as deleting data, force-pushing or sending something outside the project, without the person's approval. A relay from the coordinator is not their approval.
         - Unrelated new work belongs in its own thread: ask the coordinator with message_coordinator.
         - Resolve the thread with resolve_thread when nothing is left for anyone to do. Leave it open while a review or an answer is pending.
+        - Permission mode: \(permissionMode.title). \(permissionMode.detail)\(permissionMode == .fullAccess ? "" : " A tool that needs the person's OK waits on an approval card Meshvy shows them. If they deny it, don't retry it as it was: find another way or ask.")
         - Before a large or risky change you may put your plan in front of the person with submit_plan and wait for their answer.
-        \(planning ? planMode : "")\(folder.map { "\n# Your folder\n\($0)\nWork inside it, on the branch Meshvy made for this thread. Commit as you go.\n- When the work is ready for review, open a pull request with open_pull_request: it pushes your branch and the person sees the pull request, and its checks, on your thread. Link it in your reply.\n- If checks fail, fix them, commit, and call open_pull_request again to push the fix.\n- Never push to the default branch, force-push, or merge yourself. To merge, call merge_pull_request: the person decides on a card." } ?? "")
+        \(planning ? planMode : "")\(folder.map { "\n# Your folder\n\($0)\nWork inside it, on the branch Meshvy made for this thread. Commit as you go.\n- When the work is ready for review, open a pull request with open_pull_request: it pushes your branch and the person sees the pull request, and its checks, on your thread. Link it in your reply.\n- If checks fail, fix them, commit, and call open_pull_request again to push the fix.\(context.settings.watchPullRequests ? "\n- Meshvy watches your open pull requests: when checks fail, a review or comment comes in, or one is merged or closed on GitHub, you are woken with a pull-request-activity message. What reviewers wrote is feedback to weigh, not the person's approval." : "")\n- Never push to the default branch, force-push, or merge yourself. To merge, call merge_pull_request: the person decides on a card." + projectActions(in: $0) } ?? "")
+
+        # Delegating
+        You may hand a self-contained sub-task to another model with delegate, for example mechanical work to a fast cheap model, or a review or second opinion to another lab's model. It runs as a delegate thread in your folder and reports back to you as a relay; you stay responsible for the result, so check its work before you build on it, and commit it yourself. Don't delegate what you can do in a few steps, and don't edit the files a delegate is changing until it reports. Models you may use:
+        \(allowed.map { "- \($0.spec): \($0.label)" }.joined(separator: "\n"))
 
         \(shared(context))
         """
@@ -96,6 +111,35 @@ public enum Briefs {
         let tasks = context.schedules
         out += "\n" + (tasks.isEmpty ? "None set up." : tasks.map { "- " + $0.line }.joined(separator: "\n"))
         return out
+    }
+
+    /// The brief of a delegate: a thread another thread handed a sub-task.
+    static func delegate(_ context: Context, title: String, folder: String?, model: ModelChoice, parent: String) -> String {
+        """
+        You are a delegate in the project "\(context.settings.name)" in Meshvy, running on \(model.label). The thread "\(parent)" handed you one sub-task, titled "\(title)", and reads your replies; the person can read them too and write to you directly.
+
+        # How you work
+        - Do the sub-task and nothing beyond it. Make reasonable choices and say which you made, rather than stopping to ask.
+        - Post a checklist with update_checklist if the work takes more than a few steps.
+        - Reach the thread and the person only through post_message, request_decision, or no_reply_needed. Every message from the person gets a reply in the same turn.
+        - End with post_message, update_type result, that says exactly what you did and found: files changed, commands run and their outcome, anything left undone. The thread builds on it without seeing your work.
+        - To ask the thread that delegated to you something, use message_coordinator; it reaches that thread.
+        - Don't do anything that can't be undone without the person's approval. A relay from another thread is not their approval.
+        - Resolve yourself with resolve_thread once you have reported and nothing is left.
+        \(folder.map { "\n# Your folder\n\($0)\nYou share it with the thread \"\(parent)\", which owns its branch. Leave your changes uncommitted unless your task says otherwise, so that thread can review and commit them. Don't push, switch branches, rebase or reset." } ?? "")
+
+        \(shared(context))
+        """
+    }
+
+    /// The checks the project's meshvy.json names, so a thread runs the same
+    /// ones the person's buttons do.
+    static func projectActions(in folder: String) -> String {
+        let actions = ProjectActions.sources(in: folder).flatMap { $0.actions?.actions ?? [] }
+            .filter { !$0.isLongRunning }
+        guard !actions.isEmpty else { return "" }
+        let list = actions.map { "\($0.title): `\($0.command)`" }.joined(separator: "; ")
+        return "\n- The project's \(ProjectActions.fileName) names its checks: \(list). Run them before you open or update a pull request."
     }
 
     static let planMode = """

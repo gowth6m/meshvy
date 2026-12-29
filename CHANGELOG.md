@@ -12,6 +12,31 @@
   while Meshvy is open; a run missed while it was closed or the Mac slept
   happens once when it can. A task the coordinator set up isn't your approval
   for anything that can't be undone until you edit it yourself.
+- **Setup and actions with `meshvy.json`.** A `meshvy.json` in a project
+  folder sets up each thread's new worktree (install dependencies, copy
+  `.env` from your checkout) before the thread's first turn, and gives every
+  thread Test, Lint, Build, Run and your own buttons. Runs show their output
+  under the buttons, leave a note in the thread, and a failed one can be sent
+  to the thread to fix. Stopping Run stops the dev server too. Project
+  settings › Environment shows each folder's file and can create a starter
+  one.
+- **Permission modes.** Pick how much threads do without asking you:
+  Supervised (asks before every edit and command), Auto-accept edits (edits
+  on its own, asks before commands) or Full access (never asks). Set it for
+  the project in Project settings ▸ Environment, or for one thread from its
+  message box, next to the model. When a thread needs your OK, a card shows
+  the command or the edit, in the thread and in the waiting bar above the
+  project chat: Allow, Allow and switch modes, or Deny. Claude Code threads
+  ask through Meshvy; Codex, Antigravity and Grok Build can't ask from a
+  headless run, so they run more restricted instead. New projects start on
+  Auto-accept edits; existing projects keep Full access until you change it.
+- **PR Watch.** A thread now wakes on its own when its pull request's checks
+  fail, a reviewer comments or requests changes, or the pull request is
+  merged or closed on GitHub. It gets the failing checks with links, or the
+  review comments with file and line, and a line in its chat says why it
+  woke. Each failure is reported once per push, bot chatter is skipped, and
+  a resolved thread reopens. Turn it off under Project settings > General >
+  Watch pull requests. An eye on the pull request card shows it's on.
 - **Other apps can start threads.** Meshvy is now an MCP server for apps
   such as Claude Code, Claude Desktop and Cursor: turn on Settings ▸ Other
   apps, paste the command or JSON it shows, and that app can list your
@@ -58,6 +83,41 @@
   every thread on one plan shares them. A turn stopped by any lab's limit
   shows "A limit stopped a turn" with when it lifts.
 - Project settings ▸ Usage gains a By lab section with cost estimates.
+- **GitLab.** Threads in a repository on gitlab.com or a self-hosted GitLab
+  push their branch and open a merge request with the GitLab CLI (`glab`),
+  shown on the thread like a pull request, with its pipeline as the checks
+  and the same Merge button and card. Meshvy picks GitHub or GitLab from the
+  repository's `origin`.
+- **Start threads from Linear and Jira issues.** Paste an issue link or key
+  into a new thread and it starts with the issue's title, status, labels and
+  description, and shows the issue's key on the thread. The coordinator can
+  list your open issues (`list_issues`), read one (`read_issue`) and start a
+  thread for an issue (`start_thread` with `issue`); threads are told to put
+  the key in their branch and pull request title so the tracker links them.
+- **Settings ▸ Connections** shows whether `gh` and `glab` are installed and
+  signed in, with a Sign in button that runs the CLI's own sign-in in
+  Terminal, and connects Linear and Jira with a token kept in the keychain.
+- **Turn checkpoints: edit an earlier message and the files go back too.**
+  Each turn now starts by noting where the conversation stands, and a thread
+  with its own worktree also snapshots its files as a hidden git commit
+  (`refs/meshvy/checkpoints/<thread>/<turn>`, never a branch, never pushed).
+  The pencil on any message you sent now edits it in place. Send takes the
+  chat and the model's history back to just before that message and, with
+  "Put the files back" ticked, restores the thread's files: edits undone,
+  new files removed, deleted files back, ignored files left alone, and
+  commits it hasn't pushed undone. CLI sessions that can't be cut back start
+  again with the earlier chat retold.
+- **Switch a thread's model mid-conversation.** Picking another model in a
+  thread's message box now says what happens: within the same app or API the
+  new model keeps the conversation; moving to another (say Claude Code to
+  Codex) starts its next turn with a handoff summary of the thread, which you
+  can read under the switch note. The coordinator can move a thread to
+  another model too, and changing the coordinator's own model works the same
+  way.
+- **Threads can delegate.** A thread can hand a sub-task to another model,
+  such as a cheaper one for tests or another lab's for a second opinion. The
+  delegate shows as its own thread, works in the same folder, and reports
+  back to the thread that started it.
 
 ## [1.5.0] - 2026-12-23
 

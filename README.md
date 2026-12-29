@@ -241,11 +241,56 @@ Each thread works in its own worktree on a `meshvy/…` branch, so threads never
 trip over each other or your own checkout. When a thread's work is ready, it
 pushes that branch and opens a pull request, which shows on the thread with
 its checks. You merge it with the **Merge** button, or by picking Merge when
-the thread asks. Meshvy uses the GitHub CLI (`gh auth login`) with your own
-GitHub sign-in.
+the thread asks. Meshvy uses each host's own CLI with your own sign-in: the
+GitHub CLI (`gh auth login`) for GitHub, and the GitLab CLI
+(`glab auth login`) for gitlab.com or a self-hosted GitLab, where the thread
+opens a merge request instead. Which one is read from the repository's
+`origin`. Settings ▸ Connections shows where each stands.
+
+## Issues from Linear and Jira
+
+Connect Linear (a personal API key) or Jira (your site and an API token, or a
+Data Center personal access token) in Settings ▸ Connections. Then paste an
+issue link, or a key such as `ENG-123`, into a new thread and it starts with
+the issue's text, linked on the thread. Or ask the coordinator to "pick up my
+Linear issues": it lists your open issues and starts one thread per issue.
+Tokens stay in your keychain; Meshvy only reads issues.
 
 Meshvy never force-pushes, never pushes to your default branch, and never
 merges unless you say so.
+
+## Setup and actions (`meshvy.json`)
+
+A `meshvy.json` at the root of a project folder tells Meshvy how to set up a
+thread's new worktree and which buttons to show on every thread:
+
+```json
+{
+  "setup": ["npm ci", "cp \"$MESHVY_REPOSITORY/.env\" .env"],
+  "test": "npm test",
+  "lint": "npm run lint",
+  "run": "npm run dev",
+  "actions": [{ "name": "Storybook", "command": "npm run storybook", "icon": "book" }]
+}
+```
+
+- **setup** (a command or a list) runs in each new worktree before the
+  thread's first turn. If it fails, the thread is told what failed and starts
+  anyway. `$MESHVY_REPOSITORY` is your main checkout, so setup can copy files
+  git doesn't track; `$MESHVY_WORKTREE` and `$MESHVY_THREAD_ID` are set too.
+- **test**, **lint**, **build** and **run** are buttons under the thread's
+  header; **actions** adds your own (`icon` is an SF Symbol). Each runs in
+  your login shell in the thread's worktree, with its output below the
+  buttons and a note in the thread when it ends. A failed run can be sent to
+  the thread to fix. Run, Dev, Start, Serve and Watch keep going until you
+  stop them; stopping one stops everything it started.
+- Threads are told the checks so they run them before opening a pull
+  request.
+
+Project settings › Environment shows each folder's file, and **Create**
+writes a starter one guessed from the folder (npm, pnpm, yarn, bun, Swift,
+Cargo, Go, Python, Make). A project with several repositories reads each
+repository's own file.
 
 ## Reviewing changes
 

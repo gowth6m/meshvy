@@ -12,12 +12,18 @@ public struct MCPLaunch: Sendable, Hashable {
     }
 
     public func arguments(for context: TurnContext) -> [String] {
-        MCPServer.arguments(socket: socket, conversation: context.conversationID, coordinator: context.isCoordinator)
+        MCPServer.arguments(socket: socket, conversation: context.conversationID, coordinator: context.isCoordinator, delegate: context.isDelegate)
     }
 
     /// `{"mcpServers":{"meshvy":{...}}}`, the shape Claude Code and Antigravity read.
+    /// The long timeout lets a tool wait for the person's approval, which can
+    /// take hours, without the CLI giving up on it.
     public func config(for context: TurnContext) -> JSONValue {
-        ["mcpServers": ["meshvy": ["command": .string(executable), "args": .array(arguments(for: context).map { .string($0) })]]]
+        ["mcpServers": ["meshvy": [
+            "command": .string(executable),
+            "args": .array(arguments(for: context).map { .string($0) }),
+            "timeout": .number(Double(MCPServer.approvalTimeout * 1000)),
+        ]]]
     }
 }
 
@@ -127,8 +133,17 @@ public struct ClaudeCodeRuntime: CLIRuntime {
             // to answer it in a headless run.
             arguments += ["--permission-mode", "plan", "--disallowedTools", "ExitPlanMode"]
         } else {
-            // Nobody is there to answer a permission prompt in a headless run.
-            arguments += ["--permission-mode", context.allowCommands ? "bypassPermissions" : "acceptEdits"]
+            switch context.permissionMode {
+            case .fullAccess:
+                arguments += ["--permission-mode", "bypassPermissions"]
+            case .acceptEdits, .supervised:
+                // A headless run has no one at a terminal: its permission
+                // prompts go to Meshvy, which puts each up as an approval card.
+                arguments += [
+                    "--permission-mode", context.permissionMode == .acceptEdits ? "acceptEdits" : "default",
+                    "--permission-prompt-tool", "mcp__meshvy__\(MCPServer.permissionTool)",
+                ]
+            }
         }
         if let effort = context.model.effort { arguments += ["--effort", effort.rawValue] }
         if let session = context.sessionID { arguments += ["--resume", session] }
@@ -185,12 +200,17 @@ public struct CodexRuntime: CLIRuntime {
         let args = JSONValue.array(mcp.arguments(for: context).map { .string($0) }).jsonText
         var arguments = [
             "exec", "--json", "--skip-git-repo-check",
-            "--sandbox", context.allowCommands && !context.planning ? "workspace-write" : "read-only",
+            "--sandbox", context.permissionMode != .supervised && !context.planning ? "workspace-write" : "read-only",
             "-m", context.model.model,
             // TOML values: a JSON string or array of strings is valid TOML.
             "-c", "mcp_servers.meshvy.command=\(JSONValue.string(mcp.executable).jsonText)",
             "-c", "mcp_servers.meshvy.args=\(args)",
         ]
+        if context.permissionMode == .fullAccess {
+            // `codex exec` never asks, so modes map onto its sandbox: Full
+            // access also lets commands reach the network.
+            arguments += ["-c", "sandbox_workspace_write.network_access=true"]
+        }
         if let effort = context.model.effort {
             arguments += ["-c", "model_reasoning_effort=\"\(effort == .max ? "xhigh" : effort.rawValue)\""]
         }
@@ -268,7 +288,7 @@ public struct AntigravityRuntime: CLIRuntime {
             // an approval nobody gives in a headless run.
             arguments += ["--mode", "plan"]
         } else {
-            arguments += context.allowCommands ? ["--dangerously-skip-permissions"] : ["--mode", "accept-edits"]
+            arguments += context.permissionMode == .fullAccess ? ["--dangerously-skip-permissions"] : ["--mode", "accept-edits"]
         }
         if let session = context.sessionID { arguments += ["--resume", session] }
         return arguments
@@ -347,7 +367,7 @@ public struct GrokBuildRuntime: CLIRuntime {
             // Grok Build has no plan mode flag: allow only its read-only
             // tools. The project's MCP tools stay available.
             arguments += ["--tools", GrokBuildRuntime.readOnlyTools]
-        } else if context.allowCommands {
+        } else if context.permissionMode == .fullAccess {
             arguments.append("--always-approve")
         }
         if let session = context.sessionID { arguments += ["--resume", session] }

@@ -163,7 +163,7 @@ private struct NewThreadPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("New thread").font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary)
-            TextField("What should this thread do?", text: $task, axis: .vertical)
+            TextField("What should this thread do? Or paste a Linear or Jira issue link.", text: $task, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(Theme.ui(13))
                 .lineLimit(3...8)
@@ -359,8 +359,9 @@ private struct ThreadsTab: View {
             let threads = group.threads.filter { thread in
                 if let modelFilter, thread.model.spec != modelFilter { return false }
                 guard !words.isEmpty else { return true }
-                let haystack = ([thread.title, ModelBadge.name(thread.model)]
-                    + thread.pullRequests.map { "#\($0.number) \($0.title)" }
+                let issue: [String] = thread.issue.map { ["\($0.key) \($0.title)"] } ?? []
+                let haystack = ([thread.title, ModelBadge.name(thread.model)] + issue
+                    + thread.pullRequests.map { "\($0.reference) \($0.title)" }
                     + thread.messages.suffix(20).map(\.text)).joined(separator: "\n").lowercased()
                 return words.allSatisfy { haystack.contains($0) }
             }
@@ -491,6 +492,26 @@ struct ThreadView: View {
                     .help("All threads")
                     Text(thread.title).font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     StatusLabel(state: project.threadState(threadID))
+                    if let parentID = thread.parentID {
+                        // A delegate: one click back to the thread it works for.
+                        Button {
+                            model.openThreadID = parentID
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.turn.up.left").font(Theme.ui(9.5, .semibold))
+                                Text("Delegate of \(project.conversation(parentID)?.title ?? "a thread")")
+                                    .font(Theme.ui(11, .medium)).lineLimit(1)
+                            }
+                            .foregroundStyle(Theme.textSecondary)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                        .help("Open the thread that delegated this")
+                    }
+                    if let issue = thread.issue {
+                        IssueChip(issue: issue)
+                    }
                     if thread.planning {
                         PlanModeChip { model.setPlanning(false, for: threadID, in: project) }
                     }
@@ -525,6 +546,7 @@ struct ThreadView: View {
                 .background(Theme.chrome)
                 Divider().overlay(Theme.hairline)
 
+                ThreadActionsBar(model: model, project: project, threadID: threadID)
                 if let checklist = thread.checklist {
                     ChecklistView(text: checklist, threadTitle: thread.title)
                         .padding(.horizontal, 14)
@@ -578,6 +600,7 @@ struct PullRequestsPanel: View {
                 ForEach(pullRequests) { pullRequest in
                     PullRequestRow(pullRequest: pullRequest,
                                    merging: model.merging.contains(pullRequest.url),
+                                   watching: project.state.settings.watchPullRequests,
                                    merge: { model.mergePullRequest(pullRequest, in: threadID, project: project) },
                                    viewDiff: { model.showChanges(of: threadID, in: project, scope: .branch) })
                 }
@@ -593,6 +616,8 @@ struct PullRequestsPanel: View {
 struct PullRequestRow: View {
     var pullRequest: PullRequest
     var merging: Bool
+    /// PR Watch is on: the thread wakes on failed checks and reviews.
+    var watching: Bool = false
     var merge: () -> Void
     /// Opens the branch's diff in Meshvy, to comment on before merging.
     var viewDiff: (() -> Void)? = nil
@@ -602,7 +627,7 @@ struct PullRequestRow: View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
-                    Text("#\(pullRequest.number)").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.textPrimary)
+                    Text(pullRequest.reference).font(Theme.ui(12, .semibold)).foregroundStyle(Theme.textPrimary)
                     Text(pullRequest.title).font(Theme.ui(12)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 }
                 HStack(spacing: 6) {
@@ -619,6 +644,12 @@ struct PullRequestRow: View {
                         .lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(Theme.textTertiary)
                         .layoutPriority(-1)
+                    if watching && pullRequest.isOpen {
+                        Image(systemName: "eye")
+                            .font(Theme.ui(9.5))
+                            .foregroundStyle(Theme.textTertiary)
+                            .help("PR Watch is on: this thread wakes when checks fail or a review comes in")
+                    }
                 }
                 .font(Theme.ui(10.5))
                 .foregroundStyle(Theme.textSecondary)
@@ -628,7 +659,7 @@ struct PullRequestRow: View {
                 PanelIconButton(systemName: "plus.forwardslash.minus", help: "Review the diff and comment", action: viewDiff)
             }
             if let url = URL(string: pullRequest.url) {
-                PanelIconButton(systemName: "arrow.up.right.square", help: "Open on GitHub") {
+                PanelIconButton(systemName: "arrow.up.right.square", help: "Open on \(pullRequest.host.displayName)") {
                     NSWorkspace.shared.open(url)
                 }
             }
@@ -645,16 +676,16 @@ struct PullRequestRow: View {
                         .pointingHandCursor()
                         .disabled(pullRequest.state == .draft)
                         .help(pullRequest.state == .draft
-                              ? "Mark it ready for review on GitHub first"
-                              : "Squash-merge into \(pullRequest.base) on GitHub")
-                        .confirmationDialog("Merge #\(pullRequest.number) into \(pullRequest.base)?",
+                              ? "Mark it ready for review on \(pullRequest.host.displayName) first"
+                              : "Squash-merge into \(pullRequest.base) on \(pullRequest.host.displayName)")
+                        .confirmationDialog("Merge \(pullRequest.reference) into \(pullRequest.base)?",
                                             isPresented: $confirmingMerge) {
                             Button("Squash and Merge", action: merge)
                             Button("Cancel", role: .cancel) {}
                         } message: {
                             Text(pullRequest.checks == .failing
-                                 ? "Its checks failed. Merging squashes \(pullRequest.branch) into \(pullRequest.base) on GitHub, and Meshvy can't undo it."
-                                 : "This squashes \(pullRequest.branch) into \(pullRequest.base) on GitHub. Meshvy can't undo it.")
+                                 ? "Its checks failed. Merging squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName), and Meshvy can't undo it."
+                                 : "This squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName). Meshvy can't undo it.")
                         }
                 }
             }
@@ -703,13 +734,13 @@ struct PullRequestBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: PullRequestRow.icon(pullRequest.state)).font(Theme.ui(9, .semibold))
-            Text("#\(pullRequest.number)").font(Theme.ui(10.5, .medium))
+            Text(pullRequest.reference).font(Theme.ui(10.5, .medium))
         }
         .foregroundStyle(Self.color(pullRequest.state))
         .padding(.horizontal, 6)
         .padding(.vertical, 2.5)
         .background(Capsule().fill(Theme.fillSubtle))
-        .help("Pull request #\(pullRequest.number): \(pullRequest.state.title)")
+        .help("\(pullRequest.host.requestTitle) \(pullRequest.reference): \(pullRequest.state.title)")
         .fixedSize()
     }
 
@@ -767,5 +798,32 @@ struct ChecklistView: View {
         case "✱": return Theme.busy
         default: return Theme.textTertiary
         }
+    }
+}
+
+/// The Linear or Jira issue a thread was started from: its key, opening the
+/// issue in the browser.
+struct IssueChip: View {
+    var issue: IssueLink
+
+    var body: some View {
+        Button {
+            if let url = URL(string: issue.url) { NSWorkspace.shared.open(url) }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: issue.source == .linear ? "circle.dashed" : "square.stack.3d.up")
+                    .font(Theme.ui(9, .semibold))
+                Text(issue.key).font(Theme.ui(10.5, .medium))
+            }
+            .foregroundStyle(Theme.textSecondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2.5)
+            .background(Capsule().fill(Theme.fillSubtle))
+            .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .help("\(issue.source.displayName) issue \(issue.key): \(issue.title). Opens it in the browser.")
+        .fixedSize()
     }
 }
