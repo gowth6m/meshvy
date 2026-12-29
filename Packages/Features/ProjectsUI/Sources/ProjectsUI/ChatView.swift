@@ -364,6 +364,12 @@ struct MessageRow: View {
                 PersonBubble(
                     message: message,
                     queued: queued,
+                    canResend: !project.busy.contains(conversationID),
+                    filesCanGoBack: project.conversation(conversationID)?.checkpoint(for: message.id)?.hasFiles ?? false,
+                    resend: { text, rollBack in
+                        model.editAndResend(message.id, text: text, rollBackFiles: rollBack,
+                                            in: project, conversation: conversationID)
+                    },
                     edit: {
                         if queued {
                             model.withdraw(message.id, in: project, conversation: conversationID) { edit($0) }
@@ -526,10 +532,19 @@ private struct PersonBubble: View {
     var message: ChatMessage
     /// Sent while a turn was running, and not picked up yet.
     var queued: Bool
+    /// No turn is running, so the message can be edited and sent again.
+    var canResend: Bool = true
+    /// The turn it started has a snapshot of the thread's files.
+    var filesCanGoBack: Bool = false
+    /// Sends the edited text in place of this message: (text, roll back files).
+    var resend: (String, Bool) -> Void = { _, _ in }
     var edit: () -> Void
     var remove: () -> Void
 
     @State private var hovering = false
+    @State private var editing = false
+    @State private var draft = ""
+    @State private var rollBack = true
 
     var body: some View {
         HStack {
@@ -538,7 +553,15 @@ private struct PersonBubble: View {
                 if !message.attachments.isEmpty {
                     FlowRow(items: message.attachments) { AttachmentChip(path: $0) }
                 }
-                if !message.text.isEmpty {
+                if editing {
+                    EditInPlace(draft: $draft, rollBack: $rollBack, filesCanGoBack: filesCanGoBack,
+                                canSend: canResend,
+                                cancel: { editing = false },
+                                send: {
+                                    resend(draft, filesCanGoBack && rollBack)
+                                    editing = false
+                                })
+                } else if !message.text.isEmpty {
                     MarkdownText(text: message.text)
                         .padding(.horizontal, 13)
                         .padding(.vertical, 9)
@@ -558,7 +581,11 @@ private struct PersonBubble: View {
                         Text(message.at.shortTime).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
                             .padding(.trailing, 4)
                         CopyButton(text: message.text)
-                        Button(action: edit) {
+                        Button {
+                            draft = message.text
+                            rollBack = true
+                            editing = true
+                        } label: {
                             Image(systemName: "pencil")
                                 .font(Theme.ui(10.5, .medium))
                                 .foregroundStyle(Theme.textSecondary)
@@ -568,13 +595,70 @@ private struct PersonBubble: View {
                         }
                         .buttonStyle(HoverFillStyle())
                         .pointingHandCursor()
-                        .help("Edit: put this back in the message box to change and send again")
+                        .help(filesCanGoBack
+                              ? "Edit and send again from here, putting the files back as they were"
+                              : "Edit and send again from here")
                     }
-                    .opacity(hovering ? 1 : 0)
+                    .opacity(hovering && !editing ? 1 : 0)
                 }
             }
         }
         .onHover { hovering = $0 }
+    }
+}
+
+/// A sent message being edited where it stands. Sending takes the chat
+/// back to just before it, and, when the thread kept a checkpoint, the
+/// files too.
+private struct EditInPlace: View {
+    @Binding var draft: String
+    @Binding var rollBack: Bool
+    var filesCanGoBack: Bool
+    var canSend: Bool
+    var cancel: () -> Void
+    var send: () -> Void
+    @FocusState private var focused: Bool
+
+    private var empty: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            TextEditor(text: $draft)
+                .font(Theme.ui(13))
+                .scrollContentBackground(.hidden)
+                .scrollIndicators(.never)
+                .focused($focused)
+                .frame(minHeight: Theme.scaled(44), maxHeight: 240)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceRaised))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.accent.opacity(0.55), lineWidth: 1))
+                .onKeyPress(.escape) { cancel(); return .handled }
+                .frame(minWidth: 320)
+            if filesCanGoBack {
+                Toggle(isOn: $rollBack) {
+                    Text("Put the files back as they were before this message")
+                        .font(Theme.ui(11))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                .toggleStyle(.checkbox)
+                .help("Undo the changes the thread made to its files after this message, including commits it hasn't pushed")
+            }
+            HStack(spacing: 12) {
+                Text(canSend ? "Messages after this one will be removed." : "Stop the turn to send this.")
+                    .font(Theme.ui(10.5))
+                    .foregroundStyle(Theme.textTertiary)
+                QuietButton(title: "Cancel", help: "Keep the message as it was", action: cancel)
+                Button("Send", action: send)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.accent)
+                    .controlSize(.small)
+                    .pointingHandCursor()
+                    .disabled(!canSend || empty)
+            }
+        }
+        .onAppear { focused = true }
     }
 }
 

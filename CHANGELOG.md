@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- **Turn checkpoints: edit an earlier message and the files go back too.**
+  Each turn now starts by noting where the conversation stands, and a thread
+  with its own worktree also snapshots its files as a hidden git commit
+  (`refs/meshvy/checkpoints/<thread>/<turn>`, never a branch, never pushed).
+  The pencil on any message you sent now edits it in place. Send takes the
+  chat and the model's history back to just before that message and, with
+  "Put the files back" ticked, restores the thread's files: edits undone,
+  new files removed, deleted files back, ignored files left alone, and
+  commits it hasn't pushed undone. CLI sessions that can't be cut back start
+  again with the earlier chat retold.
+
 ## [1.5.0] - 2026-12-23
 
 - **Answer questions from the project chat.** Threads waiting on you now

@@ -386,6 +386,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var usage: Usage
     /// Pull requests this thread opened, oldest first.
     public var pullRequests: [PullRequest]
+    /// Where each turn began, oldest first, so an earlier message can be
+    /// edited and the conversation (and its files) taken back to it.
+    public var checkpoints: [TurnCheckpoint]
 
     public init(
         id: String,
@@ -400,7 +403,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         resolvedAt: Date? = nil,
         failed: Bool = false,
         usage: Usage = Usage(),
-        pullRequests: [PullRequest] = []
+        pullRequests: [PullRequest] = [],
+        checkpoints: [TurnCheckpoint] = []
     ) {
         self.id = id
         self.title = title
@@ -415,6 +419,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         self.failed = failed
         self.usage = usage
         self.pullRequests = pullRequests
+        self.checkpoints = checkpoints
     }
 
     public var isCoordinator: Bool { id == Conversation.coordinatorID }
@@ -431,6 +436,11 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     public var lastActivity: Date { messages.last?.at ?? createdAt }
 
+    /// The checkpoint of the turn that answered one of the person's messages.
+    public func checkpoint(for messageID: String) -> TurnCheckpoint? {
+        checkpoints.last { $0.messageIDs.contains(messageID) }
+    }
+
     /// Where this thread stands, given whether a turn is running now.
     public func state(running: Bool) -> ThreadState {
         if resolvedAt != nil { return .resolved }
@@ -445,7 +455,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, title, model, createdAt, messages, transcript, runtimeSessionID
-        case checklist, folder, resolvedAt, failed, usage, pullRequests
+        case checklist, folder, resolvedAt, failed, usage, pullRequests, checkpoints
     }
 
     public init(from decoder: Decoder) throws {
@@ -463,6 +473,7 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
         failed = c.value(.failed, or: false)
         usage = c.value(.usage, or: Usage())
         pullRequests = c.value(.pullRequests, or: [])
+        checkpoints = c.value(.checkpoints, or: [])
     }
 }
 

@@ -20,6 +20,9 @@ public struct Wake: Hashable, Sendable {
         case project
         /// A usage limit stopped the last turn and has now reset.
         case resume
+        /// The person edited an earlier message, and the conversation (and
+        /// maybe its files) went back to just before it.
+        case rewind
     }
 
     public var kind: Kind
@@ -77,7 +80,7 @@ public struct Wake: Hashable, Sendable {
                 return "<decision-answered from=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</decision-answered>"
             case .project:
                 return "<relay from=\"project\" project=\"\(wake.fromTitle ?? "")\" trust=\"relay\" time=\"\(time)\">\n\(wake.text)\n</relay>"
-            case .resume:
+            case .resume, .rewind:
                 return "<notice from=\"meshvy\" time=\"\(time)\">\n\(wake.text)\n</notice>"
             case .pullRequest:
                 return "<pull-request-event by=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</pull-request-event>"
