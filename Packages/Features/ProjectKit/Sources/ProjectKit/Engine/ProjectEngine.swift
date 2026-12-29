@@ -41,6 +41,7 @@ public actor ProjectEngine {
     private let memory: MemoryStore
     private let folders: ThreadFolderProvider
     private let pullRequests: PullRequestService
+    private let checkpoints: CheckpointService
     private let diffs: DiffService
     private let issues: IssueService
     private let store: ProjectStore?
@@ -74,6 +75,8 @@ public actor ProjectEngine {
     public private(set) var resumesAt: [String: Date] = [:]
     /// Runs meshvy.json's setup and the person's Test, Lint and Run buttons.
     public nonisolated let actionRunner = ActionRunner()
+    /// Conversations going back to a checkpoint; no turn starts meanwhile.
+    private var rewinding: Set<String> = []
     /// PR Watch's polling loop, while the app runs it.
     private var watcher: Task<Void, Never>?
     /// Conversations being compacted, and the summary posted so far.
@@ -85,6 +88,7 @@ public actor ProjectEngine {
         memory: MemoryStore,
         folders: ThreadFolderProvider = SharedFolder(),
         pullRequests: PullRequestService = HostedPullRequests(),
+        checkpoints: CheckpointService = NoCheckpoints(),
         diffs: DiffService = GitDiffs(),
         issues: IssueService = IssueTrackers(),
         store: ProjectStore? = nil,
@@ -97,6 +101,7 @@ public actor ProjectEngine {
         self.memory = memory
         self.folders = folders
         self.pullRequests = pullRequests
+        self.checkpoints = checkpoints
         self.diffs = diffs
         self.issues = issues
         self.store = store
@@ -286,6 +291,157 @@ public actor ProjectEngine {
         save()
         changed(id)
         return message
+    }
+
+    // MARK: - Checkpoints
+
+    /// The person edits one of their earlier messages and sends it again.
+    /// The conversation goes back to just before the turn that answered it:
+    /// later messages leave the chat, the model's history is cut back, and
+    /// with `rollBackFiles`, a thread's files go back to how they were then.
+    /// Returns whether the files went back.
+    @discardableResult
+    public func editAndResend(_ messageID: String, in id: String, text: String, rollBackFiles: Bool = true) async throws -> Bool {
+        guard let conversation = state.conversation(id),
+              let original = conversation.messages.first(where: { $0.id == messageID }),
+              original.author.kind == .person, original.kind == .text else {
+            throw ToolInputError("That message is no longer in the chat.")
+        }
+        guard running[id] == nil, pending[id]?.isEmpty ?? true, !rewinding.contains(id) else {
+            throw ToolInputError("Stop the turn first, then edit the message.")
+        }
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty || !original.attachments.isEmpty else {
+            throw ToolInputError("Write something to send.")
+        }
+
+        rewinding.insert(id)
+        defer {
+            rewinding.remove(id)
+            startIfPossible(id)
+        }
+        let checkpoint = conversation.checkpoint(for: messageID)
+        var restored = false
+        if rollBackFiles, let checkpoint, checkpoint.hasFiles {
+            // Nothing in the chat changes unless the files went back.
+            try await checkpoints.restore(checkpoint.snapshots)
+            restored = true
+        }
+        if let checkpoint {
+            let later = (state.conversation(id)?.checkpoints ?? []).filter { $0.turn >= checkpoint.turn }
+            await checkpoints.discard(later.flatMap(\.snapshots))
+        }
+
+        guard let current = state.conversation(id),
+              let index = current.messages.firstIndex(where: { $0.id == messageID }) else {
+            throw ToolInputError("That message is no longer in the chat.")
+        }
+        let kept = Array(current.messages[..<index])
+        // Other messages the same turn answered, sent before this one, go
+        // again with it; they stay in the chat as they are.
+        let alongside: [ChatMessage] = (checkpoint?.messageIDs ?? [])
+            .prefix { $0 != messageID }
+            .compactMap { earlier in kept.first { $0.id == earlier } }
+        // The API runtime's history can be cut back to the checkpoint. A CLI
+        // session can't be, so it starts again with the chat retold.
+        // A /compact after the message replaced the history the checkpoint
+        // counted, so that history is retold instead.
+        let compactedSince = current.messages[index...].contains { $0.kind == .compacted }
+        let cutsTranscript = checkpoint != nil && current.runtimeSessionID == nil && !compactedSince
+        let recap = cutsTranscript ? nil : Self.recap(kept.filter { !alongside.contains($0) })
+
+        cancelResume(id)
+        failedWakes[id] = nil
+        let now = clock()
+        let resent = ChatMessage(id: Identifier.make("m"), at: now, author: .person, text: text, attachments: original.attachments)
+        state.update(id) {
+            $0.messages = kept + [resent]
+            if let checkpoint, cutsTranscript {
+                $0.transcript = Array($0.transcript.prefix(checkpoint.transcriptCount))
+            } else {
+                $0.transcript = []
+                $0.runtimeSessionID = nil
+            }
+            if compactedSince { $0.carriedContext = nil }
+            if let checkpoint {
+                $0.checkpoints.removeAll { $0.turn >= checkpoint.turn }
+            }
+            $0.failed = false
+            $0.resolvedAt = nil
+        }
+        save()
+        changed(id)
+
+        var notice = "The person edited one of their earlier messages. The conversation went back to just before it: what came after is gone from the chat"
+        if restored {
+            notice += ", and the files in your folder are back as they were then (commits made since then that weren't pushed were undone too)"
+        } else if let checkpoint, checkpoint.hasFiles {
+            notice += ". The person chose to keep the files as they are now, so changes you made after that point are still there"
+        }
+        notice += ". Answer the edited message as the latest one."
+        if let recap { notice += "\n\nYour earlier session couldn't be taken back, so here is the chat up to that point:\n" + recap }
+
+        var wakes = [Wake(kind: .rewind, at: now, text: notice)]
+        wakes += alongside.map { Wake(kind: .person, at: $0.at, text: $0.text, messageID: $0.id, attachments: $0.attachments) }
+        wakes.append(Wake(kind: .person, at: now, text: text, messageID: resent.id, attachments: resent.attachments))
+        pending[id, default: []].append(contentsOf: wakes)
+        return restored
+    }
+
+    /// Notes where the conversation stands as a turn begins, with a snapshot
+    /// of the files when the conversation has a worktree of its own.
+    private func checkpoint(_ id: String, _ wakes: [Wake]) async {
+        guard let conversation = state.conversation(id) else { return }
+        let turn = (conversation.checkpoints.last?.turn ?? 0) + 1
+        var checkpoint = TurnCheckpoint(
+            turn: turn,
+            at: clock(),
+            messageIDs: wakes.compactMap(\.messageID),
+            transcriptCount: conversation.transcript.count,
+            sessionID: conversation.runtimeSessionID
+        )
+        if let folder = ownFolder(of: conversation) {
+            // A failed snapshot only means this turn's files can't go back.
+            checkpoint.snapshots = (try? await checkpoints.capture(folder: folder, conversation: id, turn: turn)) ?? []
+        }
+        state.update(id) { $0.checkpoints.append(checkpoint) }
+    }
+
+    /// A thread's folder when it is its own, not one of the project's
+    /// folders that the person and other threads share.
+    private func ownFolder(of conversation: Conversation) -> String? {
+        guard !conversation.isCoordinator, let folder = conversation.folder else { return nil }
+        let standard = { (path: String) in URL(fileURLWithPath: path).standardizedFileURL.path }
+        let shared = Set(state.settings.folders.map(standard))
+        return shared.contains(standard(folder)) ? nil : folder
+    }
+
+    /// The chat so far, retold for a model whose session started over.
+    static func recap(_ messages: [ChatMessage], limit: Int = 24_000) -> String? {
+        var lines: [String] = []
+        for message in messages where message.kind == .text || message.kind == .relay {
+            let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let who: String
+            switch message.author.kind {
+            case .person: who = "person"
+            case .system: who = "note"
+            default: who = "you"
+            }
+            let body = text.count > 2_000 ? String(text.prefix(2_000)) + " […]" : text
+            lines.append("<\(who)>\n\(body)\n</\(who)>")
+        }
+        guard !lines.isEmpty else { return nil }
+        // The newest part matters most, so the oldest goes first when long.
+        var total = 0
+        var kept: [String] = []
+        for line in lines.reversed() {
+            total += line.count
+            if total > limit && !kept.isEmpty { break }
+            kept.insert(line, at: 0)
+        }
+        let cut = kept.count < lines.count ? "(earlier messages left out)\n" : ""
+        return "<earlier-chat>\n" + cut + kept.joined(separator: "\n") + "\n</earlier-chat>"
     }
 
     /// Copies attachments into the attachments folder, under the message.
@@ -918,7 +1074,7 @@ public actor ProjectEngine {
     }
 
     func startIfPossible(_ id: String) {
-        guard running[id] == nil, !state.isArchived, let wakes = pending[id], !wakes.isEmpty else { return }
+        guard running[id] == nil, !rewinding.contains(id), !state.isArchived, let wakes = pending[id], !wakes.isEmpty else { return }
         // A new worktree's setup commands finish before its first turn.
         if actionRunner.isSettingUp(id) { return }
         if id != Conversation.coordinatorID && runningThreads >= max(1, state.settings.maxRunningThreads) { return }
@@ -932,6 +1088,7 @@ public actor ProjectEngine {
     }
 
     private func turn(_ id: String, _ wakes: [Wake]) async {
+        await checkpoint(id, wakes)
         guard let conversation = state.conversation(id) else { return finish(id) }
         // Threads change files; the folder before and after the turn is
         // what its diff shows.

@@ -231,6 +231,7 @@ public final class ProjectsModel {
             runtimes: runtimes,
             memory: library.memory(state.id),
             folders: WorktreeFolders(root: WorktreeFolders.root(forProject: state.id)),
+            checkpoints: GitCheckpoints(),
             issues: IssueTrackers(credentials: credentials),
             store: library.store(state.id),
             attachments: library.attachments(state.id)
@@ -587,6 +588,21 @@ public final class ProjectsModel {
     }
 
     /// Stops the turn; `then` gets the queued messages it took back.
+    /// Sends an edited version of one of the person's earlier messages: the
+    /// conversation goes back to just before it, and with `rollBackFiles`,
+    /// so do the thread's files.
+    public func editAndResend(_ messageID: String, text: String, rollBackFiles: Bool,
+                              in project: ProjectHandle, conversation: String) {
+        Task {
+            do {
+                try await project.engine.editAndResend(messageID, in: conversation, text: text, rollBackFiles: rollBackFiles)
+            } catch {
+                lastError = "Could not send the edited message: \(error.localizedDescription)"
+            }
+            await project.refresh()
+        }
+    }
+
     /// Runs a failed turn again.
     public func retry(_ conversation: String, in project: ProjectHandle) {
         Task {
