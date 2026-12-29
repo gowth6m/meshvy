@@ -10,7 +10,8 @@ struct ChatView: View {
     var conversationID: String
     var placeholder: String
 
-    @State private var draft = ""
+    /// `-meshvy.snapshotDraft "/"` starts the box with text, for snapshots.
+    @State private var draft = UserDefaults.standard.string(forKey: "meshvy.snapshotDraft") ?? ""
     @State private var attachments: [String] = []
     /// Whether the end of the chat is on screen. New messages only pull the
     /// chat down when it is; otherwise they wait behind a pill.
@@ -73,6 +74,10 @@ struct ChatView: View {
                         if conversationID == Conversation.coordinatorID {
                             WaitingBar(model: model, project: project)
                         }
+                        if !slashCommands.isEmpty {
+                            SlashCommandMenu(commands: slashCommands, pick: pick)
+                                .padding(.bottom, 2)
+                        }
                         composer
                     }
                     .animation(.easeOut(duration: 0.15), value: unseen > 0)
@@ -86,18 +91,99 @@ struct ChatView: View {
         Composer(draft: $draft, attachments: $attachments,
                  placeholder: running ? "Queue a message for the next turn…" : placeholder,
                  running: running,
-                 send: {
-                     model.send(draft, attachments: attachments, in: project, to: conversationID)
-                     draft = ""
-                     attachments = []
-                 },
+                 send: submit,
                  stop: { model.stop(conversationID, in: project) { putBack($0) } }) {
             if let current = conversation?.model {
                 ModelMenu(model: model, current: current) { choice in
-                    model.setModel(choice, for: conversationID, in: project)
+                    // The effort carries over to a model that takes one.
+                    model.setModel(choice.with(effort: choice.supportsEffort ? current.effort : nil),
+                                   for: conversationID, in: project)
+                }
+                if current.supportsEffort {
+                    EffortMenu(current: current) { effort in
+                        model.setModel(current.with(effort: effort), for: conversationID, in: project)
+                    }
                 }
             }
+            StashMenu(canStash: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty,
+                      stash: stashDraft,
+                      restore: restore)
         }
+    }
+
+    private var isCoordinator: Bool { conversationID == Conversation.coordinatorID }
+
+    /// Commands matching the draft, while it is a slash and one word.
+    private var slashCommands: [ComposerCommand] {
+        ComposerCommand.suggestions(for: draft, inCoordinator: isCoordinator)
+    }
+
+    /// Return or the send button: runs a slash command, completes a partly
+    /// typed one, or sends the message.
+    private func submit() {
+        if let parsed = ComposerCommand.parse(draft) {
+            guard parsed.command.isAvailable(inCoordinator: isCoordinator) else {
+                model.lastError = "Only a thread can be forked. Open the thread, then type /fork."
+                return
+            }
+            run(parsed.command, argument: parsed.argument)
+        } else if let first = slashCommands.first {
+            pick(first)
+        } else {
+            model.send(draft, attachments: attachments, in: project, to: conversationID)
+            draft = ""
+            attachments = []
+        }
+    }
+
+    /// A command picked from the menu: one that takes words is completed in
+    /// the box, the rest run at once.
+    private func pick(_ command: ComposerCommand) {
+        switch command {
+        case .fork, .effort: draft = "/\(command.rawValue) "
+        case .compact, .stash: run(command, argument: "")
+        }
+    }
+
+    private func run(_ command: ComposerCommand, argument: String) {
+        switch command {
+        case .fork:
+            model.fork(conversationID, message: argument, in: project)
+            draft = ""
+        case .compact:
+            model.compact(conversationID, in: project)
+            draft = ""
+        case .stash:
+            // "/stash some words" stashes the words; "/stash" alone has
+            // nothing to put aside but the attachments.
+            PromptStash.shared.add(argument, attachments: attachments)
+            draft = ""
+            attachments = []
+        case .effort:
+            guard let current = conversation?.model else { return }
+            guard let effort = Effort.parse(argument) else {
+                model.lastError = "Effort is low, medium, high, max or default."
+                return
+            }
+            guard current.supportsEffort else {
+                model.lastError = "\(ModelBadge.name(current)) on \(current.runtime == .api ? current.provider.displayName : current.runtime.displayName) has no effort setting."
+                return
+            }
+            model.setModel(current.with(effort: effort), for: conversationID, in: project)
+            draft = ""
+        }
+    }
+
+    private func stashDraft() {
+        PromptStash.shared.add(draft, attachments: attachments)
+        draft = ""
+        attachments = []
+    }
+
+    /// A stashed message back in the box, after anything already there.
+    private func restore(_ item: StashedPrompt) {
+        draft = ([draft, item.text].filter { !$0.isEmpty }).joined(separator: "\n\n")
+        attachments += item.attachments.filter { !attachments.contains($0) }
     }
 
     private func scrollDown(_ proxy: ScrollViewProxy) {
@@ -358,6 +444,8 @@ struct MessageRow: View {
             }
         case .turnLog:
             TurnLogRow(message: message)
+        case .compacted:
+            CompactedRow(message: message)
         case .text:
             if message.author.kind == .person {
                 let queued = project.queued[conversationID]?.contains(message.id) ?? false
