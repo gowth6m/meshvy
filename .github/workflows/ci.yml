@@ -128,6 +128,8 @@ jobs:
           fi
       - name: Smoke test
         run: |
+          # The swift image has no curl.
+          apt-get update -qq && apt-get install -y -qq curl > /dev/null
           BIN="$(swift build -c release --show-bin-path)/meshvy-serve"
           "$BIN" --help
           mkdir -p /tmp/library
