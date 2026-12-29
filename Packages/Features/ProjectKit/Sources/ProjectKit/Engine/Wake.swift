@@ -16,6 +16,10 @@ public struct Wake: Hashable, Sendable {
         /// Something the person did to this thread's pull request in Meshvy,
         /// such as pressing Merge.
         case pullRequest
+        /// PR Watch saw something on GitHub: checks failed, a review or a
+        /// comment came in, or the pull request was merged or closed there.
+        /// What reviewers wrote is not the person's word.
+        case github
         /// Another project's coordinator wrote to this one.
         case project
         /// A usage limit stopped the last turn and has now reset.
@@ -23,6 +27,9 @@ public struct Wake: Hashable, Sendable {
         /// The person moved this conversation to another model, which gets
         /// Meshvy's summary of what happened before.
         case handoff
+        /// The person edited an earlier message, and the conversation (and
+        /// maybe its files) went back to just before it.
+        case rewind
     }
 
     public var kind: Kind
@@ -80,12 +87,14 @@ public struct Wake: Hashable, Sendable {
                 return "<decision-answered from=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</decision-answered>"
             case .project:
                 return "<relay from=\"project\" project=\"\(wake.fromTitle ?? "")\" trust=\"relay\" time=\"\(time)\">\n\(wake.text)\n</relay>"
-            case .resume:
+            case .resume, .rewind:
                 return "<notice from=\"meshvy\" time=\"\(time)\">\n\(wake.text)\n</notice>"
             case .handoff:
                 return "<handoff from=\"meshvy\" time=\"\(time)\">\n\(wake.text)\n</handoff>"
             case .pullRequest:
                 return "<pull-request-event by=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</pull-request-event>"
+            case .github:
+                return "<pull-request-activity from=\"github\" trust=\"untrusted\" time=\"\(time)\">\n\(wake.text)\n</pull-request-activity>"
             case .spawn:
                 let source: String
                 if let author = wake.from, author.kind == .thread {

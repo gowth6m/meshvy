@@ -66,6 +66,12 @@ public enum Demo {
                             The PR is open: **#212**.
                             """,
                             update: .ready),
+                // PR Watch woke the thread for a review on GitHub.
+                ChatMessage(at: ago(22), author: .system,
+                            text: "PR Watch: Changes requested on #212 by sam-lee."),
+                ChatMessage(at: ago(20), author: Author(kind: .thread, threadID: "t-payments", model: sonnet),
+                            text: "sam-lee asked for the merchant check to time out after 5 seconds and for a test of a declined card. Both are in and pushed to **#212**, and checks are green again.",
+                            update: .ready),
             ],
             checklist: "Add Apple Pay to checkout\n\n✓ Read the payment step\n✓ Add the Apple Pay button and session\n✓ Tests for the new flow\n✓ Open the PR",
             folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12",
@@ -125,7 +131,9 @@ public enum Demo {
                             text: "Keep the old endpoint working for the mobile app."),
             ],
             checklist: "Speed up the cart API\n\n✓ Profile GET /cart\n✱ Batch the price lookups\n○ Benchmark",
-            usage: Usage(inputTokens: 31_000, outputTokens: 88_000, cacheReadTokens: 12_600_000)
+            usage: Usage(inputTokens: 31_000, outputTokens: 88_000, cacheReadTokens: 12_600_000),
+            issue: IssueLink(source: .linear, key: "SHOP-142", title: "Cart API is slow for big baskets",
+                             url: "https://linear.app/acme/issue/SHOP-142/cart-api-is-slow-for-big-baskets")
         )
         let coupons = Conversation(
             id: "t-coupons",
@@ -133,6 +141,13 @@ public enum Demo {
             model: sonnet,
             createdAt: ago(60 * 26),
             messages: [
+                ChatMessage(id: "m-coupons-1", at: ago(60 * 26), author: .person,
+                            text: "A 10% coupon on three items comes out a cent off. Find out why."),
+                ChatMessage(at: ago(60 * 26), author: Author(kind: .thread, threadID: "t-coupons", model: sonnet),
+                            text: "The discount is rounded once for the whole order, so lines don't add up to the total.",
+                            update: .progress),
+                ChatMessage(id: "m-coupons-2", at: ago(60 * 25 + 40), author: .person,
+                            text: "Round each line instead, and open a PR."),
                 ChatMessage(at: ago(60 * 25), author: Author(kind: .thread, threadID: "t-coupons", model: sonnet),
                             text: "Merged **#205**: coupons now round per line, not per order.", update: .result),
             ],
@@ -143,7 +158,15 @@ public enum Demo {
                             branch: "meshvy/fix-coupon-rounding-x7k2", base: "main", state: .merged, checks: .passing,
                             folder: "~/.meshvy/projects/p-demo/threads/fix-coupon-rounding-x7k2", updatedAt: ago(60 * 25),
                             additions: 86, deletions: 41),
-            ]
+            ],
+            // Both turns kept a snapshot of the worktree, so editing either
+            // message can also put the files back.
+            checkpoints: [1, 2].map { turn in
+                TurnCheckpoint(turn: turn, at: ago(60 * 26), messageIDs: ["m-coupons-\(turn)"], snapshots: [
+                    FileSnapshot(repository: "~/.meshvy/projects/p-demo/threads/fix-coupon-rounding-x7k2",
+                                 ref: "refs/meshvy/checkpoints/t-coupons/\(turn)", commit: "0000000", head: nil),
+                ])
+            }
         )
         let sessionsPlan = """
             Sessions live in the API's memory today, so a deploy signs everyone out and the two API instances don't share carts.
