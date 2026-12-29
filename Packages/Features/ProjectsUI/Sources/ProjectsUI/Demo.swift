@@ -121,6 +121,12 @@ public enum Demo {
                 ChatMessage(at: ago(8), author: Author(kind: .thread, threadID: "t-api", model: gpt),
                             text: "The trace shows one price lookup per item, 140 round trips for a big basket. I'm batching them into a single query now.",
                             update: .progress),
+                ChatMessage(at: ago(7), author: Author(kind: .thread, threadID: "t-api", model: gpt),
+                            kind: .threadStarted, text: "Benchmark the batched query", threadID: "t-api-bench"),
+                ChatMessage(at: ago(3), author: Author(kind: .thread, threadID: "t-api-bench", model: gemini),
+                            kind: .relay,
+                            text: "Benchmarked GET /cart with 140 items: 1.82s before, 0.21s with the batched query. Left bench/cart.swift uncommitted for you.",
+                            threadID: "t-api-bench"),
                 // Auto-accept edits: the batching edit went ahead, the
                 // benchmark waits for the person's OK.
                 ChatMessage(at: ago(2), author: Author(kind: .thread, threadID: "t-api", model: gpt),
@@ -204,7 +210,38 @@ public enum Demo {
             usage: Usage(inputTokens: 9_000, outputTokens: 7_400, cacheReadTokens: 1_200_000),
             planning: true
         )
-        project.threads = [payments, audit, sessions, api, coupons]
+        
+        // A delegate: the cart thread handed its benchmark to Gemini.
+        let bench = Conversation(
+            id: "t-api-bench",
+            title: "Benchmark the batched query",
+            model: gemini,
+            createdAt: ago(7),
+            messages: [
+                ChatMessage(at: ago(5), author: .system, kind: .modelSwitch,
+                            text: "Switched from \(sonnet.label) to \(gemini.label). Its context can't move across, so its next turn starts with a summary of this thread.",
+                            detail: """
+                            You are taking over the thread "Benchmark the batched query" from \(sonnet.label). Its context did not carry over to \(gemini.label), so Meshvy wrote down what happened so far. Carry on from where it left off.
+
+                            ## The task, from the thread "Speed up the cart API"
+                            Benchmark GET /cart with 10, 40 and 140 items, before and after the batched price query.
+
+                            ## Folder
+                            ~/.meshvy/projects/p-demo/threads/speed-up-cart-api-k2m9
+
+                            ## The conversation so far
+                            [you (\(sonnet.label))] Wrote bench/cart.swift; 10 and 40 items done.
+                            [error] Usage limit reached. Resets at 6:00 PM.
+                            """),
+                ChatMessage(at: ago(3), author: Author(kind: .thread, threadID: "t-api-bench", model: gemini),
+                            text: "Benchmarked GET /cart with 140 items: 1.82s before, 0.21s with the batched query. Left bench/cart.swift uncommitted for you.",
+                            update: .result),
+            ],
+            usage: Usage(inputTokens: 18_000, outputTokens: 6_200),
+            task: "Benchmark GET /cart with 10, 40 and 140 items, before and after the batched price query.",
+            parentID: "t-api"
+        )
+        project.threads = [payments, audit, sessions, api, bench, coupons]
         project.coordinator.usage = Usage(inputTokens: 22_000, outputTokens: 51_000, cacheWriteTokens: 640_000, cacheReadTokens: 17_800_000)
         project.coordinator.messages = [
             ChatMessage(at: ago(50), author: .person, text: "Can we get Apple Pay into checkout, check the flow for accessibility, and look at why the cart is slow?"),

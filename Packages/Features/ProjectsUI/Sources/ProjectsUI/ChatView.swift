@@ -455,6 +455,8 @@ struct MessageRow: View {
             }
         case .compacted:
             CompactedRow(message: message)
+        case .modelSwitch:
+            ModelSwitchRow(message: message)
         case .text:
             if message.author.kind == .person {
                 let queued = project.queued[conversationID]?.contains(message.id) ?? false
@@ -630,6 +632,52 @@ private struct TurnLogRow: View {
         if total < 60 { return "\(max(1, total))s" }
         if total < 3600 { return "\(total / 60)m \(total % 60)s" }
         return "\(total / 3600)h \(total % 3600 / 60)m"
+    }
+}
+
+/// "Switched from Opus to GPT-6.2": a quiet line, with the handoff summary
+/// the new model was given folded under it once its first turn has run.
+private struct ModelSwitchRow: View {
+    var message: ChatMessage
+    @State private var expanded = UserDefaults.standard.bool(forKey: "meshvy.expandTurnLogs")
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "arrow.triangle.swap")
+                    .font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
+                Text(message.text).font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if message.detail != nil {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(expanded ? "Hide handoff" : "Show handoff").font(Theme.ui(11, .medium))
+                            Image(systemName: "chevron.right")
+                                .font(Theme.ui(8, .bold))
+                                .rotationEffect(.degrees(expanded ? 90 : 0))
+                        }
+                        .foregroundStyle(Theme.textSecondary)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .pointingHandCursor()
+                    .help("What the new model was told about this conversation")
+                }
+            }
+            if expanded, let detail = message.detail {
+                Text(detail)
+                    .font(Theme.mono(11)).foregroundStyle(Theme.textSecondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 8)
+                    .overlay(alignment: .leading) {
+                        Rectangle().fill(Theme.hairline).frame(width: 1)
+                    }
+                    .transition(.opacity)
+            }
+        }
     }
 }
 
@@ -895,13 +943,21 @@ private struct RelayNote: View {
     var message: ChatMessage
 
     var body: some View {
+        let sender = (message.author.threadID ?? message.threadID).flatMap { project.conversation($0) }
         let from: String = {
             if message.author.kind == .coordinator { return "Coordinator" }
-            if let id = message.author.threadID ?? message.threadID { return project.conversation(id)?.title ?? "Thread" }
-            return "Thread"
+            return sender?.title ?? "Thread"
+        }()
+        // Between a thread and its delegate, notes go to the thread, not the
+        // coordinator.
+        let to: String = {
+            if message.author.kind == .coordinator { return "thread" }
+            if sender?.isDelegate == true { return "thread" }
+            if message.author.kind == .thread, message.author.threadID != nil, message.threadID == nil { return "delegate" }
+            return "coordinator"
         }()
         VStack(alignment: .leading, spacing: 3) {
-            Text("\(from) → \(message.author.kind == .coordinator ? "thread" : "coordinator")")
+            Text("\(from) → \(to)")
                 .font(Theme.ui(10, .semibold)).foregroundStyle(Theme.textTertiary)
             Text(message.text).font(Theme.ui(11.5)).foregroundStyle(Theme.textSecondary)
                 .lineLimit(6).textSelection(.enabled)

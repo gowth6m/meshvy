@@ -18,6 +18,8 @@ public struct TurnContext: Sendable {
     public var conversationID: String
     /// What the turn may do without asking the person.
     public var permissionMode: PermissionMode
+    /// A delegate thread, which gets fewer project tools.
+    public var isDelegate: Bool
     /// Plan mode: the turn may read and explore but not change anything.
     public var planning: Bool
 
@@ -31,6 +33,7 @@ public struct TurnContext: Sendable {
         folder: String? = nil,
         conversationID: String = Conversation.coordinatorID,
         permissionMode: PermissionMode = .fullAccess,
+        isDelegate: Bool = false,
         planning: Bool = false
     ) {
         self.system = system
@@ -42,6 +45,7 @@ public struct TurnContext: Sendable {
         self.folder = folder
         self.conversationID = conversationID
         self.permissionMode = permissionMode
+        self.isDelegate = isDelegate
         self.planning = planning
     }
 

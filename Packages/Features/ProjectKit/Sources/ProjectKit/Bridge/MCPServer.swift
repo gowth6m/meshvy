@@ -58,7 +58,7 @@ public struct MCPServer {
         ], required: ["tool_name"])
     )
 
-    /// Parses `mcp --socket PATH --conversation ID --role coordinator|thread`,
+    /// Parses `mcp --socket PATH --conversation ID --role coordinator|thread|delegate`,
     /// or `mcp --external [--socket PATH]`.
     public init?(arguments: [String]) {
         func value(_ flag: String) -> String? {
@@ -73,15 +73,21 @@ public struct MCPServer {
         guard let socket = value("--socket"), let conversation = value("--conversation") else {
             return nil
         }
-        self.init(socket: socket, conversation: conversation, role: value("--role") == "coordinator" ? .coordinator : .thread)
+        let role: ProjectTools.Role
+        switch value("--role") {
+        case "coordinator": role = .coordinator
+        case "delegate": role = .delegate
+        default: role = .thread
+        }
+        self.init(socket: socket, conversation: conversation, role: role)
     }
 
     /// The arguments other apps start `Meshvy` with.
     public static let externalArguments = ["mcp", "--external"]
 
     /// The arguments `meshvy` is started with for this conversation.
-    public static func arguments(socket: String, conversation: String, coordinator: Bool) -> [String] {
-        ["mcp", "--socket", socket, "--conversation", conversation, "--role", coordinator ? "coordinator" : "thread"]
+    public static func arguments(socket: String, conversation: String, coordinator: Bool, delegate: Bool = false) -> [String] {
+        ["mcp", "--socket", socket, "--conversation", conversation, "--role", coordinator ? "coordinator" : delegate ? "delegate" : "thread"]
     }
 
     /// Serves stdin until it closes.

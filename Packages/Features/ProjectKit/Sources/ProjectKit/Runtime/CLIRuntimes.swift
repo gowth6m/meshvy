@@ -12,7 +12,7 @@ public struct MCPLaunch: Sendable, Hashable {
     }
 
     public func arguments(for context: TurnContext) -> [String] {
-        MCPServer.arguments(socket: socket, conversation: context.conversationID, coordinator: context.isCoordinator)
+        MCPServer.arguments(socket: socket, conversation: context.conversationID, coordinator: context.isCoordinator, delegate: context.isDelegate)
     }
 
     /// `{"mcpServers":{"meshvy":{...}}}`, the shape Claude Code and Antigravity read.

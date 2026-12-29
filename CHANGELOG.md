@@ -89,6 +89,17 @@
   new files removed, deleted files back, ignored files left alone, and
   commits it hasn't pushed undone. CLI sessions that can't be cut back start
   again with the earlier chat retold.
+- **Switch a thread's model mid-conversation.** Picking another model in a
+  thread's message box now says what happens: within the same app or API the
+  new model keeps the conversation; moving to another (say Claude Code to
+  Codex) starts its next turn with a handoff summary of the thread, which you
+  can read under the switch note. The coordinator can move a thread to
+  another model too, and changing the coordinator's own model works the same
+  way.
+- **Threads can delegate.** A thread can hand a sub-task to another model,
+  such as a cheaper one for tests or another lab's for a second opinion. The
+  delegate shows as its own thread, works in the same folder, and reports
+  back to the thread that started it.
 
 ## [1.5.0] - 2026-12-23
 
