@@ -200,7 +200,7 @@ private struct ScheduleRow: View {
             parts.append(task.schedule.frequency == .once && task.lastRunAt != nil ? "Done" : "Paused")
         }
         if let last = task.lastRunAt {
-            parts.append("Last ran " + UsageSummary.relative(last))
+            parts.append("Last ran " + UsageFormat.relative(last))
         }
         return parts.joined(separator: " · ")
     }
