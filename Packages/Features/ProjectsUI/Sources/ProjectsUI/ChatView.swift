@@ -821,11 +821,14 @@ struct DecisionCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
                         if let model = message.author.model { ModelBadge(model: model) }
-                        Text(decision.chosen == nil ? "NEEDS YOUR CHOICE" : "ANSWERED")
+                        Text(Self.status(decision))
                             .font(Theme.ui(10, .semibold))
                             .foregroundStyle(decision.chosen == nil ? Theme.needsYou : Theme.textTertiary)
                     }
                     Text(decision.question).font(Theme.ui(14, .semibold)).foregroundStyle(Theme.textPrimary)
+                    if let plan = decision.plan {
+                        PlanBody(plan: plan, folded: decision.chosen != nil)
+                    }
                     ForEach(Array(decision.options.enumerated()), id: \.offset) { index, option in
                         OptionButton(
                             option: option,
@@ -843,6 +846,46 @@ struct DecisionCard: View {
                 }
             }
             .frame(maxWidth: 560, alignment: .leading)
+        }
+    }
+
+    static func status(_ decision: Decision) -> String {
+        guard decision.isPlan else { return decision.chosen == nil ? "NEEDS YOUR CHOICE" : "ANSWERED" }
+        switch decision.chosen {
+        case nil: return "PLAN · NEEDS YOUR APPROVAL"
+        case 0: return "PLAN · APPROVED"
+        default: return "PLAN · CHANGES ASKED"
+        }
+    }
+}
+
+/// The plan a thread put on its card, in Markdown. Once answered it folds,
+/// with a button to read it again.
+private struct PlanBody: View {
+    var plan: String
+    var folded: Bool
+    @State private var open = false
+
+    var body: some View {
+        if folded && !open {
+            Button {
+                open = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right").font(Theme.ui(9, .semibold))
+                    Text("Show the plan").font(Theme.ui(11.5))
+                }
+                .foregroundStyle(Theme.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+        } else {
+            MarkdownText(text: plan)
+                .foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 0.5))
         }
     }
 }
