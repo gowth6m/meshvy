@@ -103,7 +103,7 @@ public enum Demo {
                                 recommended: 0
                             )),
             ],
-            checklist: "Audit checkout accessibility\n\n✓ Run axe on each step\n✓ Check keyboard order\n✱ Contrast fixes",
+            checklist: "Audit checkout accessibility\n\n✓ Run axe on each step\n✓ Check keyboard order\n✱ Contrast fixes\n○ Re-run axe and write up what changed for the PR",
             usage: Usage(inputTokens: 92_000, outputTokens: 61_000, cacheReadTokens: 4_400_000)
         )
         let api = Conversation(

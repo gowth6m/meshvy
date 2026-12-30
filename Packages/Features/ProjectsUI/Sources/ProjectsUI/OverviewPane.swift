@@ -550,6 +550,7 @@ struct ThreadView: View {
                 ThreadActionsBar(model: model, project: project, threadID: threadID)
                 if let checklist = thread.checklist {
                     ChecklistView(text: checklist, threadTitle: thread.title)
+                        .id(threadID)
                         .padding(.horizontal, 14)
                         .padding(.top, 10)
                 }
@@ -760,33 +761,112 @@ struct PullRequestBadge: View {
     }
 }
 
-/// The ✓ ✱ ○ checklist a thread keeps.
+/// The ✓ ✱ ○ checklist a thread keeps: a header with a progress ring and
+/// count that folds the steps away, then the steps on a thin rail. It starts
+/// open while work is going and folded once every step is done.
 struct ChecklistView: View {
     var text: String
     /// The thread's title, shown right above: a header line that only
     /// repeats it is dropped.
     var threadTitle: String? = nil
 
+    /// nil follows the default (open until everything is done).
+    @State private var expandedOverride: Bool?
+    @State private var hovering = false
+
+    enum StepState { case done, active, pending }
+
+    struct Step: Hashable {
+        var state: StepState
+        var text: String
+    }
+
     var body: some View {
-        let lines = Self.lines(text, threadTitle: threadTitle)
-        Panel(padding: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                    let mark = line.first.map(String.init) ?? ""
-                    if index == 0 && !["✓", "✱", "○"].contains(mark) {
-                        Text(line).font(Theme.ui(12, .semibold)).foregroundStyle(Theme.textPrimary).padding(.bottom, 2)
-                    } else {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(mark).font(Theme.ui(11, .bold)).foregroundStyle(Self.color(mark)).frame(width: 12)
-                            Text(String(line.dropFirst()).trimmingCharacters(in: .whitespaces))
-                                .font(Theme.ui(11.5))
-                                .foregroundStyle(mark == "✓" ? Theme.textTertiary : Theme.textSecondary)
+        let (title, steps) = Self.parse(text, threadTitle: threadTitle)
+        let done = steps.filter { $0.state == .done }.count
+        let allDone = !steps.isEmpty && done == steps.count
+        let expanded = expandedOverride ?? !allDone
+        let current = steps.first { $0.state == .active } ?? steps.first { $0.state == .pending }
+
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeOut(duration: 0.18)) { expandedOverride = !expanded }
+            } label: {
+                HStack(spacing: 9) {
+                    ChecklistRing(fraction: steps.isEmpty ? 0 : Double(done) / Double(steps.count), complete: allDone)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title ?? "Progress")
+                            .font(Theme.ui(12, .semibold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .lineLimit(1)
+                        if !expanded {
+                            Text(allDone ? "All steps done" : (current?.text ?? ""))
+                                .font(Theme.ui(11))
+                                .foregroundStyle(Theme.textTertiary)
+                                .lineLimit(1)
+                                .transition(.opacity)
                         }
                     }
+                    Spacer(minLength: 8)
+                    Text("\(done) of \(steps.count)")
+                        .font(Theme.ui(11, .medium).monospacedDigit())
+                        .foregroundStyle(allDone ? Theme.clean : Theme.textTertiary)
+                    Image(systemName: "chevron.down")
+                        .font(Theme.ui(9.5, .semibold))
+                        .foregroundStyle(Theme.textTertiary)
+                        .rotationEffect(.degrees(expanded ? 0 : -90))
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+            .help(expanded ? "Hide steps" : "Show steps")
+
+            if expanded && !steps.isEmpty {
+                Divider().overlay(Theme.hairline)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        ChecklistRow(step: step,
+                                     railAbove: index > 0,
+                                     railBelow: index < steps.count - 1,
+                                     railDoneBelow: index < steps.count - 1 && steps[index + 1].state != .pending)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(hovering && !expanded ? Theme.fillSubtle : Color.clear))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 0.5))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .onHover { hovering = $0 }
+        // A new checklist (or a finished one) goes back to its default.
+        .onChange(of: allDone) { _, _ in expandedOverride = nil }
+    }
+
+    /// Splits the agent's text into an optional title and its steps. Lines
+    /// without a mark are a title when first, otherwise pending steps.
+    static func parse(_ text: String, threadTitle: String?) -> (title: String?, steps: [Step]) {
+        var title: String?
+        var steps: [Step] = []
+        for (index, line) in lines(text, threadTitle: threadTitle).enumerated() {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let mark = trimmed.first.map(String.init) ?? ""
+            let rest = String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces)
+            switch mark {
+            case "✓", "✔": steps.append(Step(state: .done, text: rest))
+            case "✱", "✳", "◐": steps.append(Step(state: .active, text: rest))
+            case "○", "◯": steps.append(Step(state: .pending, text: rest))
+            default:
+                if index == 0 { title = trimmed } else { steps.append(Step(state: .pending, text: trimmed)) }
+            }
+        }
+        return (title, steps)
     }
 
     static func lines(_ text: String, threadTitle: String?) -> [String] {
@@ -797,12 +877,102 @@ struct ChecklistView: View {
         }
         return lines
     }
+}
 
-    static func color(_ mark: String) -> Color {
-        switch mark {
-        case "✓": return Theme.clean
-        case "✱": return Theme.busy
-        default: return Theme.textTertiary
+/// How far a checklist has got, as a small ring that fills and turns into a
+/// check once every step is done.
+private struct ChecklistRing: View {
+    var fraction: Double
+    var complete: Bool
+
+    var body: some View {
+        let size = Theme.scaled(16)
+        ZStack {
+            if complete {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(Theme.ui(15))
+                    .foregroundStyle(Theme.clean)
+            } else {
+                Circle().stroke(Theme.fillStrong, lineWidth: 2)
+                Circle()
+                    .trim(from: 0, to: max(fraction, 0.001))
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(.easeOut(duration: 0.25), value: fraction)
+    }
+}
+
+/// One step: its icon on a rail that joins it to the steps around it, and
+/// its text, which wraps under itself rather than under the icon.
+private struct ChecklistRow: View {
+    var step: ChecklistView.Step
+    var railAbove: Bool
+    var railBelow: Bool
+    /// The rail below is drawn solid once the next step has started.
+    var railDoneBelow: Bool
+
+    var body: some View {
+        let icon = Theme.scaled(14)
+        HStack(alignment: .top, spacing: 9) {
+            VStack(spacing: 0) {
+                rail(visible: railAbove, solid: step.state != .pending).frame(height: 4)
+                ChecklistStepIcon(state: step.state).frame(width: icon, height: icon)
+                rail(visible: railBelow, solid: railDoneBelow).frame(maxHeight: .infinity)
+            }
+            .frame(width: icon)
+            Text(step.text)
+                .font(Theme.ui(12, step.state == .active ? .medium : .regular))
+                .foregroundStyle(textColor)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 3)
+                .padding(.bottom, railBelow ? 7 : 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var textColor: Color {
+        switch step.state {
+        case .done: return Theme.textTertiary
+        case .active: return Theme.textPrimary
+        case .pending: return Theme.textSecondary
+        }
+    }
+
+    @ViewBuilder private func rail(visible: Bool, solid: Bool) -> some View {
+        Rectangle()
+            .fill(visible ? (solid ? Theme.ended : Theme.fill) : Color.clear)
+            .frame(width: 1.5)
+    }
+}
+
+private struct ChecklistStepIcon: View {
+    var state: ChecklistView.StepState
+    @State private var pulse = false
+
+    var body: some View {
+        switch state {
+        case .done:
+            ZStack {
+                Circle().fill(Theme.clean)
+                Image(systemName: "checkmark")
+                    .font(Theme.ui(7, .heavy))
+                    .foregroundStyle(Theme.onAccent)
+            }
+        case .active:
+            ZStack {
+                Circle().stroke(Theme.accent, lineWidth: 1.5)
+                Circle().fill(Theme.accent).padding(Theme.scaled(3.5))
+                    .opacity(pulse ? 0.45 : 1)
+            }
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
+            }
+        case .pending:
+            Circle().strokeBorder(Theme.textTertiary.opacity(0.6), lineWidth: 1.25)
         }
     }
 }
