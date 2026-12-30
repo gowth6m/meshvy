@@ -8,7 +8,7 @@ No UI, no AppKit, no keychain: the app supplies credentials, folders and CLI run
 
 ## Depends on
 
-- `MeshvyCore`
+- `OpenConvoyCore`
 - `ProcessKit`
 
 ## Files

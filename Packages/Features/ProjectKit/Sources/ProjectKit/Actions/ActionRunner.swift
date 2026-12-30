@@ -231,7 +231,6 @@ public final class ActionRunner: @unchecked Sendable {
         let more = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
         environment["PATH"] = (path + more.filter { !path.contains($0) }).joined(separator: ":")
         environment["OPENCONVOY"] = "1"
-        environment["MESHVY"] = "1"
         // Tests and linters then don't wait for input or start watching;
         // a dev server is left to watch.
         if !longRunning { environment["CI"] = environment["CI"] ?? "1" }

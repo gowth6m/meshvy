@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import MeshvyCore
+@testable import OpenConvoyCore
 
 @Suite("Format")
 struct FormatTests {

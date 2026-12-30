@@ -157,7 +157,7 @@ public enum Theme {
 public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     case system, light, dark
 
-    public static let defaultsKey = "meshvy.theme"
+    public static let defaultsKey = "openconvoy.theme"
 
     public var id: String { rawValue }
 

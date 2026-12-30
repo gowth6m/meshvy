@@ -386,8 +386,7 @@ public struct GrokBuildRuntime: CLIRuntime {
         try Data(updated.utf8).write(to: URL(fileURLWithPath: path))
     }
 
-    /// `existing` with its `[mcp_servers.openconvoy]` table (or the old
-    /// `[mcp_servers.meshvy]` one) replaced by `server`,
+    /// `existing` with its `[mcp_servers.openconvoy]` table replaced by `server`,
     /// or the table added at the end. Everything else is kept as written.
     static func config(_ existing: String, server: JSONValue) -> String {
         let header = "[mcp_servers.openconvoy]"
@@ -395,8 +394,7 @@ public struct GrokBuildRuntime: CLIRuntime {
         var inside = false
         for line in existing.components(separatedBy: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            // The table from before the rename goes too.
-            if trimmed.hasPrefix("[") { inside = trimmed == header || trimmed == "[mcp_servers.meshvy]" }
+            if trimmed.hasPrefix("[") { inside = trimmed == header }
             if !inside { kept.append(line) }
         }
         while kept.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { kept.removeLast() }

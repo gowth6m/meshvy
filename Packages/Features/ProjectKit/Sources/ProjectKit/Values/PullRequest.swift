@@ -1,5 +1,5 @@
 import Foundation
-import MeshvyCore
+import OpenConvoyCore
 
 /// A pull request a thread opened for its branch, as OpenConvoy last saw it.
 public struct PullRequest: Codable, Hashable, Sendable, Identifiable {

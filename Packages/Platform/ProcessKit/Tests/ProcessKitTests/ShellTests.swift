@@ -34,7 +34,7 @@ struct ShellTests {
         // Compared after resolving both sides: /var is a symlink to /private/var,
         // so `pwd` reports a different spelling of the same directory.
         let directory = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("meshvy-cwd-\(UUID().uuidString)")
+            .appendingPathComponent("openconvoy-cwd-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 

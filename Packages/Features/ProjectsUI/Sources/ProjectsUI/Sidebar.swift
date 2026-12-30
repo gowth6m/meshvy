@@ -25,7 +25,7 @@ struct Sidebar: View {
                 NavRow(icon: "folder", title: "Projects", selected: model.page == .projects) { model.page = .projects }
                 NavRow(icon: "puzzlepiece.extension", title: "Plugins", selected: model.page == .plugins) { model.page = .plugins }
                 NavRow(icon: "gearshape", title: "Settings", shortcut: AppShortcut.settings.label) {
-                    NotificationCenter.default.post(name: .meshvyAppSettings, object: nil)
+                    NotificationCenter.default.post(name: .openconvoyAppSettings, object: nil)
                 }
             }
             .padding(.horizontal, 8)
@@ -144,7 +144,7 @@ struct ProjectMenu: View {
         Button("Open") { model.show(project: project.id) }
         Button("Project Settings…") {
             model.show(project: project.id)
-            NotificationCenter.default.post(name: .meshvyProjectSettings, object: nil)
+            NotificationCenter.default.post(name: .openconvoyProjectSettings, object: nil)
         }
         Divider()
         Button(project.isArchived ? "Restore Project" : "Archive Project") {

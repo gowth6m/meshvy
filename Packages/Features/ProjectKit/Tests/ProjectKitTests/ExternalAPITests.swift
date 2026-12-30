@@ -120,7 +120,7 @@ struct ExternalAPITests {
     @Test("over the socket: a call reaches the app, and a closed app says how to turn it on")
     func socket() async throws {
         let app = engine("P")
-        let path = "/tmp/meshvy-test-\(UUID().uuidString.prefix(8)).sock"
+        let path = "/tmp/openconvoy-test-\(UUID().uuidString.prefix(8)).sock"
         let server = try ExternalAPI.startServer(at: path, api: ExternalAPI { [app] in [app] })
         defer { server.stop() }
 

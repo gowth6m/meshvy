@@ -74,7 +74,7 @@ extension LLMRequest {
 }
 
 func temporaryFolder() -> String {
-    let path = NSTemporaryDirectory() + "meshvy-tests-" + UUID().uuidString
+    let path = NSTemporaryDirectory() + "openconvoy-tests-" + UUID().uuidString
     try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
     return path
 }

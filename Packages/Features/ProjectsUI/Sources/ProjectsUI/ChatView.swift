@@ -10,8 +10,8 @@ struct ChatView: View {
     var conversationID: String
     var placeholder: String
 
-    /// `-meshvy.snapshotDraft "/"` starts the box with text, for snapshots.
-    @State private var draft = UserDefaults.standard.string(forKey: "meshvy.snapshotDraft") ?? ""
+    /// `-openconvoy.snapshotDraft "/"` starts the box with text, for snapshots.
+    @State private var draft = UserDefaults.standard.string(forKey: "openconvoy.snapshotDraft") ?? ""
     @State private var attachments: [String] = []
     /// Whether the end of the chat is on screen. New messages only pull the
     /// chat down when it is; otherwise they wait behind a pill.
@@ -570,8 +570,8 @@ private struct TurnLogRow: View {
     var message: ChatMessage
     /// Opens the diff of what this turn changed.
     var openChanges: () -> Void = {}
-    /// Folded at first. `-meshvy.expandTurnLogs YES` opens them, for snapshots.
-    @State private var expanded = UserDefaults.standard.bool(forKey: "meshvy.expandTurnLogs")
+    /// Folded at first. `-openconvoy.expandTurnLogs YES` opens them, for snapshots.
+    @State private var expanded = UserDefaults.standard.bool(forKey: "openconvoy.expandTurnLogs")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -647,7 +647,7 @@ private struct TurnLogRow: View {
 /// the new model was given folded under it once its first turn has run.
 private struct ModelSwitchRow: View {
     var message: ChatMessage
-    @State private var expanded = UserDefaults.standard.bool(forKey: "meshvy.expandTurnLogs")
+    @State private var expanded = UserDefaults.standard.bool(forKey: "openconvoy.expandTurnLogs")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -790,8 +790,8 @@ private struct PersonBubble: View {
         }
         .onHover { hovering = $0 }
         .onAppear {
-            // `-meshvy.editMessage <id>` opens that message for editing, for snapshots.
-            if !queued, UserDefaults.standard.string(forKey: "meshvy.editMessage") == message.id {
+            // `-openconvoy.editMessage <id>` opens that message for editing, for snapshots.
+            if !queued, UserDefaults.standard.string(forKey: "openconvoy.editMessage") == message.id {
                 draft = message.text
                 editing = true
             }

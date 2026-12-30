@@ -67,10 +67,10 @@ struct CheckpointTests {
         let snapshot = try #require(snapshots.first)
         #expect(snapshots.count == 1)
         #expect(snapshot.head == base)
-        #expect(snapshot.ref == "refs/meshvy/checkpoints/t_1/1")
+        #expect(snapshot.ref == "refs/openconvoy/checkpoints/t_1/1")
         // Nothing the person sees changed: no branch, same status.
         #expect(await git(["branch", "--list"], in: repository).contains("checkpoint") == false)
-        #expect(await git(["rev-parse", "refs/meshvy/checkpoints/t_1/1"], in: repository) == snapshot.commit)
+        #expect(await git(["rev-parse", "refs/openconvoy/checkpoints/t_1/1"], in: repository) == snapshot.commit)
         #expect(await git(["status", "--porcelain"], in: worktree).contains("?? untracked.txt"))
 
         // The turn edits, deletes, adds and commits.
@@ -94,7 +94,7 @@ struct CheckpointTests {
         #expect(await git(["rev-parse", "HEAD"], in: worktree) == base)
 
         await service.discard(snapshots)
-        #expect(await git(["for-each-ref", "refs/meshvy"], in: repository).isEmpty)
+        #expect(await git(["for-each-ref", "refs/openconvoy"], in: repository).isEmpty)
     }
 
     @Test("pushed commits stay; only the files go back")

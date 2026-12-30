@@ -20,7 +20,7 @@ enum TerminalLauncher {
 
             """
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("meshvy-signin-\(UUID().uuidString.prefix(8)).command")
+            .appendingPathComponent("openconvoy-signin-\(UUID().uuidString.prefix(8)).command")
         try Data(script.utf8).write(to: url)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
         NSWorkspace.shared.open(url)

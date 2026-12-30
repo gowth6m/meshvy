@@ -1,5 +1,5 @@
 import Foundation
-import MeshvyCore
+import OpenConvoyCore
 
 /// Where a conversation stood just before one of its turns began, so the
 /// person can edit an earlier message and go back to that point: the chat,
@@ -59,7 +59,7 @@ public struct TurnCheckpoint: Codable, Hashable, Sendable {
 public struct FileSnapshot: Codable, Hashable, Sendable {
     /// The repository's folder (the thread's worktree, or one inside it).
     public var repository: String
-    /// `refs/meshvy/checkpoints/<thread>/<turn>`
+    /// `refs/openconvoy/checkpoints/<thread>/<turn>`
     public var ref: String
     /// A commit whose tree is every file that isn't ignored, committed or not.
     public var commit: String

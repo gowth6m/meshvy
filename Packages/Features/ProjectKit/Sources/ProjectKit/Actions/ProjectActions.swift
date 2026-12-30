@@ -49,7 +49,7 @@ public struct ProjectAction: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// A project's `openconvoy.json` (`meshvy.json` before the rename): the commands that set up a new worktree, and
+/// A project's `openconvoy.json`: the commands that set up a new worktree, and
 /// the buttons each thread shows.
 ///
 /// ```json
@@ -66,19 +66,10 @@ public struct ProjectAction: Codable, Hashable, Sendable, Identifiable {
 /// are shorthands for actions of those names, listed first.
 public struct ProjectActions: Hashable, Sendable {
     public static let fileName = "openconvoy.json"
-    /// The name from before the app was called OpenConvoy, still read when a
-    /// folder has no openconvoy.json.
-    public static let legacyFileName = "meshvy.json"
 
-    /// The folder's actions file: openconvoy.json, or a meshvy.json left from
-    /// before the rename. openconvoy.json when it has neither, for a new one.
+    /// Where a folder's actions file is.
     public static func path(in folder: String) -> String {
-        let current = (folder as NSString).appendingPathComponent(fileName)
-        let legacy = (folder as NSString).appendingPathComponent(legacyFileName)
-        if !FileManager.default.fileExists(atPath: current), FileManager.default.fileExists(atPath: legacy) {
-            return legacy
-        }
-        return current
+        (folder as NSString).appendingPathComponent(fileName)
     }
 
     public var setup: [String]

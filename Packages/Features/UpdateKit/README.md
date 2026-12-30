@@ -6,7 +6,7 @@
 
 ## Depends on
 
-- `MeshvyCore`
+- `OpenConvoyCore`
 - `ProcessKit`
 
 ## Files

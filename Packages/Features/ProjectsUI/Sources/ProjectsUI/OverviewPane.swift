@@ -447,7 +447,7 @@ private struct UsageFooter: View {
     var body: some View {
         let usage = project.usage
         Button {
-            NotificationCenter.default.post(name: .meshvyProjectSettings, object: ProjectSettingsTab.usage.rawValue)
+            NotificationCenter.default.post(name: .openconvoyProjectSettings, object: ProjectSettingsTab.usage.rawValue)
         } label: {
             HStack {
                 Image(systemName: "gauge.with.dots.needle.33percent")
@@ -566,7 +566,7 @@ struct ThreadView: View {
                     ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .meshvyToggleTerminal)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .openconvoyToggleTerminal)) { _ in
                 withAnimation(.easeOut(duration: 0.16)) { ThreadTerminals.shared.toggle(project: project.id, thread: threadID) }
             }
         }

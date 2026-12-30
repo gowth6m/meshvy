@@ -81,7 +81,7 @@ public enum Plugins {
         if let data = FileManager.default.contents(atPath: codex) {
             found += tomlServers(String(decoding: data, as: UTF8.self), runtime: .codex, source: "~/.codex/config.toml")
         }
-        return found.filter { $0.name != "openconvoy" && $0.name != "meshvy" }.sorted { ($0.runtime.rawValue, $0.name) < ($1.runtime.rawValue, $1.name) }
+        return found.filter { $0.name != "openconvoy" }.sorted { ($0.runtime.rawValue, $0.name) < ($1.runtime.rawValue, $1.name) }
     }
 
     /// `mcpServers` at the top of `~/.claude.json`: the user-scope servers

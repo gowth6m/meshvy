@@ -27,8 +27,8 @@ struct OtherAppsPage: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 GroupTitle(title: "Connect an app", detail: "Add OpenConvoy as an MCP server in the app. It starts OpenConvoy's own binary, which passes each call to this window, so keep OpenConvoy open.")
-                Snippet(title: "Claude Code", text: "claude mcp add --scope user meshvy -- \(shellCommand)")
-                Snippet(title: "Codex", text: "codex mcp add meshvy -- \(shellCommand)")
+                Snippet(title: "Claude Code", text: "claude mcp add --scope user openconvoy -- \(shellCommand)")
+                Snippet(title: "Codex", text: "codex mcp add openconvoy -- \(shellCommand)")
                 Snippet(title: "Claude Desktop, Cursor and others (JSON)", text: jsonConfig)
             }
 

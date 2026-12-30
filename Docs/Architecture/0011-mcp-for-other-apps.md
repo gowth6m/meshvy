@@ -16,7 +16,7 @@ it is going, without the person opening the window.
 **The same binary, one more mode.** `OpenConvoy mcp --external` is a stdio MCP
 server another app starts. Like the per-project server it holds no state: it
 forwards each `tools/call` over a Unix socket and prints the answer. The
-socket is `/tmp/meshvy-<uid>/app.sock`, beside the per-project ones, in the
+socket is `/tmp/openconvoy-<uid>/app.sock`, beside the per-project ones, in the
 folder only this user can open (0700, socket 0600).
 
 **Five tools, answered against every open project** (`ExternalAPI` in
@@ -35,7 +35,7 @@ tell later.
 
 **Off until the person turns it on.** The app only listens on the socket
 while Settings ▸ Other apps ▸ "Let other apps start threads" is on
-(`meshvy.allowOtherApps`). Threads run with their CLI's permissions
+(`openconvoy.allowOtherApps`). Threads run with their CLI's permissions
 bypassed, so a new way to start one should be a choice. With it off, or the
 app closed, every call answers with how to turn it on.
 
@@ -47,5 +47,5 @@ app closed, every call answers with how to turn it on.
 - No way for another app to answer a decision card or merge a pull request.
   Those stay the person's, in the window. `message_thread` can still say
   anything as the person, which is what connecting the app means.
-- The app must be open. A headless `meshvy serve` (a separate piece of work)
+- The app must be open. A headless `openconvoy serve` (a separate piece of work)
   would answer on the same socket with the same `ExternalAPI`.

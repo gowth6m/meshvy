@@ -7,7 +7,7 @@
 #   ./Scripts/uninstall.sh --force      also remove checkouts with unsaved work
 #   ./Scripts/uninstall.sh --yes        skip the confirmation
 #
-# The careful part is ~/.openconvoy (~/.meshvy before the rename). Those are not ordinary folders: each one is a
+# The careful part is ~/.openconvoy. Those are not ordinary folders: each one is a
 # git worktree registered inside your real repository. Deleting them with rm
 # would leave every source repo pointing at a checkout that no longer exists,
 # so each is handed back with `git worktree remove` and the origin pruned. A
@@ -18,19 +18,10 @@ set -euo pipefail
 APP_SUPPORT="$HOME/Library/Application Support/OpenConvoy"
 ROOT="$HOME/.openconvoy"
 LOGS="$HOME/Library/Logs/OpenConvoy"
-# Before the rename the app was Meshvy. OpenConvoy moves these folders on its
-# first launch and leaves symlinks at the old paths; a copy that never ran as
-# OpenConvoy still has them as real folders.
-LEGACY_APP_SUPPORT="$HOME/Library/Application Support/Meshvy"
-LEGACY_ROOT="$HOME/.meshvy"
-LEGACY_LOGS="$HOME/Library/Logs/Meshvy"
-[ ! -e "$APP_SUPPORT" ] && [ -d "$LEGACY_APP_SUPPORT" ] && [ ! -L "$LEGACY_APP_SUPPORT" ] && APP_SUPPORT="$LEGACY_APP_SUPPORT"
-[ ! -e "$ROOT" ] && [ -d "$LEGACY_ROOT" ] && [ ! -L "$LEGACY_ROOT" ] && ROOT="$LEGACY_ROOT"
-[ ! -e "$LOGS" ] && [ -d "$LEGACY_LOGS" ] && [ ! -L "$LEGACY_LOGS" ] && LOGS="$LEGACY_LOGS"
 WORKSPACES="$APP_SUPPORT/workspaces.json"
-KEYCHAIN_SERVICE="dev.gowtham.meshvy"
+KEYCHAIN_SERVICE="dev.gowtham.openconvoy"
 # Model API keys saved in Settings, one item per provider.
-MODEL_KEYS_SERVICE="Meshvy model keys"
+MODEL_KEYS_SERVICE="OpenConvoy model keys"
 
 DRY=0; FORCE=0; KEEP_WORKTREES=0; ASSUME_YES=0; DEV_BUILD=""
 for arg in "$@"; do
@@ -52,12 +43,11 @@ KEPT=0
 
 # --- 1. Locate the app -------------------------------------------------------
 APP=""
-for candidate in "/Applications/OpenConvoy.app" "$HOME/Applications/OpenConvoy.app" \
-                 "/Applications/Meshvy.app" "$HOME/Applications/Meshvy.app"; do
+for candidate in "/Applications/OpenConvoy.app" "$HOME/Applications/OpenConvoy.app"; do
   [ -d "$candidate" ] && APP="$candidate" && break
 done
 if [ -z "$APP" ]; then
-  FOUND="$(mdfind "kMDItemCFBundleIdentifier == 'dev.gowtham.meshvy'" 2>/dev/null | head -1 || true)"
+  FOUND="$(mdfind "kMDItemCFBundleIdentifier == 'dev.gowtham.openconvoy'" 2>/dev/null | head -1 || true)"
   # Spotlight also finds build output sitting in a checkout. Deleting someone's
   # dist/ from under them is not what "uninstall the app" means.
   if [ -n "$FOUND" ] && git -C "$(dirname "$FOUND")" rev-parse --git-dir >/dev/null 2>&1; then
@@ -83,11 +73,11 @@ if [ "$DRY" = "0" ] && [ "$ASSUME_YES" = "0" ]; then
 fi
 
 # --- 3. Stop anything running ------------------------------------------------
-if pgrep -f "(OpenConvoy|Meshvy)\.app/Contents/MacOS/Meshvy" >/dev/null 2>&1; then
+if pgrep -f "OpenConvoy\.app/Contents/MacOS/OpenConvoy" >/dev/null 2>&1; then
   say "quitting OpenConvoy"
-  run "osascript -e 'quit app id \"dev.gowtham.meshvy\"' >/dev/null 2>&1 || true"
+  run "osascript -e 'quit app id \"dev.gowtham.openconvoy\"' >/dev/null 2>&1 || true"
   for _ in $(seq 1 40); do
-    pgrep -f "(OpenConvoy|Meshvy)\.app/Contents/MacOS/Meshvy" >/dev/null 2>&1 || break
+    pgrep -f "OpenConvoy\.app/Contents/MacOS/OpenConvoy" >/dev/null 2>&1 || break
     sleep 0.25
   done
 fi
@@ -106,7 +96,7 @@ if [ "$KEEP_WORKTREES" = "1" ]; then
 elif [ -f "$WORKSPACES" ] || [ -d "$ROOT/projects" ]; then
   say "returning worktrees to their repositories"
   # origin<TAB>worktree, one per line: the 0.13 workspaces from OpenConvoy's own
-  # record, and each project thread's worktree under ~/.meshvy/projects,
+  # record, and each project thread's worktree under ~/.openconvoy/projects,
   # whose origin its .git file names.
   PAIRS="$(python3 - "$WORKSPACES" "$ROOT/projects" <<'PY'
 import json, os, sys
@@ -208,10 +198,6 @@ if [ -d "$APP_SUPPORT" ]; then
   run "rm -rf '$APP_SUPPORT'"
 fi
 [ -d "$LOGS" ] && run "rm -rf '$LOGS'"
-# The symlinks left at Meshvy's old paths, once what they point at is gone.
-for link in "$LEGACY_APP_SUPPORT" "$LEGACY_ROOT" "$LEGACY_LOGS"; do
-  [ -L "$link" ] && [ ! -e "$link" ] && run "rm -f '$link'"
-done
 
 say "removing the keychain entry"
 run "security delete-generic-password -s '$KEYCHAIN_SERVICE' >/dev/null 2>&1 || true"

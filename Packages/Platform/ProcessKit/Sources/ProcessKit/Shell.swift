@@ -67,7 +67,7 @@ public enum Shell {
         var outData = Data()
         var errData = Data()
         let group = DispatchGroup()
-        let ioQueue = DispatchQueue(label: "meshvy.shell.io", attributes: .concurrent)
+        let ioQueue = DispatchQueue(label: "openconvoy.shell.io", attributes: .concurrent)
         let lock = NSLock()
         for (pipe, isOut) in [(outPipe, true), (errPipe, false)] {
             group.enter()
@@ -132,8 +132,8 @@ extension Shell {
         environment: [String: String]? = nil
     ) async -> Result {
         let directory = FileManager.default.temporaryDirectory
-        let outURL = directory.appendingPathComponent("meshvy-\(UUID().uuidString).out")
-        let errURL = directory.appendingPathComponent("meshvy-\(UUID().uuidString).err")
+        let outURL = directory.appendingPathComponent("openconvoy-\(UUID().uuidString).out")
+        let errURL = directory.appendingPathComponent("openconvoy-\(UUID().uuidString).err")
         _ = FileManager.default.createFile(atPath: outURL.path, contents: nil)
         _ = FileManager.default.createFile(atPath: errURL.path, contents: nil)
         defer {

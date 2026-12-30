@@ -288,7 +288,7 @@ public final class ProjectsModel {
 
     // MARK: Other apps
 
-    static let otherAppsKey = "meshvy.allowOtherApps"
+    static let otherAppsKey = "openconvoy.allowOtherApps"
 
     /// Settings ▸ Other apps: whether apps such as Claude Desktop or Cursor
     /// may list projects and start threads through `OpenConvoy mcp --external`.
@@ -378,9 +378,9 @@ public final class ProjectsModel {
 
     // MARK: Model preferences
 
-    static let hiddenModelsKey = "meshvy.hiddenModels"
-    static let defaultCoordinatorKey = "meshvy.defaultCoordinatorModel"
-    static let defaultThreadKey = "meshvy.defaultThreadModel"
+    static let hiddenModelsKey = "openconvoy.hiddenModels"
+    static let defaultCoordinatorKey = "openconvoy.defaultCoordinatorModel"
+    static let defaultThreadKey = "openconvoy.defaultThreadModel"
 
     /// Models the person hid from the model picker, by spec.
     public private(set) var hiddenModels: Set<String> =

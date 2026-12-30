@@ -238,29 +238,29 @@ struct SearchPalette: View {
         let model = self.model
         var actions: [Item] = [
             Item(id: "a.new", kind: .action, title: "New project", icon: "square.and.pencil", trailing: AppShortcut.newProject.label,
-                 run: post(.meshvyNewProject)),
+                 run: post(.openconvoyNewProject)),
             Item(id: "a.waiting", kind: .action, title: "Next thread waiting on me", icon: "bell.badge", trailing: AppShortcut.nextWaiting.label,
                  run: { model.openNextWaiting() }),
         ]
         if model.selected != nil {
             actions.append(Item(id: "a.projectSettings", kind: .action, title: "Project settings", icon: "slider.horizontal.3",
-                                trailing: AppShortcut.projectSettings.label, run: post(.meshvyProjectSettings)))
+                                trailing: AppShortcut.projectSettings.label, run: post(.openconvoyProjectSettings)))
         }
         let more: [Item] = [
             Item(id: "a.sidebar", kind: .action, title: "Toggle sidebar", icon: "sidebar.left", trailing: AppShortcut.toggleSidebar.label,
-                 run: post(.meshvyToggleSidebar)),
+                 run: post(.openconvoyToggleSidebar)),
             Item(id: "a.panel", kind: .action, title: "Toggle threads panel", icon: "sidebar.right",
-                 trailing: AppShortcut.togglePanel.label, run: post(.meshvyTogglePanel)),
+                 trailing: AppShortcut.togglePanel.label, run: post(.openconvoyTogglePanel)),
             Item(id: "a.shortcuts", kind: .action, title: "Keyboard shortcuts", icon: "keyboard",
-                 trailing: AppShortcut.shortcuts.label, run: post(.meshvyShortcuts)),
+                 trailing: AppShortcut.shortcuts.label, run: post(.openconvoyShortcuts)),
             Item(id: "a.projects", kind: .action, title: "Browse projects", icon: "folder",
                  run: { model.page = .projects }),
             Item(id: "a.plugins", kind: .action, title: "Plugins", icon: "puzzlepiece.extension",
                  run: { model.page = .plugins }),
             Item(id: "a.settings", kind: .action, title: "Settings", icon: "gearshape", trailing: AppShortcut.settings.label,
-                 run: post(.meshvyAppSettings)),
+                 run: post(.openconvoyAppSettings)),
             Item(id: "a.updates", kind: .action, title: "Check for updates", icon: "arrow.down.circle",
-                 run: post(.meshvyCheckForUpdates)),
+                 run: post(.openconvoyCheckForUpdates)),
         ]
         return actions + more
     }

@@ -35,7 +35,7 @@ builds argv, and `--selftest`/`--hooktest` already cover it end to end.
 
 Two leaks to fix first, both found while writing this:
 
-- `MeshvyModels/Workspace.swift` has a `Role.shell` label and a `TerminalNode`
+- `OpenConvoyModels/Workspace.swift` has a `Role.shell` label and a `TerminalNode`
   shaped around "an agent session or a plain shell". That is provider-neutral
   already — good — but `sessionID` is documented in terms of
   `~/.claude/sessions`. The field is fine; the comment would need widening.

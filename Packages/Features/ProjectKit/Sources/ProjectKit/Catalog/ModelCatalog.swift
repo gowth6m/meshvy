@@ -201,8 +201,7 @@ public protocol CredentialSource: Sendable {
 
 /// Keys from the environment: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
 /// `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `XAI_API_KEY`, `OPENROUTER_API_KEY`, and
-/// `OPENCONVOY_LOCAL_URL` for a local server. The `MESHVY_` names from before
-/// the rename are still read.
+/// `OPENCONVOY_LOCAL_URL` for a local server.
 public struct EnvironmentCredentials: CredentialSource {
     public var environment: [String: String]
 
@@ -218,13 +217,13 @@ public struct EnvironmentCredentials: CredentialSource {
         case .google: names = ["GEMINI_API_KEY", "GOOGLE_API_KEY"]
         case .xai: names = ["XAI_API_KEY"]
         case .openrouter: names = ["OPENROUTER_API_KEY"]
-        case .local: names = ["OPENCONVOY_LOCAL_API_KEY", "MESHVY_LOCAL_API_KEY"]
+        case .local: names = ["OPENCONVOY_LOCAL_API_KEY"]
         }
         return names.lazy.compactMap { environment[$0] }.first { !$0.isEmpty }
     }
 
     public var localServerURL: URL {
-        (environment["OPENCONVOY_LOCAL_URL"] ?? environment["MESHVY_LOCAL_URL"]).flatMap(URL.init(string:)) ?? OpenAICompatibleClient.defaultLocalURL
+        environment["OPENCONVOY_LOCAL_URL"].flatMap(URL.init(string:)) ?? OpenAICompatibleClient.defaultLocalURL
     }
 }
 

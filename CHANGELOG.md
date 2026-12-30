@@ -3,22 +3,17 @@
 ## [Unreleased]
 
 - **Meshvy is now OpenConvoy.** The app, its menus, the website and the
-  release downloads use the new name. Nothing to do when you update: your
-  projects, settings, saved keys and sign-ins carry over.
-  - An updated copy at `/Applications/Meshvy.app` renames itself to
-    `OpenConvoy.app` the first time it opens and starts again from there. If
-    you pinned it to the Dock, pin the new one.
-  - `~/Library/Application Support/Meshvy`, `~/.meshvy` (thread worktrees)
-    and `~/Library/Logs/Meshvy` move to `OpenConvoy` / `~/.openconvoy` once,
-    with a symlink left at each old path so nothing saved before breaks.
-  - A project's actions file is now `openconvoy.json`. A `meshvy.json` is
-    still read when there is no `openconvoy.json`, and setup commands get
-    `$OPENCONVOY_REPOSITORY`, `$OPENCONVOY_WORKTREE` and the other variables
-    as well as the old `$MESHVY_` names.
-  - New threads' branches start with `openconvoy/`, and the project tools'
-    MCP server is called `openconvoy`. If you added OpenConvoy to another
-    app (Settings > Other apps), copy the new command from that page: the
-    app's path changed.
+  release downloads use the new name, and so does everything underneath:
+  the bundle id (`dev.gowtham.openconvoy`), the repository
+  (`gowth6m/openconvoy`), the keychain items, `~/Library/Application
+  Support/OpenConvoy`, `~/.openconvoy` for thread worktrees, `openconvoy/`
+  branches, the `openconvoy` MCP server, `openconvoy.json` and the
+  `OPENCONVOY_` variables.
+  - This is a clean break. Meshvy 1.7 and earlier can't update to it: install
+    OpenConvoy fresh, then delete Meshvy.app. Projects, settings and saved
+    keys don't carry over automatically (see the README for moving your
+    projects folder by hand), and a project's `meshvy.json` needs renaming
+    to `openconvoy.json`.
 
 ## [1.7.0] - 2026-12-30
 

@@ -31,7 +31,7 @@ public enum ToolBridge {
 
     /// A short path: a Unix socket path must fit in about 100 bytes.
     public static func socketPath(project: String) -> String {
-        "/tmp/meshvy-\(getuid())/\(project).sock"
+        "/tmp/openconvoy-\(getuid())/\(project).sock"
     }
 
     /// Sends one call and waits for the answer. Blocking: it runs in the
@@ -134,7 +134,7 @@ public final class ToolBridgeServer: @unchecked Sendable {
     private let handler: Handler
     private var listener: Int32 = -1
     private var source: DispatchSourceRead?
-    private let queue = DispatchQueue(label: "meshvy.toolbridge", attributes: .concurrent)
+    private let queue = DispatchQueue(label: "openconvoy.toolbridge", attributes: .concurrent)
 
     public init(path: String, handler: @escaping Handler) {
         self.path = path

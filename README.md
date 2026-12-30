@@ -39,7 +39,7 @@ Both pictures are the app drawing itself on a demo project, in the dark and ligh
 One command, and nothing to sign in to:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gowth6m/meshvy/main/Scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/gowth6m/openconvoy/main/Scripts/install.sh | bash
 ```
 
 It downloads the latest release, checks it against the published SHA-256,
@@ -47,7 +47,7 @@ installs to `/Applications` and clears the quarantine flag. Run it again to
 update, or `PREFIX=~/Applications` to install somewhere else.
 
 Or grab the `.dmg` from
-[Releases](https://github.com/gowth6m/meshvy/releases), open it, and drag
+[Releases](https://github.com/gowth6m/openconvoy/releases), open it, and drag
 OpenConvoy to Applications. Universal — Apple Silicon and Intel. **macOS 14+.**
 
 Then connect at least one account in **OpenConvoy → Settings → Accounts**: sign
@@ -134,7 +134,7 @@ Claude Desktop, Cursor or anything else that speaks MCP; the page shows the
 exact command or JSON to paste. For Claude Code:
 
 ```sh
-claude mcp add --scope user openconvoy -- /Applications/OpenConvoy.app/Contents/MacOS/Meshvy mcp --external
+claude mcp add --scope user openconvoy -- /Applications/OpenConvoy.app/Contents/MacOS/OpenConvoy mcp --external
 ```
 
 That app can then `list_projects`, `start_thread`, `thread_status`,
@@ -143,6 +143,21 @@ ones you start from the Threads panel, with a note saying which app started
 them. It can't answer a thread's question or merge a pull request; those stay
 in the window. OpenConvoy has to be open. See
 [ADR 11](Docs/Architecture/0011-mcp-for-other-apps.md).
+
+## Coming from Meshvy
+
+OpenConvoy was called Meshvy up to 1.7, and Meshvy can't update itself to
+OpenConvoy. Install OpenConvoy as above and delete `Meshvy.app`. To keep
+your projects, quit both apps and move Meshvy's folders across before the
+first launch:
+
+```sh
+mv ~/Library/Application\ Support/Meshvy ~/Library/Application\ Support/OpenConvoy
+mv ~/.meshvy ~/.openconvoy && ln -s ~/.openconvoy ~/.meshvy   # existing worktrees keep their paths
+```
+
+API keys and settings have to be entered again. Rename a project's
+`meshvy.json` to `openconvoy.json`.
 
 ## Coming from 0.13
 
@@ -220,9 +235,9 @@ an unsigned release, and its notes say so.
 ## Layout
 
 ```
-Apps/macOS/Sources/Meshvy   entry point, menus, OpenConvoy mcp, --mcptest and --snapshot
+Apps/macOS/Sources/OpenConvoy   entry point, menus, OpenConvoy mcp, --mcptest and --snapshot
 Packages/
-  Foundation/MeshvyCore     lenient decoding, formatting
+  Foundation/OpenConvoyCore     lenient decoding, formatting
   Platform/ProcessKit       running processes without blocking
   Platform/TerminalKit      a shell on a pseudo-terminal (SwiftTerm), for thread terminals
   DesignSystem              palette, type, the mark, sheet chrome
@@ -306,7 +321,7 @@ and the thread picks them up as your request.
 
 Before and after each turn OpenConvoy writes the thread's working tree into a
 snapshot commit through a scratch index, so your staging and branch are left
-alone. Snapshots are kept under `refs/meshvy/snapshots/` so `git gc` never
+alone. Snapshots are kept under `refs/openconvoy/snapshots/` so `git gc` never
 takes an old turn's diff away.
 
 ## Licence

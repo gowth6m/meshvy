@@ -5,7 +5,7 @@ import Testing
 
 @Suite("CLI runtimes and the tool bridge")
 struct CLITests {
-    let mcp = MCPLaunch(executable: "/Applications/OpenConvoy.app/Contents/MacOS/Meshvy", socket: "/tmp/meshvy-501/p_1.sock")
+    let mcp = MCPLaunch(executable: "/Applications/OpenConvoy.app/Contents/MacOS/OpenConvoy", socket: "/tmp/openconvoy-501/p_1.sock")
 
     func context(session: String? = nil, model: ModelChoice, folder: String? = nil,
                  mode: PermissionMode = .fullAccess) -> TurnContext {
@@ -22,7 +22,7 @@ struct CLITests {
         #expect(arguments.contains("--append-system-prompt"))
         #expect(arguments.suffix(4) == ["--effort", "high", "--resume", "s-1"])
         let config = try #require(arguments.firstIndex(of: "--mcp-config").map { JSONValue.parse(arguments[$0 + 1]) } ?? nil)
-        #expect(config["mcpServers"]?["openconvoy"]?["args"] == ["mcp", "--socket", "/tmp/meshvy-501/p_1.sock", "--conversation", "t_abc", "--role", "thread"])
+        #expect(config["mcpServers"]?["openconvoy"]?["args"] == ["mcp", "--socket", "/tmp/openconvoy-501/p_1.sock", "--conversation", "t_abc", "--role", "thread"])
     }
 
     @Test("Claude Code: reads the session, tool activity, the result and usage")
@@ -49,7 +49,7 @@ struct CLITests {
         let runtime = CodexRuntime(executable: "/bin/codex", mcp: mcp)
         let model = ModelChoice(spec: "codex:gpt-6.2-sol@max")!
         let first = try runtime.arguments(context(model: model))
-        #expect(first.contains(#"mcp_servers.openconvoy.command="/Applications/OpenConvoy.app/Contents/MacOS/Meshvy""#))
+        #expect(first.contains(#"mcp_servers.openconvoy.command="/Applications/OpenConvoy.app/Contents/MacOS/OpenConvoy""#))
         #expect(first.contains(#"model_reasoning_effort="xhigh""#))
         #expect(first.last?.contains("BRIEF") == true)
         #expect(!first.contains("resume"))
@@ -212,7 +212,7 @@ struct CLITests {
             runtimes: ScriptedRuntimes(clients: [:]),
             memory: MemoryStore(folder: folder + "/memory")
         )
-        let path = "/tmp/meshvy-test-\(UUID().uuidString.prefix(8)).sock"
+        let path = "/tmp/openconvoy-test-\(UUID().uuidString.prefix(8)).sock"
         let server = try engine.startBridge(at: path)
         defer { server.stop() }
 

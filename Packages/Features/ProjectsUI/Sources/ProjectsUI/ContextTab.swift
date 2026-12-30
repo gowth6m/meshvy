@@ -84,7 +84,7 @@ private struct ContextSection<Content: View>: View {
                 SectionLabel(title: title, count: count.flatMap { $0 > 0 ? $0 : nil })
                 Spacer()
                 Button("Edit") {
-                    NotificationCenter.default.post(name: .meshvyProjectSettings, object: tab.rawValue)
+                    NotificationCenter.default.post(name: .openconvoyProjectSettings, object: tab.rawValue)
                 }
                 .buttonStyle(.plain)
                 .font(Theme.ui(11.5))
@@ -159,7 +159,7 @@ private struct MemoryRow: View {
 
     var body: some View {
         Button {
-            NotificationCenter.default.post(name: .meshvyProjectSettings, object: ProjectSettingsTab.memory.rawValue)
+            NotificationCenter.default.post(name: .openconvoyProjectSettings, object: ProjectSettingsTab.memory.rawValue)
         } label: {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: entry.name == MemoryStore.index ? "list.bullet.rectangle" : "doc.text")

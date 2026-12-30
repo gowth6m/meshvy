@@ -1,5 +1,5 @@
 import Foundation
-import MeshvyCore
+import OpenConvoyCore
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif

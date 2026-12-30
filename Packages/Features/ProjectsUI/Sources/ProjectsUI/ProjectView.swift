@@ -8,7 +8,7 @@ struct ProjectView: View {
     var project: ProjectHandle
     var openSettings: (ProjectSettingsTab) -> Void
     @Environment(\.titlebarInset) private var titlebarInset
-    @AppStorage("meshvy.threadsWidth") private var threadsWidth: Double = 420
+    @AppStorage("openconvoy.threadsWidth") private var threadsWidth: Double = 420
     /// The width while the divider is dragged; saved when the drag ends.
     @State private var draggedThreadsWidth: CGFloat?
 

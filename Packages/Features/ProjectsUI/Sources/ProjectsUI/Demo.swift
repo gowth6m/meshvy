@@ -171,7 +171,7 @@ public enum Demo {
             checkpoints: [1, 2].map { turn in
                 TurnCheckpoint(turn: turn, at: ago(60 * 26), messageIDs: ["m-coupons-\(turn)"], snapshots: [
                     FileSnapshot(repository: "~/.openconvoy/projects/p-demo/threads/fix-coupon-rounding-x7k2",
-                                 ref: "refs/meshvy/checkpoints/t-coupons/\(turn)", commit: "0000000", head: nil),
+                                 ref: "refs/openconvoy/checkpoints/t-coupons/\(turn)", commit: "0000000", head: nil),
                 ])
             }
         )
@@ -362,9 +362,9 @@ public enum Demo {
     /// Messages shown as waiting for the running turn to end.
     public static let queued: [String: [String: Set<String>]] = ["p-demo": ["t-api": ["m-api-queued"]]]
 
-    // MARK: - meshvy.json
+    // MARK: - openconvoy.json
 
-    /// The demo project's meshvy.json, for Project settings > Environment.
+    /// The demo project's openconvoy.json, for Project settings > Environment.
     public static func actionsFile(for folder: String) -> ProjectActions? {
         switch folder {
         case "~/code/shop-web":

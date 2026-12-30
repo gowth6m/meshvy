@@ -6,7 +6,7 @@ import TerminalKit
 
 extension Notification.Name {
     /// ⌘J: show or hide the open thread's terminal.
-    public static let meshvyToggleTerminal = Notification.Name("meshvy.toggleTerminal")
+    public static let openconvoyToggleTerminal = Notification.Name("openconvoy.toggleTerminal")
 }
 
 /// Every thread's shell, and which threads have their terminal drawer open.
@@ -22,7 +22,7 @@ public final class ThreadTerminals {
     let registry = TerminalRegistry()
     /// Drawers that are open, by `key(project:thread:)`.
     private(set) var open: Set<String> = []
-    /// Set by `-meshvy.snapshotTerminal YES`: a thread whose folder is not on this
+    /// Set by `-openconvoy.snapshotTerminal YES`: a thread whose folder is not on this
     /// Mac (the demo project's) gets a shell in a temporary folder instead.
     public var demo = false
 
@@ -83,7 +83,7 @@ struct ThreadTerminalSplit<Content: View>: View {
     var thread: Conversation
     @ViewBuilder var content: Content
 
-    @AppStorage("meshvy.terminalHeight") private var storedHeight: Double = 260
+    @AppStorage("openconvoy.terminalHeight") private var storedHeight: Double = 260
     private var terminals: ThreadTerminals { .shared }
 
     static var minimum: CGFloat { 110 }
@@ -224,8 +224,6 @@ struct TerminalDrawer: View {
         let session = terminals.registry.start(key, folder: folder, style: style, environment: [
             "OPENCONVOY_PROJECT": project.id,
             "OPENCONVOY_THREAD": thread.id,
-            "MESHVY_PROJECT": project.id,
-            "MESHVY_THREAD": thread.id,
         ])
         if terminals.demo { session.send("git status 2>/dev/null || ls -la\r") }
     }

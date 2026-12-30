@@ -11,8 +11,8 @@ You need macOS 14 or later and the Swift toolchain. **Xcode is optional** —
 the Command Line Tools are enough to build and run:
 
 ```sh
-git clone https://github.com/gowth6m/meshvy.git
-cd meshvy
+git clone https://github.com/gowth6m/openconvoy.git
+cd openconvoy
 swift build              # ~35s cold, a few seconds after that
 swift run OpenConvoy
 ```
@@ -39,7 +39,7 @@ Tools ship swift-testing's framework but not a working runner, so on a
 CLT-only machine the suites compile and then execute nothing — silently, exit
 code 0. `Package.swift` has a comment explaining the search paths involved.
 
-`ProjectKit`, `ProcessKit` and `MeshvyCore` have no AppKit in them, so their
+`ProjectKit`, `ProcessKit` and `OpenConvoyCore` have no AppKit in them, so their
 suites also run on Linux with a Swift 6 toolchain. That is the quickest way to
 test the engine: the model clients, the CLI runtimes' event parsing, the MCP
 bridge and the turn scheduling all run against fakes.
@@ -47,7 +47,7 @@ bridge and the turn scheduling all run against fakes.
 ### Self-tests
 
 ```sh
-BIN=dist/OpenConvoy.app/Contents/MacOS/Meshvy   # or .build/debug/OpenConvoy
+BIN=dist/OpenConvoy.app/Contents/MacOS/OpenConvoy   # or .build/debug/OpenConvoy
 
 $BIN --mcptest                          # OpenConvoy mcp, end to end over the socket
 $BIN --snapshot out.png [--thread ID]   # the window on the demo project
@@ -60,7 +60,7 @@ CI runs both, and attaches the snapshots to the build.
 ```text
 Apps/macOS/                  the app: entry point, menus, OpenConvoy mcp, harnesses
 Packages/
-  Foundation/MeshvyCore/     lenient decoding, formatting
+  Foundation/OpenConvoyCore/     lenient decoding, formatting
   Platform/ProcessKit/       running a subprocess without blocking
   Platform/TerminalKit/      a shell on a pseudo-terminal, through SwiftTerm
   DesignSystem/              palette, type, the mark, sheet chrome
@@ -82,7 +82,7 @@ how to test it. Start there.
 **A module may depend only on lower tiers.**
 
 ```text
-MeshvyCore
+OpenConvoyCore
   └─ ProcessKit · DesignSystem
        └─ UpdateKit · ProjectKit
             └─ ProjectsUI
@@ -103,7 +103,7 @@ python3 Tools/check-architecture.py
 
 SwiftPM already rejects an undeclared dependency and a cycle. What it has no
 opinion about is *direction* — nothing in a manifest stops `ProjectsUI` turning
-up in `MeshvyCore`'s dependencies. That script is the part SwiftPM will not do
+up in `OpenConvoyCore`'s dependencies. That script is the part SwiftPM will not do
 for you. Same-tier edges live in its `ALLOWED_PEERS`, each with a reason; if
 you add one, add the reason.
 

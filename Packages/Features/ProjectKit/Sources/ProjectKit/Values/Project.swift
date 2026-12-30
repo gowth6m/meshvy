@@ -1,5 +1,5 @@
 import Foundation
-import MeshvyCore
+import OpenConvoyCore
 
 /// Standing settings of a project: what every coordinator and thread turn
 /// starts from.

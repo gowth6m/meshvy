@@ -143,7 +143,7 @@ struct DiffTests {
         // The person's staging is as they left it, and nothing was committed.
         #expect(await Self.git(["diff", "--cached", "--name-only"], in: repo) == "staged.txt")
         #expect(await Self.git(["rev-list", "--count", "HEAD"], in: repo) == "1")
-        #expect(await Self.git(["for-each-ref", "--format=%(refname)", "refs/meshvy/snapshots"], in: repo).split(separator: "\n").count == 2)
+        #expect(await Self.git(["for-each-ref", "--format=%(refname)", "refs/openconvoy/snapshots"], in: repo).split(separator: "\n").count == 2)
     }
 
     @Test("the branch shows its commits since main; uncommitted shows the rest")

@@ -53,7 +53,7 @@ struct StashedPrompt: Codable, Hashable, Identifiable {
 @Observable
 final class PromptStash {
     static let shared = PromptStash()
-    static let key = "meshvy.promptStash"
+    static let key = "openconvoy.promptStash"
     static let limit = 30
 
     private(set) var items: [StashedPrompt]

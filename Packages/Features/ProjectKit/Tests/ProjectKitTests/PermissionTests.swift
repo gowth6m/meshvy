@@ -216,7 +216,7 @@ struct PermissionTests {
                     permissionMode: mode)
     }
 
-    let mcp = MCPLaunch(executable: "/Applications/OpenConvoy.app/Contents/MacOS/Meshvy", socket: "/tmp/m.sock")
+    let mcp = MCPLaunch(executable: "/Applications/OpenConvoy.app/Contents/MacOS/OpenConvoy", socket: "/tmp/m.sock")
 
     @Test("each mode maps onto Claude Code's and Codex's own flags")
     func cliFlags() throws {

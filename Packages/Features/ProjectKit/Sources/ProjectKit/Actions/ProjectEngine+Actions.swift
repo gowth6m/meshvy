@@ -108,11 +108,6 @@ extension ProjectEngine {
             "OPENCONVOY_WORKTREE": folder,
         ]
         if let repository = await repository(of: folder) { environment["OPENCONVOY_REPOSITORY"] = repository }
-        // The MESHVY_ names from before the rename, for setup scripts that
-        // still use them.
-        for (key, value) in environment {
-            environment["MESHVY_" + key.dropFirst("OPENCONVOY_".count)] = value
-        }
         return environment
     }
 

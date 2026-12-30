@@ -26,7 +26,7 @@ public struct ExternalAPI: Sendable {
 
     /// The app-wide socket, beside the per-project ones.
     public static func socketPath() -> String {
-        "/tmp/meshvy-\(getuid())/app.sock"
+        "/tmp/openconvoy-\(getuid())/app.sock"
     }
 
     /// What the MCP process puts in `ToolBridge.Request.conversation`: the

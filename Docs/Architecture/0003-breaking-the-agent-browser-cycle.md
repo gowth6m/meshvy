@@ -18,14 +18,14 @@ modules it does not build.
 ## Decision
 
 The four path helpers were never about the agent bridge. `directory(for:)` was
-`workspace.root + "/.meshvy"` — a convention about where OpenConvoy keeps a
+`workspace.root + "/.openconvoy"` — a convention about where OpenConvoy keeps a
 workspace's plumbing, which three subsystems share: the agent bridge writes
 requests, the hook helper writes events, the browser bridge writes its manifest.
 
-They moved onto `Workspace` itself, in `MeshvyModels`:
+They moved onto `Workspace` itself, in `OpenConvoyModels`:
 
 ```swift
-workspace.meshvyDirectory    // <root>/.meshvy
+workspace.openconvoyDirectory    // <root>/.openconvoy
 workspace.requestsDirectory  // .../requests
 workspace.agentsDirectory    // .../agents
 workspace.binDirectory       // .../bin
@@ -38,5 +38,5 @@ an agent's command line advertises the browser's tools.
 
 - The directory layout now has one owner — the type that owns the directory.
 - Both halves of the convention are covered by tests
-  (`MeshvyModelsTests`, `AgentKitTests`), which they were not before.
+  (`OpenConvoyModelsTests`, `AgentKitTests`), which they were not before.
 - A third bridge needing these paths adds no dependency on the first two.

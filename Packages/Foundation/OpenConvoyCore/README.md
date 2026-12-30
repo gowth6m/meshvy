@@ -1,4 +1,4 @@
-# MeshvyCore
+# OpenConvoyCore
 
 **Pure values with no dependencies of their own.**
 
@@ -21,4 +21,4 @@ Nothing — it is the bottom of the graph.
 
 ## Tests
 
-`swift test --filter MeshvyCoreTests`. Runs on Linux too.
+`swift test --filter OpenConvoyCoreTests`. Runs on Linux too.

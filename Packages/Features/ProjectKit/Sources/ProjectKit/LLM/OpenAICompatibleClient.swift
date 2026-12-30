@@ -39,7 +39,7 @@ public struct OpenAICompatibleClient: LLMClient {
         if let apiKey, !apiKey.isEmpty { headers["Authorization"] = "Bearer \(apiKey)" }
         if flavor == .openrouter {
             // OpenRouter shows these on its dashboard; they are optional.
-            headers["HTTP-Referer"] = "https://github.com/gowth6m/meshvy"
+            headers["HTTP-Referer"] = "https://github.com/gowth6m/openconvoy"
             headers["X-Title"] = "OpenConvoy"
         }
         let json = try await transport.postJSON(

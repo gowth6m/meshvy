@@ -7,9 +7,9 @@
 	<key>CFBundleDisplayName</key>
 	<string>OpenConvoy</string>
 	<key>CFBundleExecutable</key>
-	<string>Meshvy</string>
+	<string>OpenConvoy</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.gowtham.meshvy</string>
+	<string>dev.gowtham.openconvoy</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>

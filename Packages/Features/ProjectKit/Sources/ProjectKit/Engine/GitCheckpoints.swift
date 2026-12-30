@@ -25,7 +25,7 @@ public struct NoCheckpoints: CheckpointService {
 ///
 /// Capturing stages the whole working tree (tracked changes and new files,
 /// not ignored ones) into a throwaway index, writes it as a commit on top of
-/// HEAD, and points `refs/meshvy/checkpoints/<conversation>/<turn>` at it.
+/// HEAD, and points `refs/openconvoy/checkpoints/<conversation>/<turn>` at it.
 /// The person's own index, branch and files are never touched, and the ref
 /// is not a branch, so it shows in no branch list and is never pushed.
 ///
@@ -39,7 +39,7 @@ public struct GitCheckpoints: CheckpointService {
     public init() {}
 
     public static func ref(conversation: String, turn: Int) -> String {
-        "refs/meshvy/checkpoints/\(conversation)/\(turn)"
+        "refs/openconvoy/checkpoints/\(conversation)/\(turn)"
     }
 
     public func capture(folder: String, conversation: String, turn: Int) async throws -> [FileSnapshot] {
@@ -137,7 +137,7 @@ public struct GitCheckpoints: CheckpointService {
     /// instead of hashing every file again.
     private static func scratchIndex(for repository: String) async throws -> String {
         let scratch = FileManager.default.temporaryDirectory
-            .appendingPathComponent("meshvy-index-\(UUID().uuidString)").path
+            .appendingPathComponent("openconvoy-index-\(UUID().uuidString)").path
         let path = try await run(["rev-parse", "--path-format=absolute", "--git-path", "index"], in: repository)
         if FileManager.default.fileExists(atPath: path) {
             try FileManager.default.copyItem(atPath: path, toPath: scratch)

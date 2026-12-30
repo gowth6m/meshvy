@@ -3,7 +3,7 @@
 
 SwiftPM already stops a module using anything it has not declared, and it
 already rejects cycles. What it does not know is *direction*: nothing in the
-manifest stops someone adding `ProjectsUI` to MeshvyCore's dependencies, and by
+manifest stops someone adding `ProjectsUI` to OpenConvoyCore's dependencies, and by
 the time that is noticed the Foundation tier has a view in it.
 
 Run from the repository root:
@@ -19,7 +19,7 @@ import sys
 
 # Lower may not depend on higher. Equal rank only where ALLOWED_PEERS says so.
 TIERS = {
-    0: ["MeshvyCore"],
+    0: ["OpenConvoyCore"],
     1: ["ProcessKit", "TerminalKit", "DesignSystem"],
     2: ["UpdateKit", "ProjectKit"],
     3: ["ProjectsUI"],

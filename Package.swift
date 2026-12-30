@@ -65,36 +65,36 @@ let package = Package(
         // MARK: - Foundation
         // Pure values and vocabulary. No platform access, no UI, no state.
 
-        .meshvy("MeshvyCore", tier: "Foundation"),
+        .openconvoy("OpenConvoyCore", tier: "Foundation"),
 
         // MARK: - Platform
         // One subsystem of the machine each. They know nothing about features.
 
-        .meshvy("ProcessKit", tier: "Platform"),
-        .meshvy("TerminalKit", tier: "Platform",
+        .openconvoy("ProcessKit", tier: "Platform"),
+        .openconvoy("TerminalKit", tier: "Platform",
                 deps: [.product(name: "SwiftTerm", package: "SwiftTerm")]),
 
         // MARK: - Design system
         // Shared visual vocabulary: the palette, type, the mark, sheet chrome.
         // Depends on no feature, so a view here previews without the app.
 
-        .meshvy("DesignSystem"),
+        .openconvoy("DesignSystem"),
 
         // MARK: - Capabilities
         // What OpenConvoy can do, with no opinion about how it looks.
 
-        .meshvy("UpdateKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
+        .openconvoy("UpdateKit", tier: "Features", deps: ["OpenConvoyCore", "ProcessKit"]),
 
         // A project: one coordinator and its threads, each on any model. No
         // UI and no AppKit, so the whole engine is tested on Linux too.
         // See Docs/Architecture/0009-projects-on-any-model.md.
-        .meshvy("ProjectKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
+        .openconvoy("ProjectKit", tier: "Features", deps: ["OpenConvoyCore", "ProcessKit"]),
 
         // MARK: - Feature UI
         // The window: projects, the coordinator's chat, the Overview of
         // threads, the model picker, settings.
 
-        .meshvy("ProjectsUI", tier: "Features",
+        .openconvoy("ProjectsUI", tier: "Features",
                 deps: ["ProjectKit", "DesignSystem", "UpdateKit", "TerminalKit"]),
 
         // MARK: - App
@@ -104,16 +104,16 @@ let package = Package(
         .executableTarget(
             name: "OpenConvoy",
             dependencies: ["ProjectsUI", "ProjectKit", "DesignSystem", "UpdateKit"],
-            path: "Apps/macOS/Sources/Meshvy",
+            path: "Apps/macOS/Sources/OpenConvoy",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
 
         // MARK: - Tests
         // One suite per module that has something worth asserting.
 
-        .meshvyTests("MeshvyCore", tier: "Foundation"),
-        .meshvyTests("ProcessKit", tier: "Platform"),
-        .meshvyTests("ProjectKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
+        .openconvoyTests("OpenConvoyCore", tier: "Foundation"),
+        .openconvoyTests("ProcessKit", tier: "Platform"),
+        .openconvoyTests("ProjectKit", tier: "Features", deps: ["OpenConvoyCore", "ProcessKit"]),
     ]
 )
 
@@ -126,7 +126,7 @@ let package = Package(
 
 extension Target {
     /// A library module at `Packages/[<tier>/]<name>/Sources/<name>`.
-    static func meshvy(
+    static func openconvoy(
         _ name: String,
         tier: String? = nil,
         deps: [Target.Dependency] = []
@@ -140,7 +140,7 @@ extension Target {
     }
 
     /// The matching suite at `Packages/[<tier>/]<name>/Tests/<name>Tests`.
-    static func meshvyTests(
+    static func openconvoyTests(
         _ name: String,
         tier: String? = nil,
         deps: [Target.Dependency] = []

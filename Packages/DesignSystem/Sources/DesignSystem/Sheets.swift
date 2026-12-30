@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Which modal flow is open. One enum keeps the presentation logic in `RootView`
 /// to a single `.sheet`.
-public enum MeshvySheet: Identifiable {
+public enum OpenConvoySheet: Identifiable {
     case newWorkspace
     case addRepos
     case update

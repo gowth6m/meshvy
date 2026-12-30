@@ -98,13 +98,13 @@ xcrun notarytool history --key AuthKey_XXX.p8 --key-id XXX --issuer <uuid>
 
 ```sh
 cd ~/.openconvoy-signing
-base64 -i devid.p12 | gh secret set MACOS_CERTIFICATE --repo gowth6m/meshvy
-gh secret set MACOS_CERTIFICATE_PASSWORD --repo gowth6m/meshvy < p12-password.txt
-base64 -i AuthKey_XXX.p8 | gh secret set NOTARY_KEY --repo gowth6m/meshvy
-printf 'XXX' | gh secret set NOTARY_KEY_ID --repo gowth6m/meshvy
-printf '<uuid>' | gh secret set NOTARY_ISSUER --repo gowth6m/meshvy
+base64 -i devid.p12 | gh secret set MACOS_CERTIFICATE --repo gowth6m/openconvoy
+gh secret set MACOS_CERTIFICATE_PASSWORD --repo gowth6m/openconvoy < p12-password.txt
+base64 -i AuthKey_XXX.p8 | gh secret set NOTARY_KEY --repo gowth6m/openconvoy
+printf 'XXX' | gh secret set NOTARY_KEY_ID --repo gowth6m/openconvoy
+printf '<uuid>' | gh secret set NOTARY_ISSUER --repo gowth6m/openconvoy
 printf 'Developer ID Application: <name> (<team id>)' \
-  | gh secret set MACOS_SIGN_IDENTITY --repo gowth6m/meshvy
+  | gh secret set MACOS_SIGN_IDENTITY --repo gowth6m/openconvoy
 ```
 
 ## Trying it without cutting a release

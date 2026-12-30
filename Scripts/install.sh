@@ -10,7 +10,7 @@
 # signed in to is used instead.
 set -euo pipefail
 
-REPO="gowth6m/meshvy"
+REPO="gowth6m/openconvoy"
 PREFIX="${PREFIX:-/Applications}"
 APP="$PREFIX/OpenConvoy.app"
 WANTED="${1:-}"
@@ -65,14 +65,14 @@ STAGED="$(find "$WORK/app" -maxdepth 1 -name '*.app' | head -1)"
 
 # Refuse to install anything that is not recognisably OpenConvoy.
 ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$STAGED/Contents/Info.plist" 2>/dev/null || true)"
-[ "$ID" = "dev.gowtham.meshvy" ] || die "that is not OpenConvoy."
+[ "$ID" = "dev.gowtham.openconvoy" ] || die "that is not OpenConvoy."
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$STAGED/Contents/Info.plist")"
 
-if pgrep -f "(OpenConvoy|Meshvy)\.app/Contents/MacOS/Meshvy" >/dev/null 2>&1; then
+if pgrep -f "OpenConvoy\.app/Contents/MacOS/OpenConvoy" >/dev/null 2>&1; then
   say "quitting the running copy"
-  osascript -e 'quit app id "dev.gowtham.meshvy"' >/dev/null 2>&1 || true
+  osascript -e 'quit app id "dev.gowtham.openconvoy"' >/dev/null 2>&1 || true
   for _ in $(seq 1 40); do
-    pgrep -f "(OpenConvoy|Meshvy)\.app/Contents/MacOS/Meshvy" >/dev/null 2>&1 || break
+    pgrep -f "OpenConvoy\.app/Contents/MacOS/OpenConvoy" >/dev/null 2>&1 || break
     sleep 0.25
   done
 fi
@@ -80,21 +80,15 @@ fi
 mkdir -p "$PREFIX"
 if [ -d "$APP" ]; then
   say "replacing $APP"
-  rm -rf "$APP.meshvy-previous"
-  mv "$APP" "$APP.meshvy-previous"
+  rm -rf "$APP.openconvoy-previous"
+  mv "$APP" "$APP.openconvoy-previous"
 fi
 if ! mv "$STAGED" "$APP"; then
-  [ -d "$APP.meshvy-previous" ] && mv "$APP.meshvy-previous" "$APP"
+  [ -d "$APP.openconvoy-previous" ] && mv "$APP.openconvoy-previous" "$APP"
   die "could not write to $PREFIX. Try: PREFIX=~/Applications $0"
 fi
-rm -rf "$APP.meshvy-previous"
+rm -rf "$APP.openconvoy-previous"
 
-# Before the rename the app was Meshvy.app. Leave one copy, not two.
-LEGACY="$PREFIX/Meshvy.app"
-if [ -d "$LEGACY" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$LEGACY/Contents/Info.plist" 2>/dev/null || true)" = "dev.gowtham.meshvy" ]; then
-  say "removing the old Meshvy.app"
-  rm -rf "$LEGACY"
-fi
 
 # Releases are notarised, so this is belt and braces — but it costs nothing and
 # covers anyone installing an older build, which was not.

@@ -5,7 +5,7 @@
 Please report privately rather than opening an issue.
 
 Use [GitHub private vulnerability
-reporting](https://github.com/gowth6m/meshvy/security/advisories/new) on this
+reporting](https://github.com/gowth6m/openconvoy/security/advisories/new) on this
 repository — a draft advisory there reaches the maintainer and stays invisible
 until it is published.
 
@@ -36,14 +36,14 @@ was asked to read, or an issue someone filed. Prompt injection is a real path
 into this app. So:
 
 - An agent is confined to the worktrees of its workspace, under `~/.openconvoy/`,
-  and the per-workspace plumbing in `<workspace>/.meshvy/`. Anything that lets
+  and the per-workspace plumbing in `<workspace>/.openconvoy/`. Anything that lets
   an agent reach outside that — write to another workspace, to the app bundle,
   or to your real checkout rather than its worktree — **is a vulnerability.**
-- OpenConvoy pre-approves `Bash(meshvy:*)` and the `browser_*` MCP tools. Anything
-  that widens that in practice — a `meshvy` subcommand that runs arbitrary
+- OpenConvoy pre-approves `Bash(openconvoy:*)` and the `browser_*` MCP tools. Anything
+  that widens that in practice — a `openconvoy` subcommand that runs arbitrary
   argv, an MCP tool that reads a path it was not given — **is a
   vulnerability.**
-- The delegation protocol is files on disk (`<workspace>/.meshvy/requests/`),
+- The delegation protocol is files on disk (`<workspace>/.openconvoy/requests/`),
   read by the app and acted on. A malformed or hostile request file that makes
   OpenConvoy start a process outside the workspace, or crash in a way that is
   exploitable, **is a vulnerability.**
@@ -58,7 +58,7 @@ state belonging to another node, **is a vulnerability.**
 - OpenConvoy does not ask for, store, or transmit your Anthropic credentials. It
   shells out to the `claude` CLI, which handles its own auth.
 - An optional Anthropic API key, used only to list available models, is stored
-  in the **macOS Keychain** (service `dev.gowtham.meshvy`,
+  in the **macOS Keychain** (service `dev.gowtham.openconvoy`,
   `kSecAttrAccessibleAfterFirstUnlock`). It is never written to the layout
   file, the board file, or a log. A path that leaks it — into a transcript, an
   agent's environment, a crash report — **is a vulnerability.**
