@@ -951,7 +951,6 @@ private struct ChecklistRow: View {
 
 private struct ChecklistStepIcon: View {
     var state: ChecklistView.StepState
-    @State private var pulse = false
 
     var body: some View {
         switch state {
@@ -965,11 +964,9 @@ private struct ChecklistStepIcon: View {
         case .active:
             ZStack {
                 Circle().stroke(Theme.accent, lineWidth: 1.5)
+                // Still, not pulsing: a repeating animation keeps the app
+                // drawing while idle.
                 Circle().fill(Theme.accent).padding(Theme.scaled(3.5))
-                    .opacity(pulse ? 0.45 : 1)
-            }
-            .onAppear {
-                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
             }
         case .pending:
             Circle().strokeBorder(Theme.textTertiary.opacity(0.6), lineWidth: 1.25)
