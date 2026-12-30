@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **New logo and accent colour.** The icon is now an O linked with a C, the O
+  trailing off into a convoy of dots. Cobalt (`#5B7CFA`, `#3D5FE0` in light
+  mode) replaces Claude's clay as the accent across the app; clay stays only
+  on Anthropic's model badge.
 - **Meshvy is now OpenConvoy.** The app, its menus, the website and the
   release downloads use the new name, and so does everything underneath:
   the bundle id (`dev.gowtham.openconvoy`), the repository

@@ -4,7 +4,8 @@ import SwiftUI
 /// Single source of truth for the look, in a dark and a light variant.
 ///
 /// The palette follows Claude's own apps: warm off-white paper and near-black
-/// ink in light, a warm charcoal in dark, and Claude's clay as the one accent.
+/// ink in light, a warm charcoal in dark, and OpenConvoy's cobalt as the one
+/// accent.
 /// Low-chroma greys with a little warmth are easier on the eyes over a long
 /// session than the saturated blue-black the app used to draw.
 ///
@@ -42,7 +43,12 @@ public enum Theme {
         public static let darkLineStrong: UInt32 = 0x4D4B47
         public static let darkFill: UInt32 = 0xF5F4EF
 
-        /// Claude's clay: the accent in both.
+        /// OpenConvoy's cobalt: the accent in both. The deep one is for light
+        /// backgrounds, where it keeps white text on it readable.
+        public static let cobalt: UInt32 = 0x5B7CFA
+        public static let cobaltDeep: UInt32 = 0x3D5FE0
+
+        /// Claude's clay, kept only for Anthropic's lab badge.
         public static let clay: UInt32 = 0xD97757
         public static let clayDeep: UInt32 = 0xC6613F
 
@@ -97,7 +103,7 @@ public enum Theme {
     public static let textTertiary = dynamic(light: P.lightText3, dark: P.darkText3)
 
     // MARK: Accent and signals
-    public static let accent = dynamic(light: P.clayDeep, dark: P.clay)
+    public static let accent = dynamic(light: P.cobaltDeep, dark: P.cobalt)
     /// Text and icons drawn on the accent.
     public static let onAccent = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF)
     public static let busy = dynamic(light: P.amberDeep, dark: P.amber)

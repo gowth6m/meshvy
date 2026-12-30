@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="440" height="400" viewBox="2 4 44 40">
-  <path d="M8 38V10L24 28L40 10V38M8 38L24 28" stroke="#1F1E1D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <circle cx="8" cy="10" r="3.4" fill="#1F1E1D"/>
-  <circle cx="40" cy="10" r="3.4" fill="#1F1E1D"/>
-  <circle cx="8" cy="38" r="3.4" fill="#1F1E1D"/>
-  <circle cx="40" cy="38" r="3.4" fill="#1F1E1D"/>
-  <circle cx="24" cy="28" r="4.2" fill="#1F1E1D"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="608" height="408" viewBox="7.8 13.8 30.4 20.4"><mask id="oc-weave-2" maskUnits="userSpaceOnUse" x="-10" y="-10" width="70" height="70"><rect x="-10" y="-10" width="70" height="70" fill="#fff"/><path d="M20.907 16.013A8.5 8.5 0 0 1 24.963 19.125" stroke="#000" stroke-width="5.8" stroke-linecap="round" fill="none"/></mask><path d="M11.99 30.01A8.5 8.5 0 1 1 22.996 30.877" stroke="#1F1E1D" stroke-width="3.4" stroke-linecap="round" fill="none"/><circle cx="15.038" cy="31.967" r="1.35" fill="#1F1E1D"/><circle cx="17.974" cy="32.5" r="1.05" fill="#1F1E1D"/><circle cx="20.391" cy="32.157" r="0.8" fill="#1F1E1D"/><path d="M33.464 30.511A8.5 8.5 0 1 1 33.464 17.489" stroke="#1F1E1D" stroke-width="3.4" stroke-linecap="round" fill="none" mask="url(#oc-weave-2)"/></svg>

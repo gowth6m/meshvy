@@ -370,12 +370,12 @@ enum TerminalPalette {
         if dark {
             let base: [UInt32] = [0x2B2A28, P.rose, P.sage, P.amber, P.sky, P.lilac, 0x7FB8B0, P.darkText2]
             let bright: [UInt32] = [P.darkText3] + base[1...6].map { mix($0, P.darkText, 0.25) } + [P.darkText]
-            return TerminalStyle(background: P.darkChrome, foreground: P.darkText, caret: P.clay,
+            return TerminalStyle(background: P.darkChrome, foreground: P.darkText, caret: P.cobalt,
                                  selection: P.darkLineStrong, ansi: base + bright, fontSize: fontSize)
         }
         let base: [UInt32] = [P.lightText, P.roseDeep, P.sageDeep, P.amberDeep, P.skyDeep, P.lilacDeep, 0x3E7F77, P.lightText3]
         let bright: [UInt32] = [P.lightText2] + base[1...6].map { mix($0, 0x000000, 0.18) } + [P.lightLineStrong]
-        return TerminalStyle(background: P.lightCanvas, foreground: P.lightText, caret: P.clayDeep,
+        return TerminalStyle(background: P.lightCanvas, foreground: P.lightText, caret: P.cobaltDeep,
                              selection: P.lightLine, ansi: base + bright, fontSize: fontSize)
     }
 
