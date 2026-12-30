@@ -17,7 +17,7 @@ struct PluginsTests {
         #expect(groups.first?.name == "Conversation")
     }
 
-    @Test("Claude Code's user servers are read from ~/.claude.json, Meshvy's own left out")
+    @Test("Claude Code's user servers are read from ~/.claude.json, OpenConvoy's own left out")
     func claudeServers() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("plugins-\(UUID().uuidString)").path
         try FileManager.default.createDirectory(atPath: home + "/.codex", withIntermediateDirectories: true)

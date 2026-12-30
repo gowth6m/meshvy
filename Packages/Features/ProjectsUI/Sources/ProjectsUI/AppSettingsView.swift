@@ -34,7 +34,7 @@ public enum AppSettingsTab: String, SettingsTab, Sendable {
     var startsGroup: Bool { false }
 }
 
-/// Meshvy ▸ Settings: the same dialog as Project settings, with pages for the
+/// OpenConvoy ▸ Settings: the same dialog as Project settings, with pages for the
 /// theme and text size, the accounts for each lab, and the other model
 /// sources and the model list.
 public struct AppSettingsView: View {
@@ -73,7 +73,7 @@ private struct AppearancePage: View {
 
     var body: some View {
         Page {
-            PageHeader(title: "Appearance", subtitle: "How Meshvy looks. Changes apply right away.")
+            PageHeader(title: "Appearance", subtitle: "How OpenConvoy looks. Changes apply right away.")
             SettingRow(title: "Theme", detail: "System follows your Mac's light or dark setting.") {
                 Picker("Theme", selection: $theme) {
                     ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
@@ -108,7 +108,7 @@ private struct ModelsPage: View {
 
     var body: some View {
         Page {
-            PageHeader(title: "Models", subtitle: "Which models new projects start on, other places models come from, and the list Meshvy picks from.")
+            PageHeader(title: "Models", subtitle: "Which models new projects start on, other places models come from, and the list OpenConvoy picks from.")
 
             VStack(alignment: .leading, spacing: 10) {
                 GroupTitle(title: "Defaults for new projects", detail: "New projects start on these. You can still change them in each project's settings.")
@@ -156,7 +156,7 @@ private struct DefaultModelRow: View {
                         .font(Theme.ui(12))
                         .foregroundStyle(Theme.textTertiary)
                         .pointingHandCursor()
-                        .help("Go back to Meshvy's pick: Claude Code when it is installed")
+                        .help("Go back to OpenConvoy's pick: Claude Code when it is installed")
                 }
                 ModelMenu(model: model, current: current) { model.setDefaultModel($0, coordinator: coordinator) }
             }
@@ -164,7 +164,7 @@ private struct DefaultModelRow: View {
     }
 }
 
-/// Every model Meshvy can run, grouped by how it runs, with a switch to
+/// Every model OpenConvoy can run, grouped by how it runs, with a switch to
 /// hide each one from the model picker.
 private struct ModelList: View {
     var model: ProjectsModel
@@ -459,7 +459,7 @@ private struct AccountCard: View {
         }
     }
 
-    // One button at most: Meshvy checks again when it is back in front, so
+    // One button at most: OpenConvoy checks again when it is back in front, so
     // there is no separate Check again.
     @ViewBuilder private var subscriptionActions: some View {
         switch state {
@@ -468,7 +468,7 @@ private struct AccountCard: View {
         case .notInstalled:
             Button("Install \(vendor.runtime.displayName)…") { openURL(vendor.installURL) }
                 .pointingHandCursor()
-                .help("Opens the install guide. Meshvy looks again when you come back.")
+                .help("Opens the install guide. OpenConvoy looks again when you come back.")
         case .signedOut, .unknown:
             Button(vendor.signInLabel) { model.signIn(vendor) }
                 .pointingHandCursor()
@@ -569,7 +569,7 @@ struct KeySheet: View {
     var body: some View {
         SheetFrame(
             title: stored ? "Change your \(provider.displayName) key" : "Add a \(provider.displayName) API key",
-            subtitle: "Kept in your login keychain. Meshvy sends it only to \(provider.displayName)."
+            subtitle: "Kept in your login keychain. OpenConvoy sends it only to \(provider.displayName)."
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 SecureField("Paste a \(provider.displayName) key", text: $draft)

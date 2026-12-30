@@ -56,7 +56,7 @@ public final class TerminalSession: NSObject, LocalProcessTerminalViewDelegate {
 
         var env = Terminal.getEnvironmentVariables(termName: "xterm-256color")
         env.removeAll { $0.hasPrefix("TERM_PROGRAM=") }
-        env.append("TERM_PROGRAM=Meshvy")
+        env.append("TERM_PROGRAM=OpenConvoy")
         for (key, value) in environment { env.append("\(key)=\(value)") }
 
         // A login, interactive shell, so PATH, version managers and the

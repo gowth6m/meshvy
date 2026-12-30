@@ -2,7 +2,7 @@ import Foundation
 import ProcessKit
 
 /// Where `gh` or `glab` stands: installed, and signed in to which accounts.
-/// Meshvy never holds a git host's token; the CLI keeps it.
+/// OpenConvoy never holds a git host's token; the CLI keeps it.
 public enum GitHostStatus {
     public static func locate(_ host: GitHost) -> String? {
         ProcessStream.locate(host.command)

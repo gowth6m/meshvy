@@ -1,6 +1,6 @@
 import Foundation
 
-/// The block structure of a model's reply: what Meshvy draws as paragraphs,
+/// The block structure of a model's reply: what OpenConvoy draws as paragraphs,
 /// headings, lists, quotes, code blocks and tables. Inline styles (bold,
 /// code spans, links) stay in each block's text, for the view to style.
 public enum MarkdownBlock: Hashable, Sendable {

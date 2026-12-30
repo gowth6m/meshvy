@@ -22,4 +22,4 @@ SwiftTerm. Nothing in the package.
 ## Tests
 
 None; it needs a pseudo-terminal and AppKit. The thread terminal drawer in
-`ProjectsUI` is drawn by `Meshvy --snapshot --thread ID -meshvy.snapshotTerminal YES`.
+`ProjectsUI` is drawn by `OpenConvoy --snapshot --thread ID -meshvy.snapshotTerminal YES`.

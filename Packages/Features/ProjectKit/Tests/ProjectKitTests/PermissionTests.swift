@@ -216,7 +216,7 @@ struct PermissionTests {
                     permissionMode: mode)
     }
 
-    let mcp = MCPLaunch(executable: "/Applications/Meshvy.app/Contents/MacOS/Meshvy", socket: "/tmp/m.sock")
+    let mcp = MCPLaunch(executable: "/Applications/OpenConvoy.app/Contents/MacOS/Meshvy", socket: "/tmp/m.sock")
 
     @Test("each mode maps onto Claude Code's and Codex's own flags")
     func cliFlags() throws {
@@ -226,11 +226,11 @@ struct PermissionTests {
         #expect(!full.contains("--permission-prompt-tool"))
         let edits = try claude.arguments(context(.acceptEdits))
         #expect(edits.contains("acceptEdits"))
-        #expect(edits.contains("mcp__meshvy__permission_prompt"))
+        #expect(edits.contains("mcp__openconvoy__permission_prompt"))
         let supervised = try claude.arguments(context(.supervised))
         #expect(supervised[supervised.firstIndex(of: "--permission-mode")! + 1] == "default")
         let config = try #require(JSONValue.parse(edits[edits.firstIndex(of: "--mcp-config")! + 1]))
-        #expect(config["mcpServers"]?["meshvy"]?["timeout"]?.int == MCPServer.approvalTimeout * 1000)
+        #expect(config["mcpServers"]?["openconvoy"]?["timeout"]?.int == MCPServer.approvalTimeout * 1000)
 
         let codex = CodexRuntime(executable: "/bin/codex", mcp: mcp)
         #expect(try codex.arguments(context(.supervised)).contains("read-only"))

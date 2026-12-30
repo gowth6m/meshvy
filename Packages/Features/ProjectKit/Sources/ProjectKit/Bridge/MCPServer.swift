@@ -1,9 +1,9 @@
 import Foundation
 
-/// `meshvy mcp`: a stdio MCP server that offers the project tools to a CLI
+/// `OpenConvoy mcp`: a stdio MCP server that offers the project tools to a CLI
 /// agent and forwards every call to the app over `ToolBridge`.
 ///
-/// `meshvy mcp --external` is the same server for other apps: it offers
+/// `OpenConvoy mcp --external` is the same server for other apps: it offers
 /// `ExternalAPI`'s tools (list projects, start a thread, read its status)
 /// and forwards to the app-wide socket instead of one project's.
 ///
@@ -41,7 +41,7 @@ public struct MCPServer {
     }
 
     /// The tool Claude Code hands its permission prompts to
-    /// (`--permission-prompt-tool`). Meshvy answers it with an approval card.
+    /// (`--permission-prompt-tool`). OpenConvoy answers it with an approval card.
     public static let permissionTool = "permission_prompt"
 
     /// How long, in seconds, a call may wait for the person's approval.
@@ -51,7 +51,7 @@ public struct MCPServer {
     /// is told about.
     static let permissionSpec = ToolSpec(
         name: permissionTool,
-        description: "Meshvy uses this to ask the person before a tool runs. Don't call it yourself.",
+        description: "OpenConvoy uses this to ask the person before a tool runs. Don't call it yourself.",
         inputSchema: Schema.object([
             "tool_name": Schema.string("The tool waiting for approval."),
             "input": Schema.object([:]),
@@ -82,10 +82,10 @@ public struct MCPServer {
         self.init(socket: socket, conversation: conversation, role: role)
     }
 
-    /// The arguments other apps start `Meshvy` with.
+    /// The arguments other apps start `OpenConvoy` with.
     public static let externalArguments = ["mcp", "--external"]
 
-    /// The arguments `meshvy` is started with for this conversation.
+    /// The arguments `OpenConvoy` is started with for this conversation.
     public static func arguments(socket: String, conversation: String, coordinator: Bool, delegate: Bool = false) -> [String] {
         ["mcp", "--socket", socket, "--conversation", conversation, "--role", coordinator ? "coordinator" : delegate ? "delegate" : "thread"]
     }
@@ -111,10 +111,10 @@ public struct MCPServer {
             result = [
                 "protocolVersion": message["params"]?["protocolVersion"] ?? "2025-06-18",
                 "capabilities": ["tools": [:]],
-                "serverInfo": ["name": "meshvy", "version": "1"],
+                "serverInfo": ["name": "openconvoy", "version": "1"],
                 "instructions": external
                     ? .string(ExternalAPI.instructions)
-                    : "Meshvy's project tools: the only way to reach the person, the coordinator and other threads.",
+                    : "OpenConvoy's project tools: the only way to reach the person, the coordinator and other threads.",
             ]
         case "ping":
             result = [:]

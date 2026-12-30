@@ -135,7 +135,7 @@ public struct GitDiffs: DiffService {
         let environment = ["GIT_INDEX_FILE": scratch]
         _ = try await git(["add", "-A", "--", "."], in: directory, environment: environment, timeout: 120)
         let tree = try await git(["write-tree"], in: directory, environment: environment)
-        let commit = try await git(["commit-tree", "--no-gpg-sign", tree, "-m", "Meshvy snapshot"], in: directory)
+        let commit = try await git(["commit-tree", "--no-gpg-sign", tree, "-m", "OpenConvoy snapshot"], in: directory)
         if keep {
             _ = try? await git(["update-ref", "refs/meshvy/snapshots/\(commit)", commit], in: directory)
         }
@@ -169,10 +169,10 @@ public struct GitDiffs: DiffService {
         environment["GIT_PAGER"] = "cat"
         environment["LC_ALL"] = "C"
         // commit-tree needs a name even where the person never set one.
-        environment["GIT_AUTHOR_NAME"] = "Meshvy"
-        environment["GIT_AUTHOR_EMAIL"] = "meshvy@localhost"
-        environment["GIT_COMMITTER_NAME"] = "Meshvy"
-        environment["GIT_COMMITTER_EMAIL"] = "meshvy@localhost"
+        environment["GIT_AUTHOR_NAME"] = "OpenConvoy"
+        environment["GIT_AUTHOR_EMAIL"] = "openconvoy@localhost"
+        environment["GIT_COMMITTER_NAME"] = "OpenConvoy"
+        environment["GIT_COMMITTER_EMAIL"] = "openconvoy@localhost"
         for (key, value) in extra { environment[key] = value }
         let result = await Shell.runAsync(Shell.gitPath, ["-c", "core.quotepath=on"] + arguments,
                                           cwd: directory, timeout: timeout, environment: environment)

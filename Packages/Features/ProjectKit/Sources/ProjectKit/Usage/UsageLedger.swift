@@ -104,7 +104,7 @@ public struct UsageEntry: Codable, Hashable, Sendable {
 
 /// Every project's turns, in one file, so usage and limits can be pooled
 /// across projects per lab and over time. One JSON object per line under
-/// `~/Library/Application Support/Meshvy/Usage/usage.jsonl`.
+/// `~/Library/Application Support/OpenConvoy/Usage/usage.jsonl`.
 public final class UsageLedger: @unchecked Sendable {
     public let url: URL
     private let lock = NSLock()
@@ -116,7 +116,7 @@ public final class UsageLedger: @unchecked Sendable {
         self.url = url
     }
 
-    /// `~/Library/Application Support/Meshvy/Usage/usage.jsonl`, beside the
+    /// `~/Library/Application Support/OpenConvoy/Usage/usage.jsonl`, beside the
     /// Projects folder rather than in it, which holds only projects. Every
     /// caller gets the same ledger for a file, so appends never interleave.
     public static func beside(_ library: ProjectLibrary) -> UsageLedger {

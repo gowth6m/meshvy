@@ -9,7 +9,7 @@ Until 1.5.0 every thread ran with permissions bypassed: Claude Code with
 Build with `--always-approve`, and API threads could edit and run anything in
 their folder. The only control was a project toggle, "API threads may run
 commands". Other agent apps (T3 Code, Claude Code itself) let the person pick
-how much an agent does on its own. Meshvy already has the pieces for the
+how much an agent does on its own. OpenConvoy already has the pieces for the
 person to answer from anywhere in the window: decision cards and the
 waiting bar.
 
@@ -36,15 +36,15 @@ quitting expires open cards, which then show that they didn't run.
 
 **Where approvals come from, per runtime.**
 
-- API threads: Meshvy's own workspace tools check the mode before running.
+- API threads: OpenConvoy's own workspace tools check the mode before running.
 - Claude Code: `--permission-mode default|acceptEdits` with
-  `--permission-prompt-tool mcp__meshvy__permission_prompt`. Claude Code sends
-  each prompt to the `meshvy mcp` server, which forwards it to the engine like
+  `--permission-prompt-tool mcp__openconvoy__permission_prompt`. Claude Code sends
+  each prompt to the `OpenConvoy mcp` server, which forwards it to the engine like
   any project tool and answers `{"behavior":"allow"|"deny"}`. The MCP server's
   config sets a 24-hour `timeout`, and the bridge waits as long, since the
   person may be away.
 - Codex (`codex exec`), Antigravity and Grok Build have no way to hand a
-  prompt to Meshvy in a headless run. They get their most restrictive mode
+  prompt to OpenConvoy in a headless run. They get their most restrictive mode
   that still allows the mode's free actions: Codex runs read-only under
   Supervised and in its workspace-write sandbox without network under
   Auto-accept edits; Antigravity accepts edits; Grok Build asks nobody and

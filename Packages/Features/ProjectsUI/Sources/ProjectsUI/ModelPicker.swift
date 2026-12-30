@@ -44,7 +44,7 @@ struct ModelMenu: View {
     }
 }
 
-/// Every model Meshvy knows, searchable, grouped by how it runs.
+/// Every model OpenConvoy knows, searchable, grouped by how it runs.
 struct ModelPicker: View {
     var model: ProjectsModel
     var current: ModelChoice?

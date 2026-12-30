@@ -24,7 +24,7 @@ the conversation with `handoffFrom`, the model that had the context. Both
 cases leave a `.modelSwitch` note in the chat. The coordinator goes through
 the same path from `update(settings:)`.
 
-**The handoff is written from Meshvy's own record, at the next turn.** It is
+**The handoff is written from OpenConvoy's own record, at the next turn.** It is
 built when the next turn starts, not at the switch, so it includes a turn
 that was still running on the old model (whose result is then not written
 back into the dropped context). It holds the thread's task (now kept on
@@ -49,7 +49,7 @@ and its `message_coordinator` reaches the parent. The parent can follow up
 with `message_thread`, limited to its own delegates. A thread can have three
 delegates working at once, and delegates can't delegate.
 
-Delegates are asynchronous, like the rest of Meshvy: the parent's turn goes
+Delegates are asynchronous, like the rest of OpenConvoy: the parent's turn goes
 on or ends, and the result arrives as a new turn. A tool call that blocked
 until the sub-task finished would hold a CLI's MCP request open for minutes
 and keep the parent's turn running while nothing happens.

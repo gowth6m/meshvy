@@ -1,6 +1,6 @@
 import Foundation
 
-/// Meshvy's own agent loop: call the model, run the tools it asks for, send
+/// OpenConvoy's own agent loop: call the model, run the tools it asks for, send
 /// the results back, and repeat until it answers without a tool call.
 public struct APIRuntime: AgentRuntime {
     public var client: LLMClient

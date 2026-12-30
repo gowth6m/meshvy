@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Meshvy.app. No Xcode required — SwiftPM compiles the binary and the
+# Builds OpenConvoy.app. No Xcode required — SwiftPM compiles the binary and the
 # bundle is assembled here, then signed.
 #
 # Signing: set MACOS_SIGN_IDENTITY to a "Developer ID Application: ..." identity
@@ -9,7 +9,7 @@ set -euo pipefail
 
 CONFIG="${CONFIG:-release}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP="$ROOT/dist/Meshvy.app"
+APP="$ROOT/dist/OpenConvoy.app"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 
 cd "$ROOT"
@@ -22,16 +22,16 @@ if [ "${UNIVERSAL:-1}" = "1" ]; then
   echo "==> swift build -c $CONFIG (arm64 + x86_64)"
   swift build -c "$CONFIG" --triple arm64-apple-macosx14.0
   swift build -c "$CONFIG" --triple x86_64-apple-macosx14.0
-  BIN="$ROOT/.build/Meshvy-universal"
+  BIN="$ROOT/.build/OpenConvoy-universal"
   lipo -create \
-    "$ROOT/.build/arm64-apple-macosx/$CONFIG/Meshvy" \
-    "$ROOT/.build/x86_64-apple-macosx/$CONFIG/Meshvy" \
+    "$ROOT/.build/arm64-apple-macosx/$CONFIG/OpenConvoy" \
+    "$ROOT/.build/x86_64-apple-macosx/$CONFIG/OpenConvoy" \
     -output "$BIN"
   lipo -archs "$BIN"
 else
   echo "==> swift build -c $CONFIG (native only)"
   swift build -c "$CONFIG"
-  BIN="$(swift build -c "$CONFIG" --show-bin-path)/Meshvy"
+  BIN="$(swift build -c "$CONFIG" --show-bin-path)/OpenConvoy"
 fi
 
 echo "==> assembling $APP ($VERSION)"

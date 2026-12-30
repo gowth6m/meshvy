@@ -126,7 +126,7 @@ public struct NotificationSettings: Codable, Hashable, Sendable {
     public var finished: Bool
     /// The coordinator replies in the project chat.
     public var coordinatorReplies: Bool
-    /// Only while Meshvy is not the frontmost app.
+    /// Only while OpenConvoy is not the frontmost app.
     public var onlyInBackground: Bool
 
     public init(needsYou: Bool = true, ready: Bool = true, finished: Bool = false,
@@ -153,11 +153,11 @@ public struct NotificationSettings: Codable, Hashable, Sendable {
 /// Who wrote a message.
 public struct Author: Codable, Hashable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        /// The person using Meshvy.
+        /// The person using OpenConvoy.
         case person
         case coordinator
         case thread
-        /// Meshvy itself: errors, notices.
+        /// OpenConvoy itself: errors, notices.
         case system
     }
 
@@ -207,10 +207,10 @@ public struct Decision: Codable, Hashable, Sendable {
     public var reason: String?
     /// The option the person picked, once they have.
     public var chosen: Int?
-    /// Set on the card Meshvy itself puts up when a thread asks to merge a
+    /// Set on the card OpenConvoy itself puts up when a thread asks to merge a
     /// pull request: picking the first option merges it.
     public var merge: MergeAsk?
-    /// Set on the card Meshvy puts up when a thread wants a tool its
+    /// Set on the card OpenConvoy puts up when a thread wants a tool its
     /// permission mode doesn't allow. The tool waits for the person's pick.
     public var approval: ToolApproval?
     /// Set on a plan card: the plan a thread asks the person to approve, in

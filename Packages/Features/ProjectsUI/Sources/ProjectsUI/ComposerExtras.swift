@@ -150,7 +150,7 @@ struct StashMenu: View {
 // MARK: - Effort
 
 /// How hard the model thinks, beside the model picker. Shown only for models
-/// Meshvy can pass an effort to.
+/// OpenConvoy can pass an effort to.
 struct EffortMenu: View {
     var current: ModelChoice
     var onSelect: (Effort?) -> Void

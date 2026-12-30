@@ -39,7 +39,7 @@ private func makeWorktree() async -> (repository: String, worktree: String) {
     write("*.log\n", to: repository + "/.gitignore")
     await git(["add", "-A"], in: repository)
     await git(["commit", "-qm", "base"], in: repository)
-    await git(["worktree", "add", "-q", "-b", "meshvy/thread", worktree, "HEAD"], in: repository)
+    await git(["worktree", "add", "-q", "-b", "openconvoy/thread", worktree, "HEAD"], in: repository)
     return (repository, worktree)
 }
 
@@ -108,7 +108,7 @@ struct CheckpointTests {
         let snapshots = try await service.capture(folder: worktree, conversation: "t_2", turn: 1)
         write("two\n", to: worktree + "/a.txt")
         await git(["commit", "-qam", "turn"], in: worktree)
-        await git(["push", "-q", "origin", "meshvy/thread"], in: worktree)
+        await git(["push", "-q", "origin", "openconvoy/thread"], in: worktree)
         let pushed = await git(["rev-parse", "HEAD"], in: worktree)
 
         try await service.restore(snapshots)

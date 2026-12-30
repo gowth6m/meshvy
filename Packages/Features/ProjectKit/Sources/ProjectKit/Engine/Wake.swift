@@ -13,7 +13,7 @@ public struct Wake: Hashable, Sendable {
         case relay
         /// The person answered a decision card this conversation posted.
         case decision
-        /// Something the person did to this thread's pull request in Meshvy,
+        /// Something the person did to this thread's pull request in OpenConvoy,
         /// such as pressing Merge.
         case pullRequest
         /// PR Watch saw something on GitHub: checks failed, a review or a
@@ -28,7 +28,7 @@ public struct Wake: Hashable, Sendable {
         /// who set it up, the person or the coordinator.
         case scheduled
         /// The person moved this conversation to another model, which gets
-        /// Meshvy's summary of what happened before.
+        /// OpenConvoy's summary of what happened before.
         case handoff
         /// The person edited an earlier message, and the conversation (and
         /// maybe its files) went back to just before it.
@@ -91,7 +91,7 @@ public struct Wake: Hashable, Sendable {
             case .project:
                 return "<relay from=\"project\" project=\"\(wake.fromTitle ?? "")\" trust=\"relay\" time=\"\(time)\">\n\(wake.text)\n</relay>"
             case .resume, .rewind:
-                return "<notice from=\"meshvy\" time=\"\(time)\">\n\(wake.text)\n</notice>"
+                return "<notice from=\"openconvoy\" time=\"\(time)\">\n\(wake.text)\n</notice>"
             case .scheduled:
                 // A task the person set up carries their authority; one the
                 // coordinator set up for them is its own words.
@@ -99,7 +99,7 @@ public struct Wake: Hashable, Sendable {
                 let attributes = "title=\"\(wake.fromTitle ?? "")\" set_up_by=\"\(byPerson ? "person" : "coordinator")\" trust=\"\(byPerson ? "principal" : "relay")\""
                 return "<scheduled-task \(attributes) time=\"\(time)\">\n\(wake.text)\n</scheduled-task>"
             case .handoff:
-                return "<handoff from=\"meshvy\" time=\"\(time)\">\n\(wake.text)\n</handoff>"
+                return "<handoff from=\"openconvoy\" time=\"\(time)\">\n\(wake.text)\n</handoff>"
             case .pullRequest:
                 return "<pull-request-event by=\"person\" trust=\"principal\" time=\"\(time)\">\n\(wake.text)\n</pull-request-event>"
             case .github:

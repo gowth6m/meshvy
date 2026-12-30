@@ -1,6 +1,6 @@
 # Signing and notarisation
 
-What makes a release open without the *“Apple could not verify Meshvy is free
+What makes a release open without the *“Apple could not verify OpenConvoy is free
 of malware”* warning, and how to re-do it when something expires.
 
 A build has to clear five bars, and only the last is visible from the Finder:
@@ -11,7 +11,7 @@ secure timestamp, and a notarisation ticket is stapled to the bundle.
 
 ```sh
 ./Scripts/verify-release.sh                        # dist/, after a build
-./Scripts/verify-release.sh /Applications/Meshvy.app
+./Scripts/verify-release.sh /Applications/OpenConvoy.app
 ```
 
 The release workflow runs it too, and takes the Gatekeeper warning in the
@@ -34,7 +34,7 @@ them the release still builds; it is just unsigned, and the notes say so.
 
 ## Where the key material lives
 
-`~/.meshvy-signing/`, mode 700, deliberately outside the repository:
+`~/.openconvoy-signing/`, mode 700, deliberately outside the repository:
 
 | File | |
 |---|---|
@@ -56,7 +56,7 @@ Needs a paid Apple Developer Program membership; a free account cannot issue a
 Developer ID. No Xcode required — the whole thing is doable from the CLI.
 
 ```sh
-mkdir -p ~/.meshvy-signing && chmod 700 ~/.meshvy-signing && cd ~/.meshvy-signing
+mkdir -p ~/.openconvoy-signing && chmod 700 ~/.openconvoy-signing && cd ~/.openconvoy-signing
 openssl req -new -newkey rsa:2048 -nodes -keyout devid.key -out devid.csr \
   -subj "/emailAddress=<apple id>/CN=<your name>/C=GB"
 ```
@@ -97,7 +97,7 @@ xcrun notarytool history --key AuthKey_XXX.p8 --key-id XXX --issuer <uuid>
 ## Loading the secrets
 
 ```sh
-cd ~/.meshvy-signing
+cd ~/.openconvoy-signing
 base64 -i devid.p12 | gh secret set MACOS_CERTIFICATE --repo gowth6m/meshvy
 gh secret set MACOS_CERTIFICATE_PASSWORD --repo gowth6m/meshvy < p12-password.txt
 base64 -i AuthKey_XXX.p8 | gh secret set NOTARY_KEY --repo gowth6m/meshvy
@@ -113,7 +113,7 @@ Everything CI does, locally:
 
 ```sh
 export MACOS_SIGN_IDENTITY="Developer ID Application: <name> (<team id>)"
-export NOTARY_KEY_PATH=~/.meshvy-signing/AuthKey_XXX.p8
+export NOTARY_KEY_PATH=~/.openconvoy-signing/AuthKey_XXX.p8
 export NOTARY_KEY_ID=XXX NOTARY_ISSUER=<uuid>
 UNIVERSAL=0 CONFIG=debug ./Scripts/package-release.sh
 ```

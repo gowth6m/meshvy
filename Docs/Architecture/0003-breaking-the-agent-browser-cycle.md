@@ -18,7 +18,7 @@ modules it does not build.
 ## Decision
 
 The four path helpers were never about the agent bridge. `directory(for:)` was
-`workspace.root + "/.meshvy"` — a convention about where Meshvy keeps a
+`workspace.root + "/.meshvy"` — a convention about where OpenConvoy keeps a
 workspace's plumbing, which three subsystems share: the agent bridge writes
 requests, the hook helper writes events, the browser bridge writes its manifest.
 

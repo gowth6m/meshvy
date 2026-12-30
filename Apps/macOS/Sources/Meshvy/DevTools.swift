@@ -7,17 +7,17 @@ import SwiftUI
 /// Harnesses run against the shipped binary, by CI and `Scripts/make-shots.sh`.
 /// Each prints "<NAME> OK" and exits 0, or says what broke and exits 1.
 ///
-///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
-///     Meshvy --snapshot out.png [--thread ID] [--page projects|plugins]
+///     OpenConvoy --mcptest                        the `OpenConvoy mcp` bridge, end to end
+///     OpenConvoy --snapshot out.png [--thread ID] [--page projects|plugins]
 ///                                [--panel context|expanded|hidden] [--sidebar-closed]
 ///                                [--search QUERY] [-meshvy.snapshotTerminal YES]
 ///                                             the window, on the demo project
-///     Meshvy --snapshot-settings out.png [--tab accounts]
+///     OpenConvoy --snapshot-settings out.png [--tab accounts]
 ///                                             Settings, on the demo accounts, on one page
-///     Meshvy --snapshot-project-settings out.png [--tab usage]
+///     OpenConvoy --snapshot-project-settings out.png [--tab usage]
 ///                                             Project settings for the demo project, on one page
-///     Meshvy --snapshot-new-project out.png   the New project window
-///     Meshvy --snapshot-diff out.png          a thread's diff, with a comment
+///     OpenConvoy --snapshot-new-project out.png   the New project window
+///     OpenConvoy --snapshot-diff out.png          a thread's diff, with a comment
 ///
 /// Add `-meshvy.theme light` or `dark` to pick the theme for one run: an
 /// argument of that form overrides the saved setting without changing it.

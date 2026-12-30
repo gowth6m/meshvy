@@ -93,7 +93,7 @@ keeping the node hosting exactly as it is.
   persistence and should not land inside a change to the board.
 - `swift test` still cannot run on a Command Line Tools machine, so the same
   ground is covered twice: `CanvasGeometryTests` for CI, and
-  `Meshvy --canvastest` for the store, the workspace model and `layout.json`
+  `OpenConvoy --canvastest` for the store, the workspace model and `layout.json`
   as they actually behave.
 - What none of it can show is whether a press still reaches SwiftTerm. That is
   a human at the keyboard, and it stays that way.

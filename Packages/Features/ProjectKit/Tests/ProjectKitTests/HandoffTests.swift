@@ -65,7 +65,7 @@ struct HandoffTests {
         // comes before the person's new message.
         #expect(first.messages.count == 1)
         let input = first.lastWake
-        #expect(input.hasPrefix("<handoff from=\"meshvy\""))
+        #expect(input.hasPrefix("<handoff from=\"openconvoy\""))
         #expect(input.contains("Fix the login bug in the auth module"))
         #expect(input.contains("the expiry check is inverted"))
         #expect(input.contains("Folder"))

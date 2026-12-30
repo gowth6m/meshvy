@@ -95,7 +95,7 @@ public struct GitCheckpoints: CheckpointService {
         let environment = ["GIT_INDEX_FILE": index]
         try await run(["add", "-A"], in: repository, environment: environment, timeout: 120)
         let tree = try await run(["write-tree"], in: repository, environment: environment)
-        var arguments = ["commit-tree", "--no-gpg-sign", tree, "-m", "Meshvy checkpoint \(ref)"]
+        var arguments = ["commit-tree", "--no-gpg-sign", tree, "-m", "OpenConvoy checkpoint \(ref)"]
         if let head { arguments += ["-p", head] }
         let commit = try await run(arguments, in: repository)
         try await run(["update-ref", ref, commit], in: repository)
@@ -174,10 +174,10 @@ public struct GitCheckpoints: CheckpointService {
         environment["LC_ALL"] = "C"
         // A checkpoint commit needs a name even where git has none set up.
         // It never leaves the machine, so a fixed one is fine.
-        environment["GIT_AUTHOR_NAME"] = environment["GIT_AUTHOR_NAME"] ?? "Meshvy"
-        environment["GIT_AUTHOR_EMAIL"] = environment["GIT_AUTHOR_EMAIL"] ?? "checkpoints@meshvy.local"
-        environment["GIT_COMMITTER_NAME"] = environment["GIT_COMMITTER_NAME"] ?? "Meshvy"
-        environment["GIT_COMMITTER_EMAIL"] = environment["GIT_COMMITTER_EMAIL"] ?? "checkpoints@meshvy.local"
+        environment["GIT_AUTHOR_NAME"] = environment["GIT_AUTHOR_NAME"] ?? "OpenConvoy"
+        environment["GIT_AUTHOR_EMAIL"] = environment["GIT_AUTHOR_EMAIL"] ?? "checkpoints@openconvoy.local"
+        environment["GIT_COMMITTER_NAME"] = environment["GIT_COMMITTER_NAME"] ?? "OpenConvoy"
+        environment["GIT_COMMITTER_EMAIL"] = environment["GIT_COMMITTER_EMAIL"] ?? "checkpoints@openconvoy.local"
         environment.merge(extra) { _, new in new }
         return await Shell.runAsync(Shell.gitPath, ["-C", repository] + arguments, cwd: nil, timeout: timeout, environment: environment)
     }

@@ -2,7 +2,7 @@
 # Says what Apple makes of a build, and why.
 #
 #   ./Scripts/verify-release.sh                        dist/ from the last build
-#   ./Scripts/verify-release.sh /Applications/Meshvy.app
+#   ./Scripts/verify-release.sh /Applications/OpenConvoy.app
 #   ./Scripts/verify-release.sh --require-notarised …  non-zero unless it would
 #                                                      open with no warning
 #
@@ -33,7 +33,7 @@ for argument in "$@"; do
 done
 
 if [ "${#TARGETS[@]}" -eq 0 ]; then
-  for candidate in "$ROOT/dist/Meshvy.app" "$ROOT"/dist/*.dmg; do
+  for candidate in "$ROOT/dist/OpenConvoy.app" "$ROOT"/dist/*.dmg; do
     [ -e "$candidate" ] && TARGETS+=("$candidate")
   done
 fi

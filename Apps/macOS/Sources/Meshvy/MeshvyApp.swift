@@ -5,7 +5,7 @@ import ProjectsUI
 import SwiftUI
 import UpdateKit
 
-/// Two programs in one binary. `Meshvy mcp …` is the stdio MCP server a CLI
+/// Two programs in one binary. `OpenConvoy mcp …` is the stdio MCP server a CLI
 /// agent starts to reach its project's tools; anything else is the app.
 @main
 @MainActor
@@ -15,6 +15,10 @@ enum Entry {
             server.run()
             exit(0)
         }
+        if !DevTools.isRunning {
+            LegacyBundle.moveToNewName()
+            LegacyFolders.migrate()
+        }
         MeshvyApp.main()
     }
 }
@@ -23,7 +27,7 @@ struct MeshvyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        WindowGroup("Meshvy") {
+        WindowGroup("OpenConvoy") {
             ProjectsRootView(model: AppModel.projects, updates: AppModel.updates)
                 .frame(minWidth: 980, minHeight: 620)
         }
@@ -52,7 +56,7 @@ struct MeshvyCommands: Commands {
         CommandGroup(after: .appInfo) {
             Button("Check for Updates…") { post(.meshvyCheckForUpdates) }
             Divider()
-            Button("Uninstall Meshvy…") { Uninstaller.run() }
+            Button("Uninstall OpenConvoy…") { Uninstaller.run() }
         }
         // Settings opens as a dialog over the window, like Project settings,
         // not as a separate Settings window.
@@ -131,7 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // Hang up thread terminals, so their shells' children don't outlive Meshvy.
+        // Hang up thread terminals, so their shells' children don't outlive OpenConvoy.
         MainActor.assumeIsolated { ThreadTerminals.shared.stopAll() }
         // Dev servers started from a thread's Run button live in their own
         // process groups, so they would outlive the app.

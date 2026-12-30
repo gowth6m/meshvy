@@ -12,11 +12,11 @@ enum TerminalLauncher {
         let script = """
             #!/bin/zsh -l
             clear
-            echo \(quote("Meshvy: \(title)"))
+            echo \(quote("OpenConvoy: \(title)"))
             echo
             \(command)
             echo
-            echo "Done. You can close this window and go back to Meshvy."
+            echo "Done. You can close this window and go back to OpenConvoy."
 
             """
         let url = FileManager.default.temporaryDirectory

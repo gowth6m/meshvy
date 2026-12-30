@@ -97,7 +97,7 @@ public struct TurnResult: Sendable {
 
 /// One way to run a model for a turn.
 public protocol AgentRuntime: Sendable {
-    /// Whether Meshvy must supply file and shell tools. A CLI brings its own.
+    /// Whether OpenConvoy must supply file and shell tools. A CLI brings its own.
     var needsWorkspaceTools: Bool { get }
 
     func runTurn(
@@ -124,7 +124,7 @@ public enum RuntimeError: Error, Equatable, CustomStringConvertible {
     }
 }
 
-/// The runtimes Meshvy ships: the API runtime for every provider. The CLI
+/// The runtimes OpenConvoy ships: the API runtime for every provider. The CLI
 /// runtimes plug in here next.
 public struct StandardRuntimes: RuntimeFactory {
     public var credentials: CredentialSource

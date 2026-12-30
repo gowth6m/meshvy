@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks Meshvy's module graph against the tier rules in CONTRIBUTING.md.
+"""Checks OpenConvoy's module graph against the tier rules in CONTRIBUTING.md.
 
 SwiftPM already stops a module using anything it has not declared, and it
 already rejects cycles. What it does not know is *direction*: nothing in the
@@ -23,7 +23,7 @@ TIERS = {
     1: ["ProcessKit", "TerminalKit", "DesignSystem"],
     2: ["UpdateKit", "ProjectKit"],
     3: ["ProjectsUI"],
-    4: ["Meshvy"],
+    4: ["OpenConvoy"],
 }
 RANK = {name: rank for rank, names in TIERS.items() for name in names}
 
@@ -34,7 +34,7 @@ ALLOWED_PEERS = {}
 # Modules that may contain SwiftUI/AppKit views. Anything else importing one of
 # these means business logic has reached for the UI.
 # TerminalKit holds the AppKit terminal view a thread's drawer shows.
-UI_MODULES = {"DesignSystem", "TerminalKit", "ProjectsUI", "Meshvy"}
+UI_MODULES = {"DesignSystem", "TerminalKit", "ProjectsUI", "OpenConvoy"}
 
 
 def dependencies(target):

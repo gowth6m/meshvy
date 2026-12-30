@@ -9,7 +9,7 @@ import ProcessKit
 /// repository. Folders that are not git repositories can't be isolated, so a
 /// thread works in them directly.
 public struct WorktreeFolders: ThreadFolderProvider {
-    /// `~/.meshvy/projects/<project>/threads`
+    /// `~/.openconvoy/projects/<project>/threads`
     public var root: String
 
     public init(root: String) {
@@ -17,7 +17,7 @@ public struct WorktreeFolders: ThreadFolderProvider {
     }
 
     public static func root(forProject id: String) -> String {
-        NSHomeDirectory() + "/.meshvy/projects/\(id)/threads"
+        NSHomeDirectory() + "/.openconvoy/projects/\(id)/threads"
     }
 
     public func folder(forThread id: String, title: String, settings: ProjectSettings) async throws -> String? {
@@ -44,7 +44,7 @@ public struct WorktreeFolders: ThreadFolderProvider {
         return threadFolder
     }
 
-    /// `meshvy/fix-login-bug-k3j9`: readable, and unique per thread.
+    /// `openconvoy/fix-login-bug-k3j9`: readable, and unique per thread.
     public static func branch(title: String, id: String) -> String {
         let slug = title.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }
             .reduce(into: "") { out, character in
@@ -53,7 +53,7 @@ public struct WorktreeFolders: ThreadFolderProvider {
             }
         let trimmed = String(slug.prefix(40)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
         let suffix = String(id.split(separator: "_").last ?? Substring(id)).prefix(4)
-        return "meshvy/\(trimmed.isEmpty ? "thread" : trimmed)-\(suffix)"
+        return "openconvoy/\(trimmed.isEmpty ? "thread" : trimmed)-\(suffix)"
     }
 
     static func isRepository(_ folder: String) async -> Bool {

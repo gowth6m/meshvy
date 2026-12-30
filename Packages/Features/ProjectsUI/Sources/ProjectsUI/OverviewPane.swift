@@ -629,7 +629,7 @@ struct PullRequestRow: View {
     /// PR Watch is on: the thread wakes on failed checks and reviews.
     var watching: Bool = false
     var merge: () -> Void
-    /// Opens the branch's diff in Meshvy, to comment on before merging.
+    /// Opens the branch's diff in OpenConvoy, to comment on before merging.
     var viewDiff: (() -> Void)? = nil
     @State private var confirmingMerge = false
 
@@ -694,8 +694,8 @@ struct PullRequestRow: View {
                             Button("Cancel", role: .cancel) {}
                         } message: {
                             Text(pullRequest.checks == .failing
-                                 ? "Its checks failed. Merging squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName), and Meshvy can't undo it."
-                                 : "This squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName). Meshvy can't undo it.")
+                                 ? "Its checks failed. Merging squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName), and OpenConvoy can't undo it."
+                                 : "This squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName). OpenConvoy can't undo it.")
                         }
                 }
             }

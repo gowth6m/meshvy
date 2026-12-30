@@ -49,12 +49,12 @@ public struct ProjectAction: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// A project's `meshvy.json`: the commands that set up a new worktree, and
+/// A project's `openconvoy.json` (`meshvy.json` before the rename): the commands that set up a new worktree, and
 /// the buttons each thread shows.
 ///
 /// ```json
 /// {
-///   "setup": ["npm ci", "cp \"$MESHVY_REPOSITORY/.env\" .env"],
+///   "setup": ["npm ci", "cp \"$OPENCONVOY_REPOSITORY/.env\" .env"],
 ///   "test": "npm test",
 ///   "lint": "npm run lint",
 ///   "run": "npm run dev",
@@ -65,7 +65,21 @@ public struct ProjectAction: Codable, Hashable, Sendable, Identifiable {
 /// `setup` may be one string or a list. `test`, `lint`, `build` and `run`
 /// are shorthands for actions of those names, listed first.
 public struct ProjectActions: Hashable, Sendable {
-    public static let fileName = "meshvy.json"
+    public static let fileName = "openconvoy.json"
+    /// The name from before the app was called OpenConvoy, still read when a
+    /// folder has no openconvoy.json.
+    public static let legacyFileName = "meshvy.json"
+
+    /// The folder's actions file: openconvoy.json, or a meshvy.json left from
+    /// before the rename. openconvoy.json when it has neither, for a new one.
+    public static func path(in folder: String) -> String {
+        let current = (folder as NSString).appendingPathComponent(fileName)
+        let legacy = (folder as NSString).appendingPathComponent(legacyFileName)
+        if !FileManager.default.fileExists(atPath: current), FileManager.default.fileExists(atPath: legacy) {
+            return legacy
+        }
+        return current
+    }
 
     public var setup: [String]
     public var actions: [ProjectAction]
@@ -82,7 +96,7 @@ public struct ProjectActions: Hashable, Sendable {
         ("test", "Test"), ("lint", "Lint"), ("build", "Build"), ("run", "Run"),
     ]
 
-    /// Reads a `meshvy.json`. Throws with a message the person can act on.
+    /// Reads an `openconvoy.json`. Throws with a message the person can act on.
     public static func parse(_ data: Data) throws -> ProjectActions {
         let object: Any
         do {
@@ -133,7 +147,7 @@ public struct ProjectActions: Hashable, Sendable {
     /// The actions file of one folder, with each action pointed at it.
     /// Nil when the folder has none.
     public static func load(in folder: String, repository: String? = nil) throws -> ProjectActions? {
-        let path = (folder as NSString).appendingPathComponent(fileName)
+        let path = path(in: folder)
         guard let data = FileManager.default.contents(atPath: path) else { return nil }
         var actions = try parse(data)
         actions.actions = actions.actions.map {
@@ -216,7 +230,7 @@ public struct ProjectActions: Hashable, Sendable {
         } else if has("Makefile") {
             shorthand += [("test", "make test"), ("build", "make")]
         }
-        if has(".env") { setup.append("cp \"$MESHVY_REPOSITORY/.env\" .env") }
+        if has(".env") { setup.append("cp \"$OPENCONVOY_REPOSITORY/.env\" .env") }
 
         var lines: [String] = []
         func quoted(_ text: String) -> String {

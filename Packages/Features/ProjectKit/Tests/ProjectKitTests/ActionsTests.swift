@@ -4,7 +4,7 @@ import Testing
 @testable import ProjectKit
 import ProcessKit
 
-@Suite("Project actions (meshvy.json)", .timeLimit(.minutes(1)))
+@Suite("Project actions (openconvoy.json)", .timeLimit(.minutes(1)))
 struct ActionsTests {
     static let claude = ModelChoice.api(.anthropic, "claude-opus-5-5")
 
@@ -83,7 +83,7 @@ struct ActionsTests {
 
         let text = ProjectActions.suggested(for: folder)
         let actions = try ProjectActions.parse(Data(text.utf8))
-        #expect(actions.setup == ["pnpm install", "cp \"$MESHVY_REPOSITORY/.env\" .env"])
+        #expect(actions.setup == ["pnpm install", "cp \"$OPENCONVOY_REPOSITORY/.env\" .env"])
         #expect(actions.actions.map(\.command) == ["pnpm test", "pnpm lint", "pnpm dev"])
 
         let empty = try ProjectActions.parse(Data(ProjectActions.suggested(for: temporaryFolder()).utf8))
@@ -220,7 +220,7 @@ func waitFor(_ condition: @escaping @Sendable () async -> Bool, timeout: TimeInt
 
 @Suite("Project actions in the thread brief")
 struct ActionsBriefTests {
-    @Test("a thread's brief names the checks from meshvy.json, not the dev server")
+    @Test("a thread's brief names the checks from openconvoy.json, not the dev server")
     func brief() throws {
         let folder = temporaryFolder()
         try #"{"test": "swift test", "run": "swift run"}"#.write(toFile: folder + "/meshvy.json", atomically: true, encoding: .utf8)

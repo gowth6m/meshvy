@@ -218,7 +218,7 @@ private struct GeneralPage: View {
                                     .underline()
                                     .foregroundStyle(Theme.textSecondary)
                                     .pointingHandCursor()
-                                    .help("Use \(ModelBadge.name(fallback)), Meshvy's default for threads")
+                                    .help("Use \(ModelBadge.name(fallback)), OpenConvoy's default for threads")
                             }
                         }
                         Text("What a new thread runs on, unless you or the task ask for another.")
@@ -255,7 +255,7 @@ private struct GeneralPage: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Danger zone").font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary)
                 SettingRow(title: "Delete project",
-                           detail: "Remove this project and all of its threads from Meshvy. Your folders and the threads' worktrees are left alone. This can't be undone.") {
+                           detail: "Remove this project and all of its threads from OpenConvoy. Your folders and the threads' worktrees are left alone. This can't be undone.") {
                     ChipButton(title: "Delete", icon: "trash", role: .destructive) { confirmDelete = true }
                 }
             }
@@ -280,7 +280,7 @@ private struct NotificationsPage: View {
 
     var body: some View {
         Page {
-            PageHeader(title: "Notifications", subtitle: "When Meshvy shows a macOS notification for this project. Clicking one opens the thread.")
+            PageHeader(title: "Notifications", subtitle: "When OpenConvoy shows a macOS notification for this project. Clicking one opens the thread.")
             VStack(alignment: .leading, spacing: 12) {
                 GroupTitle(title: "Threads")
                 ToggleRow(title: "Needs you", detail: "A thread asks a question, is blocked on you, or stops with an error.",
@@ -297,8 +297,8 @@ private struct NotificationsPage: View {
                           isOn: $settings.notifications.coordinatorReplies)
             }
             Divider().overlay(Theme.hairline)
-            ToggleRow(title: "Only when Meshvy is in the background",
-                      detail: "Skip notifications while you're looking at Meshvy.",
+            ToggleRow(title: "Only when OpenConvoy is in the background",
+                      detail: "Skip notifications while you're looking at OpenConvoy.",
                       isOn: $settings.notifications.onlyInBackground)
             Button("Open macOS Notification Settings…") {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
@@ -534,7 +534,7 @@ private struct EnvironmentPage: View {
                 Text("Local").font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textSecondary)
                     .padding(.horizontal, 10).frame(height: 26)
                     .background(RoundedRectangle(cornerRadius: 7).fill(Theme.fill))
-                    .help("Meshvy runs every agent on this Mac.")
+                    .help("OpenConvoy runs every agent on this Mac.")
             }
 
             PathList(
@@ -989,7 +989,7 @@ private struct AdvancedPage: View {
 
             Divider().overlay(Theme.hairline)
 
-            SettingRow(title: "Project folder", detail: "Where Meshvy keeps this project's chats, memory and attachments.") {
+            SettingRow(title: "Project folder", detail: "Where OpenConvoy keeps this project's chats, memory and attachments.") {
                 ChipButton(title: "Show in Finder", icon: "folder") {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: project.memory.folder).deletingLastPathComponent()])
                 }

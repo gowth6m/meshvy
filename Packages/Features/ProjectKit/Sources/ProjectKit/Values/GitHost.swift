@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a repository is hosted, which decides the CLI Meshvy pushes and
+/// Where a repository is hosted, which decides the CLI OpenConvoy pushes and
 /// opens pull requests with: `gh` for GitHub, `glab` for GitLab.
 public enum GitHost: String, Codable, Hashable, Sendable, CaseIterable {
     case github, gitlab

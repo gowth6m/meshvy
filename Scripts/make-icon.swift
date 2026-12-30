@@ -3,7 +3,7 @@
 //
 // Apple's macOS icon grid leaves a margin around the rounded square: the body
 // fills roughly 824 of a 1024 canvas. The supplied art is full-bleed, so it is
-// scaled down and centred here — otherwise Meshvy would sit visibly larger
+// scaled down and centred here — otherwise OpenConvoy would sit visibly larger
 // than every other icon in the Dock.
 import AppKit
 import CoreGraphics

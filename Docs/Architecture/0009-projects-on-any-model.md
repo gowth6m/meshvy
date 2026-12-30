@@ -7,10 +7,10 @@ Accepted · 2026-12-21
 ADR 8 made a workspace follow Claude Code's projects: a coordinator that
 starts threads. It did so with machinery built for one vendor: every agent
 was a `claude` in a PTY on the board, threads were started through a CLI of
-Meshvy's own, and they reported back by Meshvy typing a line into the
+OpenConvoy's own, and they reported back by OpenConvoy typing a line into the
 coordinator's terminal.
 
-The ask now is for Meshvy to be that project experience as an app, laid out
+The ask now is for OpenConvoy to be that project experience as an app, laid out
 like Claude projects (a coordinator chat, an Overview of threads, shared
 instructions and memory), with the difference that the coordinator and each
 thread can run on any model: Claude, OpenAI, Gemini, or any of the hundreds
@@ -31,7 +31,7 @@ the person's words from another agent's. Agents reach the person and each
 other only through the project tools: `post_message`, `request_decision`,
 `start_thread`, `message_thread`, `message_coordinator`, `update_checklist`,
 `resolve_thread`, memory and a few more. These mirror the tools Claude has
-inside a Claude project. Because every model talks only to Meshvy, a Gemini
+inside a Claude project. Because every model talks only to OpenConvoy, a Gemini
 thread and a Claude coordinator cooperate without knowing about each other.
 
 **Two kinds of runtime behind one protocol** (`AgentRuntime`):
@@ -39,15 +39,15 @@ thread and a Claude coordinator cooperate without knowing about each other.
 - **Vendor CLIs**: Claude Code (`claude -p --output-format stream-json`),
   Codex (`codex exec --json`) and Antigravity (`agy -p --output-format
   stream-json`). They run on the person's own sign-in and bring their own file
-  and shell tools; they reach the project tools through `meshvy mcp`. Gemini
+  and shell tools; they reach the project tools through `OpenConvoy mcp`. Gemini
   CLI is not one of them: Google replaced it with Antigravity CLI for
   individual accounts on 2026-06-18.
-- **The API runtime**: Meshvy's own agent loop (`APIRuntime`) over Anthropic
+- **The API runtime**: OpenConvoy's own agent loop (`APIRuntime`) over Anthropic
   Messages, Chat Completions (OpenAI, OpenRouter, Ollama, LM Studio) or the
-  Gemini API, with Meshvy's own file and shell tools confined to the thread's
+  Gemini API, with OpenConvoy's own file and shell tools confined to the thread's
   folder.
 
-The API runtime came first; the CLI runtimes and `Meshvy mcp` followed in
+The API runtime came first; the CLI runtimes and `OpenConvoy mcp` followed in
 the same pull request.
 
 **The catalog is every provider's own list.** OpenRouter's needs no key and
@@ -80,6 +80,6 @@ unanswered decision, the last update type, a failure, and `resolvedAt`.
   (`ProjectLibrary.migrateWorkspaces`); its old worktrees are left where they
   are, and the uninstaller still hands them back.
 - **Each thread gets a worktree.** `WorktreeFolders` cuts one per thread on a
-  `meshvy/<title>-<id>` branch under `~/.meshvy/projects/<project>/threads`,
+  `openconvoy/<title>-<id>` branch under `~/.openconvoy/projects/<project>/threads`,
   one subfolder per repository when the project has several. Two threads
   editing the same repository never share a checkout.

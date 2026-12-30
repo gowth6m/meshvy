@@ -233,7 +233,7 @@ struct SearchField: View {
 
 // MARK: - Plugins
 
-/// What the coordinator and threads can use: Meshvy's own tools, which every
+/// What the coordinator and threads can use: OpenConvoy's own tools, which every
 /// model gets, and the MCP servers set up in the person's CLI agents.
 struct PluginsPage: View {
     @State private var servers: [Plugins.Server] = []
@@ -254,13 +254,13 @@ struct PluginsPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     section("Built in",
-                            hint: "Every coordinator and thread gets these, whichever model runs it. API models get them directly; CLI agents reach them through Meshvy's MCP server.") {
+                            hint: "Every coordinator and thread gets these, whichever model runs it. API models get them directly; CLI agents reach them through OpenConvoy's MCP server.") {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
                             ForEach(groups) { PluginCard(group: $0) }
                         }
                     }
                     section("MCP servers in your CLI agents",
-                            hint: "Threads on Claude Code or Codex also load the MCP servers you added to that CLI, such as with `claude mcp add --scope user` or `codex mcp add`. Meshvy only reads these settings.") {
+                            hint: "Threads on Claude Code or Codex also load the MCP servers you added to that CLI, such as with `claude mcp add --scope user` or `codex mcp add`. OpenConvoy only reads these settings.") {
                         if servers.isEmpty {
                             Text("None found in ~/.claude.json or ~/.codex/config.toml.")
                                 .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)

@@ -4,7 +4,7 @@
 
 Human-readable formatting (`Format`), the timestamp format, and the
 lenient-decoding helper every persisted value uses, so a file written by an
-older or newer Meshvy still opens.
+older or newer OpenConvoy still opens.
 
 Nothing here knows about projects, models or SwiftUI. If a type needs any of
 those, it belongs one tier up.

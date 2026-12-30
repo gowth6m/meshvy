@@ -10,7 +10,7 @@ struct ConnectionsPage: View {
 
     var body: some View {
         Page {
-            PageHeader(title: "Connections", subtitle: "Where threads push their branches, and where they pick up work. Meshvy uses each host's own CLI and sign-in; tokens stay in your keychain.")
+            PageHeader(title: "Connections", subtitle: "Where threads push their branches, and where they pick up work. OpenConvoy uses each host's own CLI and sign-in; tokens stay in your keychain.")
 
             GroupTitle(title: "Git hosts", detail: "Threads open a pull request on GitHub, or a merge request on GitLab, depending on where the repository's origin points.")
             ForEach(Array(GitHost.allCases.enumerated()), id: \.element) { index, host in
@@ -110,7 +110,7 @@ private struct GitHostRow: View {
             case .notInstalled:
                 Button("Install \(host.command)…") { openURL(host.installURL) }
                     .pointingHandCursor()
-                    .help("Opens the install guide. Meshvy looks again when you come back.")
+                    .help("Opens the install guide. OpenConvoy looks again when you come back.")
             case .signedOut, .unknown:
                 Button("Sign in…") { model.signIn(host) }
                     .buttonStyle(.borderedProminent)
@@ -195,7 +195,7 @@ private struct LinearSheet: View {
     var body: some View {
         SheetFrame(
             title: stored ? "Change your Linear key" : "Connect Linear",
-            subtitle: "A personal API key, kept in your login keychain. Meshvy sends it only to Linear, to read issues."
+            subtitle: "A personal API key, kept in your login keychain. OpenConvoy sends it only to Linear, to read issues."
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 SecureField("lin_api_…", text: $key).boxedField().onSubmit(save)

@@ -13,7 +13,7 @@ extension Notification.Name {
 ///
 /// A shell keeps running when its drawer closes or the person opens another
 /// thread, so coming back finds the dev server or the half-typed command where
-/// it was. Shells stop when the person stops one, or when Meshvy quits.
+/// it was. Shells stop when the person stops one, or when OpenConvoy quits.
 @MainActor
 @Observable
 public final class ThreadTerminals {
@@ -222,6 +222,8 @@ struct TerminalDrawer: View {
 
     private func start(in folder: String) {
         let session = terminals.registry.start(key, folder: folder, style: style, environment: [
+            "OPENCONVOY_PROJECT": project.id,
+            "OPENCONVOY_THREAD": thread.id,
             "MESHVY_PROJECT": project.id,
             "MESHVY_THREAD": thread.id,
         ])
@@ -232,7 +234,7 @@ struct TerminalDrawer: View {
         TerminalPalette.style(dark: colorScheme == .dark, fontSize: Theme.scaled(12))
     }
 
-    /// `~/.meshvy/projects/p1/threads/t1` rather than the full home path.
+    /// `~/.openconvoy/projects/p1/threads/t1` rather than the full home path.
     static func abbreviated(_ path: String) -> String {
         let home = NSHomeDirectory()
         return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path

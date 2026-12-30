@@ -61,9 +61,9 @@ jobs:
           # own machinery, and they are what has actually caught regressions.
           # Each prints "<NAME> OK" and exits non-zero otherwise.
           set -o pipefail
-          BIN="$(swift build -c release --show-bin-path)/Meshvy"
+          BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
 
-          # Starts the binary as `Meshvy mcp`, the way Claude Code, Codex
+          # Starts the binary as `OpenConvoy mcp`, the way Claude Code, Codex
           # and Antigravity do, and checks a tool call crosses the socket to
           # the app and comes back.
           "$BIN" --mcptest

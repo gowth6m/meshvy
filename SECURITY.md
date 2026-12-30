@@ -9,17 +9,17 @@ reporting](https://github.com/gowth6m/meshvy/security/advisories/new) on this
 repository — a draft advisory there reaches the maintainer and stays invisible
 until it is published.
 
-Useful in a report: what an attacker can do, how to reproduce it, the Meshvy
+Useful in a report: what an attacker can do, how to reproduce it, the OpenConvoy
 version, and whether you were running a release build or one from source.
 
 This is a small project, not a company with an on-call rota. Expect a first
 reply within about a week. There is no bug bounty. Fixes go out as a normal
 release, with credit in the CHANGELOG unless you would rather not be named.
 
-## What Meshvy is, in security terms
+## What OpenConvoy is, in security terms
 
 Worth being plain about, because it changes what counts as a vulnerability:
-**Meshvy is a tool for running AI coding agents against your own code, with
+**OpenConvoy is a tool for running AI coding agents against your own code, with
 broad permissions, on purpose.**
 
 It starts real `claude` processes in real PTYs, in git worktrees cut from your
@@ -35,27 +35,27 @@ prompt, and that prompt can come from a repository you cloned, a web page it
 was asked to read, or an issue someone filed. Prompt injection is a real path
 into this app. So:
 
-- An agent is confined to the worktrees of its workspace, under `~/.meshvy/`,
+- An agent is confined to the worktrees of its workspace, under `~/.openconvoy/`,
   and the per-workspace plumbing in `<workspace>/.meshvy/`. Anything that lets
   an agent reach outside that — write to another workspace, to the app bundle,
   or to your real checkout rather than its worktree — **is a vulnerability.**
-- Meshvy pre-approves `Bash(meshvy:*)` and the `browser_*` MCP tools. Anything
+- OpenConvoy pre-approves `Bash(meshvy:*)` and the `browser_*` MCP tools. Anything
   that widens that in practice — a `meshvy` subcommand that runs arbitrary
   argv, an MCP tool that reads a path it was not given — **is a
   vulnerability.**
 - The delegation protocol is files on disk (`<workspace>/.meshvy/requests/`),
   read by the app and acted on. A malformed or hostile request file that makes
-  Meshvy start a process outside the workspace, or crash in a way that is
+  OpenConvoy start a process outside the workspace, or crash in a way that is
   exploitable, **is a vulnerability.**
 
 **The browser node renders untrusted pages.** An agent can point it anywhere.
 Console output and page snapshots come back into the app as data. Anything that
-turns page content into code execution in Meshvy, or that lets a page read
+turns page content into code execution in OpenConvoy, or that lets a page read
 state belonging to another node, **is a vulnerability.**
 
 ### Credentials
 
-- Meshvy does not ask for, store, or transmit your Anthropic credentials. It
+- OpenConvoy does not ask for, store, or transmit your Anthropic credentials. It
   shells out to the `claude` CLI, which handles its own auth.
 - An optional Anthropic API key, used only to list available models, is stored
   in the **macOS Keychain** (service `dev.gowtham.meshvy`,
@@ -80,7 +80,7 @@ redirect to a host that is not GitHub — **is a vulnerability.**
 Stated so you do not spend time on it:
 
 - **The app is not sandboxed.** It cannot be: it runs arbitrary developer
-  tooling in your repositories. "Meshvy can read files outside the sandbox" is
+  tooling in your repositories. "OpenConvoy can read files outside the sandbox" is
   not a finding.
 - **Agents cost money and can be made to cost more.** A prompt that makes an
   agent burn tokens is a product problem, not a security one.
@@ -89,5 +89,5 @@ Stated so you do not spend time on it:
 
 ## Supported versions
 
-The latest release. Meshvy is pre-1.0 and ships from `main`; fixes go into the
+The latest release. OpenConvoy is pre-1.0 and ships from `main`; fixes go into the
 next release rather than being backported.

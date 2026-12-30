@@ -2,7 +2,7 @@
 import Foundation
 import PackageDescription
 
-// Meshvy is a modular monolith: one package, many modules, strict edges.
+// OpenConvoy is a modular monolith: one package, many modules, strict edges.
 //
 // The tiers below are a dependency order, not a filing system. A module may
 // only depend on modules above it in this file, which is what keeps the graph
@@ -50,10 +50,10 @@ private let swiftTestingLinkerPath: [LinkerSetting] =
         : []
 
 let package = Package(
-    name: "Meshvy",
+    name: "OpenConvoy",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Meshvy", targets: ["Meshvy"])
+        .executable(name: "OpenConvoy", targets: ["OpenConvoy"])
     ],
     dependencies: [
         // The thread terminal drawer's emulator. Held below 1.99, which is a
@@ -81,7 +81,7 @@ let package = Package(
         .meshvy("DesignSystem"),
 
         // MARK: - Capabilities
-        // What Meshvy can do, with no opinion about how it looks.
+        // What OpenConvoy can do, with no opinion about how it looks.
 
         .meshvy("UpdateKit", tier: "Features", deps: ["MeshvyCore", "ProcessKit"]),
 
@@ -98,11 +98,11 @@ let package = Package(
                 deps: ["ProjectKit", "DesignSystem", "UpdateKit", "TerminalKit"]),
 
         // MARK: - App
-        // Entry point, menus, `Meshvy mcp`, and the --mcptest/--snapshot
+        // Entry point, menus, `OpenConvoy mcp`, and the --mcptest/--snapshot
         // harnesses that CI and Scripts/make-shots.sh drive.
 
         .executableTarget(
-            name: "Meshvy",
+            name: "OpenConvoy",
             dependencies: ["ProjectsUI", "ProjectKit", "DesignSystem", "UpdateKit"],
             path: "Apps/macOS/Sources/Meshvy",
             swiftSettings: [.swiftLanguageMode(.v5)]

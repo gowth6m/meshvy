@@ -149,7 +149,7 @@ struct DiffTests {
     @Test("the branch shows its commits since main; uncommitted shows the rest")
     func branchAndUncommitted() async throws {
         let repo = try await Self.repository()
-        _ = await Self.git(["checkout", "-q", "-b", "meshvy/feature"], in: repo)
+        _ = await Self.git(["checkout", "-q", "-b", "openconvoy/feature"], in: repo)
         try "committed\n".write(toFile: repo + "/c.txt", atomically: true, encoding: .utf8)
         _ = await Self.git(["add", "."], in: repo)
         _ = await Self.git(["commit", "-q", "-m", "feature"], in: repo)

@@ -4,16 +4,16 @@ Accepted · 2026-12-29
 
 ## Context
 
-Meshvy already speaks MCP, but only inwards: each CLI agent starts
-`Meshvy mcp --socket … --conversation …` to reach its own project's tools.
-Nothing outside Meshvy could hand it work. T3 Code offers an MCP endpoint so
-other apps can drive it, and the ask is the same for Meshvy: let Claude
+OpenConvoy already speaks MCP, but only inwards: each CLI agent starts
+`OpenConvoy mcp --socket … --conversation …` to reach its own project's tools.
+Nothing outside OpenConvoy could hand it work. T3 Code offers an MCP endpoint so
+other apps can drive it, and the ask is the same for OpenConvoy: let Claude
 Desktop, Claude Code, Cursor, Raycast or a script start a thread and read how
 it is going, without the person opening the window.
 
 ## Decision
 
-**The same binary, one more mode.** `Meshvy mcp --external` is a stdio MCP
+**The same binary, one more mode.** `OpenConvoy mcp --external` is a stdio MCP
 server another app starts. Like the per-project server it holds no state: it
 forwards each `tools/call` over a Unix socket and prints the answer. The
 socket is `/tmp/meshvy-<uid>/app.sock`, beside the per-project ones, in the

@@ -4,7 +4,7 @@ Superseded by [ADR 9](0009-projects-on-any-model.md) · 2026-12-21. The board, A
 
 ## Context
 
-Meshvy drives Claude Code. The plan that prompted this refactor asked for an
+OpenConvoy drives Claude Code. The plan that prompted this refactor asked for an
 `Integrations/` tier with `Claude/`, `Codex/` and `OpenCode/` packages, and an
 `AgentSDK` module defining the contract between them.
 
@@ -26,7 +26,7 @@ inside it the knowledge is concentrated:
 | `AgentCommand.swift` | **entirely** | the `claude` binary, its flags, the briefs |
 | `ModelCatalog.swift` | **entirely** | Anthropic's model list and its API |
 | `AgentHooks.swift` | mostly | the CLI's hook settings format and event shape |
-| `AgentBridge.swift` | barely | a file protocol of Meshvy's own design |
+| `AgentBridge.swift` | barely | a file protocol of OpenConvoy's own design |
 | `SubAgentTracker.swift` | no | parses a transcript it is handed |
 | `Notifier.swift` | no | posts notifications |
 

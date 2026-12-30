@@ -30,7 +30,7 @@ finished threads are resolved.
 
 ## Decision
 
-Meshvy follows that model. It is a change of roles and of vocabulary, not of
+OpenConvoy follows that model. It is a change of roles and of vocabulary, not of
 machinery: every thread is still a real `claude` in a real PTY on the board,
 started through the same request files.
 
@@ -51,7 +51,7 @@ the ones you start yourself — so the coordinator can address any of them.
 stopped on a permission question, the store types one line into the
 coordinator's terminal (`AgentBridge.report`):
 
-    [meshvy] Thread “Fix login” (a1b2c3) finished its turn: … — meshvy context a1b2c3 for more.
+    [openconvoy] Thread “Fix login” (a1b2c3) finished its turn: … — meshvy context a1b2c3 for more.
 
 It is one line because a newline would submit it half-written, and it is
 prefixed because the coordinator would otherwise take it for you; its brief
@@ -86,9 +86,9 @@ everywhere the user can see them.
   the first line of a thread's last message. That is no new boundary — the
   coordinator already read the same text through `meshvy wait` and `meshvy
   context` — but it now arrives unasked. It is one line, capped at 300
-  characters, and labelled as coming from Meshvy.
+  characters, and labelled as coming from OpenConvoy.
 - **Typing into a terminal you may be typing into.** A report that lands while
   you are halfway through a message to the coordinator joins your line. The
   alternative — holding reports until the coordinator is idle *and* its prompt
   is empty — means reading the terminal's screen for agent state, which
-  Meshvy deliberately does not do (see `AgentHooks`). Revisit if it bites.
+  OpenConvoy deliberately does not do (see `AgentHooks`). Revisit if it bites.

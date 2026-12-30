@@ -188,7 +188,7 @@ struct PlanModeTests {
 
 @Suite("Plan mode in CLI runtimes")
 struct PlanModeCLITests {
-    let mcp = MCPLaunch(executable: "/Applications/Meshvy.app/Contents/MacOS/Meshvy", socket: "/tmp/meshvy-501/p_1.sock")
+    let mcp = MCPLaunch(executable: "/Applications/OpenConvoy.app/Contents/MacOS/Meshvy", socket: "/tmp/meshvy-501/p_1.sock")
 
     func context(_ model: String, folder: String? = nil) -> TurnContext {
         TurnContext(system: "BRIEF", history: [], input: "<message>hi</message>", tools: [], model: ModelChoice(spec: model)!,

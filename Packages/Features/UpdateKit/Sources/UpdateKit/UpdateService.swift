@@ -425,7 +425,7 @@ public final class UpdateService {
               ) as? [String: Any],
               info["CFBundleIdentifier"] as? String == "dev.gowtham.meshvy"
         else {
-            throw Failure.message("The downloaded app is not Meshvy.")
+            throw Failure.message("The downloaded app is not OpenConvoy.")
         }
         let executable = bundle.appendingPathComponent("Contents/MacOS/Meshvy")
         guard FileManager.default.isExecutableFile(atPath: executable.path) else {
@@ -437,7 +437,7 @@ public final class UpdateService {
     /// diagnosed after the fact.
     public nonisolated static var installLogURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Logs/Meshvy/update.log")
+            .appendingPathComponent("Library/Logs/OpenConvoy/update.log")
     }
 
     /// A running bundle cannot replace itself, so a detached helper waits for

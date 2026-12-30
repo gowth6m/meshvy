@@ -1,10 +1,10 @@
 import Foundation
 
 /// What the coordinator and threads can use beyond the model itself: the
-/// tools Meshvy gives every runtime, and the MCP servers the person added to
-/// their own CLI agents, which those CLIs keep loading when Meshvy runs them.
+/// tools OpenConvoy gives every runtime, and the MCP servers the person added to
+/// their own CLI agents, which those CLIs keep loading when OpenConvoy runs them.
 public enum Plugins {
-    /// A named set of Meshvy's own tools, as the Plugins page shows them.
+    /// A named set of OpenConvoy's own tools, as the Plugins page shows them.
     public struct Group: Identifiable, Hashable, Sendable {
         public var id: String { name }
         public var name: String
@@ -15,7 +15,7 @@ public enum Plugins {
         public var availableTo: String
     }
 
-    /// Meshvy's tools, grouped by what they are for. Names come from the
+    /// OpenConvoy's tools, grouped by what they are for. Names come from the
     /// tool specs, so a tool added there shows up here under "Project".
     public static func builtIn() -> [Group] {
         let coordinator = Set(ProjectTools.specs(for: .coordinator).map(\.name))
@@ -69,7 +69,7 @@ public enum Plugins {
         public var source: String
     }
 
-    /// The servers in the person's Claude Code and Codex settings. Meshvy's
+    /// The servers in the person's Claude Code and Codex settings. OpenConvoy's
     /// own server is left out, since every runtime already gets it.
     public static func servers(home: String = NSHomeDirectory()) -> [Server] {
         var found: [Server] = []
@@ -81,7 +81,7 @@ public enum Plugins {
         if let data = FileManager.default.contents(atPath: codex) {
             found += tomlServers(String(decoding: data, as: UTF8.self), runtime: .codex, source: "~/.codex/config.toml")
         }
-        return found.filter { $0.name != "meshvy" }.sorted { ($0.runtime.rawValue, $0.name) < ($1.runtime.rawValue, $1.name) }
+        return found.filter { $0.name != "openconvoy" && $0.name != "meshvy" }.sorted { ($0.runtime.rawValue, $0.name) < ($1.runtime.rawValue, $1.name) }
     }
 
     /// `mcpServers` at the top of `~/.claude.json`: the user-scope servers

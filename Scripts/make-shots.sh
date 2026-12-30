@@ -8,7 +8,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP="$ROOT/dist/Meshvy.app/Contents/MacOS/Meshvy"
+APP="$ROOT/dist/OpenConvoy.app/Contents/MacOS/Meshvy"
 [ -x "$APP" ] || { echo "build it first: ./Scripts/build-app.sh" >&2; exit 1; }
 
 for theme in dark light; do

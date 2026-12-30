@@ -273,7 +273,7 @@ struct UpdateSheet: View {
     private var release: UpdateService.Release? { updates.availableRelease }
 
     var body: some View {
-        SheetFrame(title: release.map { "Meshvy \($0.version) is available" } ?? "Updates", subtitle: subtitle) {
+        SheetFrame(title: release.map { "OpenConvoy \($0.version) is available" } ?? "Updates", subtitle: subtitle) {
             VStack(alignment: .leading, spacing: 14) {
                 switch updates.state {
                 case .checking:

@@ -60,7 +60,7 @@ public enum Billing: String, Codable, CaseIterable, Hashable, Sendable {
     /// The person's own plan, through the lab's CLI. Costs are what the same
     /// tokens would cost on the API; the real limit is the plan's.
     case subscription
-    /// Meshvy's agent loop on the lab's API key: costs are real spend.
+    /// OpenConvoy's agent loop on the lab's API key: costs are real spend.
     case api
     /// Through OpenRouter's key: real spend.
     case openRouter
@@ -109,7 +109,7 @@ public struct ModelPrice: Codable, Hashable, Sendable {
     }
 }
 
-/// List prices for the models Meshvy ships with, for cost estimates. Base
+/// List prices for the models OpenConvoy ships with, for cost estimates. Base
 /// rates only: long-prompt tiers, batch and priority rates are left out.
 public enum Pricing {
     struct Entry {

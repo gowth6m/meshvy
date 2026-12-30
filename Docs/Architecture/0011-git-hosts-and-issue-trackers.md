@@ -40,7 +40,7 @@ chip in its header, and its brief says to put the key in its branch and
 pull request title.
 
 **Tokens stay with their owners.** `gh` and `glab` keep their own sign-ins;
-Meshvy only asks `auth status` and runs `auth login` in Terminal. The Linear
+OpenConvoy only asks `auth status` and runs `auth login` in Terminal. The Linear
 key and the Jira token are in the keychain (service "Meshvy issue trackers"),
 the Jira site and email in user defaults, with `LINEAR_API_KEY`, `JIRA_SITE`,
 `JIRA_EMAIL` and `JIRA_API_TOKEN` as a fallback.

@@ -139,7 +139,7 @@ public enum UsageReport {
 }
 
 extension Conversation {
-    /// Usage per model spec. A conversation saved before Meshvy split usage
+    /// Usage per model spec. A conversation saved before OpenConvoy split usage
     /// by model counts all of it toward the model it runs on now.
     public var usageByModelOrFallback: [String: Usage] {
         if !usageByModel.isEmpty { return usageByModel }

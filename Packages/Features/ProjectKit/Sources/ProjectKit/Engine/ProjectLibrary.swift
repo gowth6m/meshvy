@@ -9,11 +9,11 @@ public struct ProjectLibrary: Sendable {
         self.directory = directory
     }
 
-    /// `~/Library/Application Support/Meshvy/Projects`
+    /// `~/Library/Application Support/OpenConvoy/Projects`
     public static var standard: ProjectLibrary {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return ProjectLibrary(directory: base.appendingPathComponent("Meshvy/Projects", isDirectory: true))
+        return ProjectLibrary(directory: base.appendingPathComponent("OpenConvoy/Projects", isDirectory: true))
     }
 
     public func folder(_ id: String) -> URL { directory.appendingPathComponent(id, isDirectory: true) }

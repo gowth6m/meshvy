@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Meshvy mark: an M drawn as a graph — four quiet nodes, one lit.
+/// The OpenConvoy mark: an M drawn as a graph — four quiet nodes, one lit.
 ///
 /// Drawn rather than loaded from the PNG so it stays crisp at any size and
 /// picks up the theme. Geometry matches `Resources/brand/mark-on-dark.svg`

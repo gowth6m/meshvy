@@ -1,6 +1,6 @@
 import Foundation
 
-/// An issue tracker Meshvy can start threads from.
+/// An issue tracker OpenConvoy can start threads from.
 public enum IssueSource: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
     case linear, jira
 
@@ -13,7 +13,7 @@ public enum IssueSource: String, Codable, Hashable, Sendable, CaseIterable, Iden
         }
     }
 
-    /// Where the person makes the token Meshvy asks for.
+    /// Where the person makes the token OpenConvoy asks for.
     public var tokenURL: URL {
         switch self {
         case .linear: return URL(string: "https://linear.app/settings/account/security")!
@@ -248,7 +248,7 @@ public struct IssueTrackers: IssueService {
             }
             if source == .jira, let site = reference.site, let mine = creds.jiraSite,
                site.lowercased() != IssueCredentials.normalizedSite(mine).lowercased() {
-                throw ToolInputError("Meshvy is connected to the Jira site \(IssueCredentials.normalizedSite(mine)), not \(site).")
+                throw ToolInputError("OpenConvoy is connected to the Jira site \(IssueCredentials.normalizedSite(mine)), not \(site).")
             }
             return try await client(source, creds).issue(reference.key)
         }

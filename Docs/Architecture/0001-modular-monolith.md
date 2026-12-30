@@ -4,7 +4,7 @@ Accepted · 2026-10-13
 
 ## Context
 
-Meshvy was one SwiftPM target: 61 files, ~16.7k lines, laid out by technical
+OpenConvoy was one SwiftPM target: 61 files, ~16.7k lines, laid out by technical
 category (`Model/`, `Services/`, `Store/`, `UI/`). That layout was holding up
 well — a dependency scan found only four places where a lower layer reached
 upwards — but it gives a contributor no way to answer "what is the canvas?"

@@ -1,4 +1,4 @@
-Meshvy Source-Available License
+OpenConvoy Source-Available License
 Copyright (c) 2026 Gowtham Ravindrathas. All rights reserved.
 
 This is not an open source licence. The source is published so you can read it,
@@ -6,7 +6,7 @@ run it and change it for yourself. It is not published so it can be passed on.
 
 1. DEFINITIONS
 
-   "Software" means Meshvy, in source or compiled form, together with this
+   "Software" means OpenConvoy, in source or compiled form, together with this
    repository's contents.
 
    "Owner" means Gowtham Ravindrathas, who holds all right, title and interest
@@ -35,10 +35,10 @@ run it and change it for yourself. It is not published so it can be passed on.
    b. Offer the Software, or any derivative work of it, to third parties as a
       hosted or managed service.
 
-   c. Remove or obscure this licence, the copyright notice, or the Meshvy name
+   c. Remove or obscure this licence, the copyright notice, or the OpenConvoy name
       and marks.
 
-   The Meshvy name, logo and other brand assets are not licensed for any use
+   The OpenConvoy name, logo and other brand assets are not licensed for any use
    beyond running and modifying the Software for yourself.
 
 4. CONTRIBUTIONS
@@ -74,7 +74,7 @@ run it and change it for yourself. It is not published so it can be passed on.
    TO THE FULLEST EXTENT PERMITTED BY LAW, THE OWNER SHALL NOT BE LIABLE FOR
    ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
-   OR ITS USE. Meshvy drives developer tooling and runs agents that modify
+   OR ITS USE. OpenConvoy drives developer tooling and runs agents that modify
    files and execute commands on your machine; you are responsible for what you
    point it at.
 

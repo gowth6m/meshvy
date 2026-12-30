@@ -52,7 +52,7 @@ struct SearchPalette: View {
         let sections = self.sections
         let items = sections.flatMap(\.items)
         VStack(spacing: 0) {
-            TextField("Search Meshvy", text: $query)
+            TextField("Search OpenConvoy", text: $query)
                 .textFieldStyle(.plain)
                 .font(Theme.ui(16))
                 .focused($focused)

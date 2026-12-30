@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Meshvy</string>
+	<string>OpenConvoy</string>
 	<key>CFBundleDisplayName</key>
-	<string>Meshvy</string>
+	<string>OpenConvoy</string>
 	<key>CFBundleExecutable</key>
 	<string>Meshvy</string>
 	<key>CFBundleIdentifier</key>

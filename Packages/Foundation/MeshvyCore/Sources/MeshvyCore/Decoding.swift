@@ -5,7 +5,7 @@ import Foundation
 /// Swift's synthesised `init(from:)` ignores a property's default value and
 /// insists on the key being present. For a file the app rewrites on every
 /// change that is fine — until a release adds a field, at which point every
-/// board saved before it existed fails to decode and the user opens Meshvy to
+/// board saved before it existed fails to decode and the user opens OpenConvoy to
 /// find their workspaces gone. These let a model read an older file and fill in
 /// what was not written yet.
 extension KeyedDecodingContainer {

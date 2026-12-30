@@ -1,8 +1,8 @@
 import Foundation
 
-/// How a CLI agent starts `meshvy mcp`.
+/// How a CLI agent starts `OpenConvoy mcp`.
 public struct MCPLaunch: Sendable, Hashable {
-    /// The Meshvy executable, which serves MCP when started with `mcp`.
+    /// The OpenConvoy executable, which serves MCP when started with `mcp`.
     public var executable: String
     public var socket: String
 
@@ -15,11 +15,11 @@ public struct MCPLaunch: Sendable, Hashable {
         MCPServer.arguments(socket: socket, conversation: context.conversationID, coordinator: context.isCoordinator, delegate: context.isDelegate)
     }
 
-    /// `{"mcpServers":{"meshvy":{...}}}`, the shape Claude Code and Antigravity read.
+    /// `{"mcpServers":{"openconvoy":{...}}}`, the shape Claude Code and Antigravity read.
     /// The long timeout lets a tool wait for the person's approval, which can
     /// take hours, without the CLI giving up on it.
     public func config(for context: TurnContext) -> JSONValue {
-        ["mcpServers": ["meshvy": [
+        ["mcpServers": ["openconvoy": [
             "command": .string(executable),
             "args": .array(arguments(for: context).map { .string($0) }),
             "timeout": .number(Double(MCPServer.approvalTimeout * 1000)),
@@ -84,7 +84,7 @@ extension CLIRuntime {
     /// A CLI with no system prompt flag gets the brief with its first turn.
     func firstTurnInput(_ context: TurnContext) -> String {
         guard context.sessionID == nil else { return context.input }
-        return "<instructions>\n\(context.system)\n</instructions>\n\nYour project tools are on the meshvy MCP server.\n\n\(context.input)"
+        return "<instructions>\n\(context.system)\n</instructions>\n\nYour project tools are on the openconvoy MCP server.\n\n\(context.input)"
     }
 }
 
@@ -125,7 +125,7 @@ public struct ClaudeCodeRuntime: CLIRuntime {
             "--model", context.model.model,
             "--append-system-prompt", context.system,
             "--mcp-config", mcp.config(for: context).jsonText,
-            "--allowedTools", "mcp__meshvy",
+            "--allowedTools", "mcp__openconvoy",
         ]
         if context.planning {
             // Claude Code's own plan mode blocks edits; the plan goes to the
@@ -138,10 +138,10 @@ public struct ClaudeCodeRuntime: CLIRuntime {
                 arguments += ["--permission-mode", "bypassPermissions"]
             case .acceptEdits, .supervised:
                 // A headless run has no one at a terminal: its permission
-                // prompts go to Meshvy, which puts each up as an approval card.
+                // prompts go to OpenConvoy, which puts each up as an approval card.
                 arguments += [
                     "--permission-mode", context.permissionMode == .acceptEdits ? "acceptEdits" : "default",
-                    "--permission-prompt-tool", "mcp__meshvy__\(MCPServer.permissionTool)",
+                    "--permission-prompt-tool", "mcp__openconvoy__\(MCPServer.permissionTool)",
                 ]
             }
         }
@@ -159,7 +159,7 @@ public struct ClaudeCodeRuntime: CLIRuntime {
                 switch block["type"]?.string {
                 case "text": text.append(block["text"]?.string ?? "")
                 case "tool_use":
-                    let name = (block["name"]?.string ?? "tool").replacingOccurrences(of: "mcp__meshvy__", with: "")
+                    let name = (block["name"]?.string ?? "tool").replacingOccurrences(of: "mcp__openconvoy__", with: "")
                     activity(.tool(name: name, summary: APIRuntime.summary(of: block["input"] ?? [:])))
                 default: break
                 }
@@ -203,8 +203,8 @@ public struct CodexRuntime: CLIRuntime {
             "--sandbox", context.permissionMode != .supervised && !context.planning ? "workspace-write" : "read-only",
             "-m", context.model.model,
             // TOML values: a JSON string or array of strings is valid TOML.
-            "-c", "mcp_servers.meshvy.command=\(JSONValue.string(mcp.executable).jsonText)",
-            "-c", "mcp_servers.meshvy.args=\(args)",
+            "-c", "mcp_servers.openconvoy.command=\(JSONValue.string(mcp.executable).jsonText)",
+            "-c", "mcp_servers.openconvoy.args=\(args)",
         ]
         if context.permissionMode == .fullAccess {
             // `codex exec` never asks, so modes map onto its sandbox: Full
@@ -299,7 +299,7 @@ public struct AntigravityRuntime: CLIRuntime {
         let path = (directory as NSString).appendingPathComponent("mcp_config.json")
         var config = FileManager.default.contents(atPath: path).flatMap(JSONValue.parse)?.object ?? [:]
         var servers = config["mcpServers"]?.object ?? [:]
-        servers["meshvy"] = mcp.config(for: context)["mcpServers"]?["meshvy"]
+        servers["openconvoy"] = mcp.config(for: context)["mcpServers"]?["openconvoy"]
         config["mcpServers"] = .object(servers)
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         try Data(JSONValue.object(config).jsonText.utf8).write(to: URL(fileURLWithPath: path))
@@ -318,7 +318,7 @@ public struct AntigravityRuntime: CLIRuntime {
         }
         if type == "tool_use" || type == "tool_call" {
             let name = (event["tool_name"]?.string ?? event["name"]?.string ?? "tool")
-                .replacingOccurrences(of: "mcp__meshvy__", with: "")
+                .replacingOccurrences(of: "mcp__openconvoy__", with: "")
             activity(.tool(name: name, summary: APIRuntime.summary(of: event["parameters"] ?? event["args"] ?? [:])))
         }
         if let response = event["response"]?.string, !response.isEmpty { turn.lastText = response }
@@ -381,20 +381,22 @@ public struct GrokBuildRuntime: CLIRuntime {
         let directory = (folder as NSString).appendingPathComponent(".grok")
         let path = (directory as NSString).appendingPathComponent("config.toml")
         let existing = FileManager.default.contents(atPath: path).map { String(decoding: $0, as: UTF8.self) } ?? ""
-        let updated = Self.config(existing, server: mcp.config(for: context)["mcpServers"]?["meshvy"] ?? [:])
+        let updated = Self.config(existing, server: mcp.config(for: context)["mcpServers"]?["openconvoy"] ?? [:])
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         try Data(updated.utf8).write(to: URL(fileURLWithPath: path))
     }
 
-    /// `existing` with its `[mcp_servers.meshvy]` table replaced by `server`,
+    /// `existing` with its `[mcp_servers.openconvoy]` table (or the old
+    /// `[mcp_servers.meshvy]` one) replaced by `server`,
     /// or the table added at the end. Everything else is kept as written.
     static func config(_ existing: String, server: JSONValue) -> String {
-        let header = "[mcp_servers.meshvy]"
+        let header = "[mcp_servers.openconvoy]"
         var kept: [String] = []
         var inside = false
         for line in existing.components(separatedBy: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("[") { inside = trimmed == header }
+            // The table from before the rename goes too.
+            if trimmed.hasPrefix("[") { inside = trimmed == header || trimmed == "[mcp_servers.meshvy]" }
             if !inside { kept.append(line) }
         }
         while kept.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { kept.removeLast() }
@@ -422,7 +424,7 @@ public struct GrokBuildRuntime: CLIRuntime {
             turn.lastText = ""
             let data = event["data"] ?? event
             let name = (data["title"]?.string ?? data["name"]?.string ?? data["kind"]?.string ?? "tool")
-                .replacingOccurrences(of: "meshvy__", with: "")
+                .replacingOccurrences(of: "openconvoy__", with: "")
             activity(.tool(name: name, summary: APIRuntime.summary(of: data["rawInput"] ?? data["input"] ?? [:])))
         case "usage":
             turn.usage = Self.usage(event["data"] ?? event) ?? turn.usage
