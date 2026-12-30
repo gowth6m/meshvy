@@ -7,21 +7,21 @@ import SwiftUI
 /// Harnesses run against the shipped binary, by CI and `Scripts/make-shots.sh`.
 /// Each prints "<NAME> OK" and exits 0, or says what broke and exits 1.
 ///
-///     Meshvy --mcptest                        the `meshvy mcp` bridge, end to end
-///     Meshvy --snapshot out.png [--thread ID] [--page projects|plugins]
+///     OpenConvoy --mcptest                        the `OpenConvoy mcp` bridge, end to end
+///     OpenConvoy --snapshot out.png [--thread ID] [--page projects|plugins]
 ///                                [--panel context|expanded|hidden] [--sidebar-closed]
-///                                [--search QUERY] [-meshvy.snapshotTerminal YES]
+///                                [--search QUERY] [-openconvoy.snapshotTerminal YES]
 ///                                             the window, on the demo project
-///     Meshvy --snapshot-settings out.png [--tab accounts]
+///     OpenConvoy --snapshot-settings out.png [--tab accounts]
 ///                                             Settings, on the demo accounts, on one page
-///     Meshvy --snapshot-project-settings out.png [--tab usage]
+///     OpenConvoy --snapshot-project-settings out.png [--tab usage]
 ///                                             Project settings for the demo project, on one page
-///     Meshvy --snapshot-new-project out.png   the New project window
-///     Meshvy --snapshot-diff out.png          a thread's diff, with a comment
+///     OpenConvoy --snapshot-new-project out.png   the New project window
+///     OpenConvoy --snapshot-diff out.png          a thread's diff, with a comment
 ///
-/// Add `-meshvy.theme light` or `dark` to pick the theme for one run: an
+/// Add `-openconvoy.theme light` or `dark` to pick the theme for one run: an
 /// argument of that form overrides the saved setting without changing it.
-/// `-meshvy.textScale 1.4` does the same for the text size (0.8 to 1.4).
+/// `-openconvoy.textScale 1.4` does the same for the text size (0.8 to 1.4).
 /// `--sidebar-closed` draws the window with its sidebar closed, and `--search`
 /// with the ⌘K palette open on QUERY (pass "" for the empty palette).
 @MainActor
@@ -65,14 +65,14 @@ enum DevTools {
             if arguments.contains("--sidebar-closed") {
                 // For this run only: the argument domain is never saved.
                 var overrides = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-                overrides["meshvy.sidebarVisible"] = false
+                overrides["openconvoy.sidebarVisible"] = false
                 UserDefaults.standard.setVolatileDomain(overrides, forName: UserDefaults.argumentDomain)
             }
             Snapshot.run(to: path, thread: value("--thread", in: arguments),
                          page: value("--page", in: arguments).flatMap(SidebarPage.init(rawValue:)) ?? .project,
                          panel: value("--panel", in: arguments),
                          search: value("--search", in: arguments),
-                         terminal: UserDefaults.standard.bool(forKey: "meshvy.snapshotTerminal"))
+                         terminal: UserDefaults.standard.bool(forKey: "openconvoy.snapshotTerminal"))
             return true
         }
         return false
@@ -94,7 +94,7 @@ enum DevTools {
 enum MCPTest {
     static func run() {
         let socket = FileManager.default.temporaryDirectory
-            .appendingPathComponent("meshvy-mcptest-\(ProcessInfo.processInfo.processIdentifier).sock").path
+            .appendingPathComponent("openconvoy-mcptest-\(ProcessInfo.processInfo.processIdentifier).sock").path
         let server = ToolBridgeServer(path: socket) { request in
             ToolOutput("echo \(request.conversation) \(request.name) \(request.input["text"]?.string ?? "")")
         }
@@ -166,7 +166,7 @@ enum Snapshot {
             MainActor.assumeIsolated {
                 NSApp.windows.first { $0.isVisible }?.setContentSize(NSSize(width: 1440, height: 900))
                 if let search {
-                    NotificationCenter.default.post(name: .meshvySearch, object: search)
+                    NotificationCenter.default.post(name: .openconvoySearch, object: search)
                 }
                 // Opened once the window is up, as a person would, so the
                 // shell starts in a laid-out drawer.

@@ -18,7 +18,7 @@ jobs:
         run: |
           # SwiftPM rejects an undeclared dependency and a cycle, but it has no
           # opinion about direction: nothing in the manifest stops AppShell
-          # appearing in MeshvyCore's dependencies. This checks the tier order
+          # appearing in OpenConvoyCore's dependencies. This checks the tier order
           # in Docs/Architecture/0001-modular-monolith.md.
           #
           # First, because it reads the manifest and takes a second — there is
@@ -61,9 +61,9 @@ jobs:
           # own machinery, and they are what has actually caught regressions.
           # Each prints "<NAME> OK" and exits non-zero otherwise.
           set -o pipefail
-          BIN="$(swift build -c release --show-bin-path)/Meshvy"
+          BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
 
-          # Starts the binary as `Meshvy mcp`, the way Claude Code, Codex
+          # Starts the binary as `OpenConvoy mcp`, the way Claude Code, Codex
           # and Antigravity do, and checks a tool call crosses the socket to
           # the app and comes back.
           "$BIN" --mcptest
@@ -71,41 +71,41 @@ jobs:
           # Draws the window on the demo project, so a reviewer can see what
           # a change looks like without building it.
           for theme in dark light; do
-            "$BIN" --snapshot "$RUNNER_TEMP/project-$theme.png" -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/thread-$theme.png" --thread t-audit -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/plan-$theme.png" --thread t-sessions -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/queue-$theme.png" --thread t-api -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/handoff-$theme.png" --thread t-api-bench -meshvy.theme "$theme" -meshvy.expandTurnLogs YES
-            "$BIN" --snapshot "$RUNNER_TEMP/delegate-$theme.png" --thread t-api-bench -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/pull-request-$theme.png" --thread t-payments -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/terminal-$theme.png" --thread t-payments -meshvy.theme "$theme" -meshvy.snapshotTerminal YES
-            "$BIN" --snapshot "$RUNNER_TEMP/edit-message-$theme.png" --thread t-coupons -meshvy.theme "$theme" -meshvy.editMessage m-coupons-2
-            "$BIN" --snapshot "$RUNNER_TEMP/edit-message-wide-$theme.png" --thread t-coupons --panel expanded -meshvy.theme "$theme" -meshvy.editMessage m-coupons-2
-            "$BIN" --snapshot "$RUNNER_TEMP/turn-log-$theme.png" --thread t-payments --panel expanded -meshvy.theme "$theme" -meshvy.expandTurnLogs YES
-            "$BIN" --snapshot "$RUNNER_TEMP/composer-$theme.png" --thread t-payments --panel expanded -meshvy.theme "$theme" -meshvy.snapshotDraft "/"
-            "$BIN" --snapshot "$RUNNER_TEMP/projects-$theme.png" --page projects -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/plugins-$theme.png" --page plugins -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/sidebar-closed-$theme.png" -meshvy.theme "$theme" --sidebar-closed
-            "$BIN" --snapshot "$RUNNER_TEMP/context-$theme.png" --panel context -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/panel-expanded-$theme.png" --panel expanded -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/search-$theme.png" --search "" -meshvy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/search-query-$theme.png" --search "api" -meshvy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/project-$theme.png" -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/thread-$theme.png" --thread t-audit -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/plan-$theme.png" --thread t-sessions -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/queue-$theme.png" --thread t-api -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/handoff-$theme.png" --thread t-api-bench -openconvoy.theme "$theme" -openconvoy.expandTurnLogs YES
+            "$BIN" --snapshot "$RUNNER_TEMP/delegate-$theme.png" --thread t-api-bench -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/pull-request-$theme.png" --thread t-payments -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/terminal-$theme.png" --thread t-payments -openconvoy.theme "$theme" -openconvoy.snapshotTerminal YES
+            "$BIN" --snapshot "$RUNNER_TEMP/edit-message-$theme.png" --thread t-coupons -openconvoy.theme "$theme" -openconvoy.editMessage m-coupons-2
+            "$BIN" --snapshot "$RUNNER_TEMP/edit-message-wide-$theme.png" --thread t-coupons --panel expanded -openconvoy.theme "$theme" -openconvoy.editMessage m-coupons-2
+            "$BIN" --snapshot "$RUNNER_TEMP/turn-log-$theme.png" --thread t-payments --panel expanded -openconvoy.theme "$theme" -openconvoy.expandTurnLogs YES
+            "$BIN" --snapshot "$RUNNER_TEMP/composer-$theme.png" --thread t-payments --panel expanded -openconvoy.theme "$theme" -openconvoy.snapshotDraft "/"
+            "$BIN" --snapshot "$RUNNER_TEMP/projects-$theme.png" --page projects -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/plugins-$theme.png" --page plugins -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/sidebar-closed-$theme.png" -openconvoy.theme "$theme" --sidebar-closed
+            "$BIN" --snapshot "$RUNNER_TEMP/context-$theme.png" --panel context -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/panel-expanded-$theme.png" --panel expanded -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/search-$theme.png" --search "" -openconvoy.theme "$theme"
+            "$BIN" --snapshot "$RUNNER_TEMP/search-query-$theme.png" --search "api" -openconvoy.theme "$theme"
             for tab in appearance accounts models usage connections apps; do
-              "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
+              "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$tab-$theme.png" --tab "$tab" -openconvoy.theme "$theme"
             done
-            "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -meshvy.theme "$theme"
-            "$BIN" --snapshot-diff "$RUNNER_TEMP/diff-$theme.png" -meshvy.theme "$theme"
+            "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -openconvoy.theme "$theme"
+            "$BIN" --snapshot-diff "$RUNNER_TEMP/diff-$theme.png" -openconvoy.theme "$theme"
             for tab in general notifications memory scheduled environment usage advanced; do
-              "$BIN" --snapshot-project-settings "$RUNNER_TEMP/project-settings-$tab-$theme.png" --tab "$tab" -meshvy.theme "$theme"
+              "$BIN" --snapshot-project-settings "$RUNNER_TEMP/project-settings-$tab-$theme.png" --tab "$tab" -openconvoy.theme "$theme"
             done
           done
 
           # The same window at the smallest and largest text sizes.
           for scale in 0.8 1.4; do
-            "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-project.png" -meshvy.theme light -meshvy.textScale "$scale"
-            "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-thread.png" --thread t-audit -meshvy.theme light -meshvy.textScale "$scale"
+            "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-project.png" -openconvoy.theme light -openconvoy.textScale "$scale"
+            "$BIN" --snapshot "$RUNNER_TEMP/text-$scale-thread.png" --thread t-audit -openconvoy.theme light -openconvoy.textScale "$scale"
           done
-          "$BIN" --snapshot-settings "$RUNNER_TEMP/text-1.4-settings.png" --tab accounts -meshvy.theme dark -meshvy.textScale 1.4
+          "$BIN" --snapshot-settings "$RUNNER_TEMP/text-1.4-settings.png" --tab accounts -openconvoy.theme dark -openconvoy.textScale 1.4
 
       - name: Upload the snapshots
         if: always()

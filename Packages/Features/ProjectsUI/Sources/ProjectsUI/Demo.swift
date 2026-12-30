@@ -74,13 +74,13 @@ public enum Demo {
                             update: .ready),
             ],
             checklist: "Add Apple Pay to checkout\n\n✓ Read the payment step\n✓ Add the Apple Pay button and session\n✓ Tests for the new flow\n✓ Open the PR",
-            folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12",
+            folder: "~/.openconvoy/projects/p-demo/threads/add-apple-pay-ab12",
             usage: Usage(inputTokens: 48_200, outputTokens: 182_400, cacheWriteTokens: 1_310_000, cacheReadTokens: 38_900_000),
             pullRequests: [
                 PullRequest(url: "https://github.com/acme/shop-web/pull/212", number: 212,
-                            title: "feat: Apple Pay in checkout", branch: "meshvy/add-apple-pay-ab12", base: "main",
+                            title: "feat: Apple Pay in checkout", branch: "openconvoy/add-apple-pay-ab12", base: "main",
                             state: .open, checks: .passing,
-                            folder: "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12", updatedAt: now,
+                            folder: "~/.openconvoy/projects/p-demo/threads/add-apple-pay-ab12", updatedAt: now,
                             additions: 1_240, deletions: 312),
             ]
         )
@@ -162,16 +162,16 @@ public enum Demo {
             usage: Usage(inputTokens: 12_000, outputTokens: 40_500, cacheWriteTokens: 820_000, cacheReadTokens: 9_100_000),
             pullRequests: [
                 PullRequest(url: "https://github.com/acme/shop-api/pull/205", number: 205, title: "fix: round coupons per line",
-                            branch: "meshvy/fix-coupon-rounding-x7k2", base: "main", state: .merged, checks: .passing,
-                            folder: "~/.meshvy/projects/p-demo/threads/fix-coupon-rounding-x7k2", updatedAt: ago(60 * 25),
+                            branch: "openconvoy/fix-coupon-rounding-x7k2", base: "main", state: .merged, checks: .passing,
+                            folder: "~/.openconvoy/projects/p-demo/threads/fix-coupon-rounding-x7k2", updatedAt: ago(60 * 25),
                             additions: 86, deletions: 41),
             ],
             // Both turns kept a snapshot of the worktree, so editing either
             // message can also put the files back.
             checkpoints: [1, 2].map { turn in
                 TurnCheckpoint(turn: turn, at: ago(60 * 26), messageIDs: ["m-coupons-\(turn)"], snapshots: [
-                    FileSnapshot(repository: "~/.meshvy/projects/p-demo/threads/fix-coupon-rounding-x7k2",
-                                 ref: "refs/meshvy/checkpoints/t-coupons/\(turn)", commit: "0000000", head: nil),
+                    FileSnapshot(repository: "~/.openconvoy/projects/p-demo/threads/fix-coupon-rounding-x7k2",
+                                 ref: "refs/openconvoy/checkpoints/t-coupons/\(turn)", commit: "0000000", head: nil),
                 ])
             }
         )
@@ -221,13 +221,13 @@ public enum Demo {
                 ChatMessage(at: ago(5), author: .system, kind: .modelSwitch,
                             text: "Switched from \(sonnet.label) to \(gemini.label). Its context can't move across, so its next turn starts with a summary of this thread.",
                             detail: """
-                            You are taking over the thread "Benchmark the batched query" from \(sonnet.label). Its context did not carry over to \(gemini.label), so Meshvy wrote down what happened so far. Carry on from where it left off.
+                            You are taking over the thread "Benchmark the batched query" from \(sonnet.label). Its context did not carry over to \(gemini.label), so OpenConvoy wrote down what happened so far. Carry on from where it left off.
 
                             ## The task, from the thread "Speed up the cart API"
                             Benchmark GET /cart with 10, 40 and 140 items, before and after the batched price query.
 
                             ## Folder
-                            ~/.meshvy/projects/p-demo/threads/speed-up-cart-api-k2m9
+                            ~/.openconvoy/projects/p-demo/threads/speed-up-cart-api-k2m9
 
                             ## The conversation so far
                             [you (\(sonnet.label))] Wrote bench/cart.swift; 10 and 40 items done.
@@ -362,13 +362,13 @@ public enum Demo {
     /// Messages shown as waiting for the running turn to end.
     public static let queued: [String: [String: Set<String>]] = ["p-demo": ["t-api": ["m-api-queued"]]]
 
-    // MARK: - meshvy.json
+    // MARK: - openconvoy.json
 
-    /// The demo project's meshvy.json, for Project settings > Environment.
+    /// The demo project's openconvoy.json, for Project settings > Environment.
     public static func actionsFile(for folder: String) -> ProjectActions? {
         switch folder {
         case "~/code/shop-web":
-            return ProjectActions(setup: ["pnpm install", "cp \"$MESHVY_REPOSITORY/.env\" .env"], actions: [
+            return ProjectActions(setup: ["pnpm install", "cp \"$OPENCONVOY_REPOSITORY/.env\" .env"], actions: [
                 ProjectAction(name: "Test", command: "pnpm test"),
                 ProjectAction(name: "Lint", command: "pnpm lint"),
                 ProjectAction(name: "Run", command: "pnpm dev"),
@@ -383,7 +383,7 @@ public enum Demo {
     /// server is running.
     public static func actionRuns(thread: String, now: Date = Date()) -> (actions: [ProjectAction], runs: [ActionRun])? {
         guard thread == "t-payments" else { return nil }
-        let folder = "~/.meshvy/projects/p-demo/threads/add-apple-pay-ab12"
+        let folder = "~/.openconvoy/projects/p-demo/threads/add-apple-pay-ab12"
         let actions = (actionsFile(for: "~/code/shop-web")?.actions ?? []).map { action -> ProjectAction in
             var action = action
             action.folder = folder

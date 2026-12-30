@@ -41,7 +41,7 @@ final class ScriptedGitHub: PullRequestService, @unchecked Sendable {
 
     func open(folder: String, title: String, body: String, base: String?, draft: Bool) async throws -> PullRequest {
         current(PullRequest(url: "https://github.com/acme/shop/pull/7", number: 7, title: title,
-                            branch: "meshvy/fix-login-1111", base: "main", state: .open, folder: folder))
+                            branch: "openconvoy/fix-login-1111", base: "main", state: .open, folder: folder))
     }
 
     func status(of pullRequest: PullRequest) async throws -> PullRequest {

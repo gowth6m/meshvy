@@ -5,12 +5,12 @@ import Glibc
 import Darwin
 #endif
 
-/// Meshvy as an MCP server for other apps: Claude Desktop, Claude Code,
+/// OpenConvoy as an MCP server for other apps: Claude Desktop, Claude Code,
 /// Cursor, Raycast or a script can list projects, start a thread, send it a
 /// message and read where it stands.
 ///
 /// It works like the project tools' bridge. The other app starts
-/// `Meshvy mcp --external` as a stdio MCP server; that process holds no
+/// `OpenConvoy mcp --external` as a stdio MCP server; that process holds no
 /// state and forwards each call over one Unix socket to the running app,
 /// which answers it here against every open project. The socket sits in the
 /// same folder only this user can open, and the app only listens on it while
@@ -26,7 +26,7 @@ public struct ExternalAPI: Sendable {
 
     /// The app-wide socket, beside the per-project ones.
     public static func socketPath() -> String {
-        "/tmp/meshvy-\(getuid())/app.sock"
+        "/tmp/openconvoy-\(getuid())/app.sock"
     }
 
     /// What the MCP process puts in `ToolBridge.Request.conversation`: the
@@ -35,7 +35,7 @@ public struct ExternalAPI: Sendable {
 
     /// Said when the socket isn't there.
     public static let unreachable =
-        "Meshvy isn't running, or \"Let other apps start threads\" is off in Meshvy's Settings > Other apps. Open Meshvy and turn it on, then try again."
+        "OpenConvoy isn't running, or \"Let other apps start threads\" is off in OpenConvoy's Settings > Other apps. Open OpenConvoy and turn it on, then try again."
 
     /// Starts answering other apps on the socket. Keep the server for as
     /// long as the setting is on; `stop()` it when it is turned off.
@@ -50,7 +50,7 @@ public struct ExternalAPI: Sendable {
     public static let specs: [ToolSpec] = [
         ToolSpec(
             name: "list_projects",
-            description: "List the person's Meshvy projects with their id, name, folders and how many threads are working or waiting on them.",
+            description: "List the person's OpenConvoy projects with their id, name, folders and how many threads are working or waiting on them.",
             inputSchema: Schema.object([:])
         ),
         ToolSpec(
@@ -63,7 +63,7 @@ public struct ExternalAPI: Sendable {
         ),
         ToolSpec(
             name: "start_thread",
-            description: "Start a Meshvy thread for one piece of work. It runs in parallel in its own folder (a git worktree when the project's folder is a repository), on the project's thread model unless you name one, and treats the task as the person's own words. Returns the thread id; check on it with thread_status.",
+            description: "Start an OpenConvoy thread for one piece of work. It runs in parallel in its own folder (a git worktree when the project's folder is a repository), on the project's thread model unless you name one, and treats the task as the person's own words. Returns the thread id; check on it with thread_status.",
             inputSchema: Schema.object([
                 "project": Schema.string(projectHint),
                 "task": Schema.string("What the thread should do, in full: the goal, what done looks like, and anything it can't find out by itself."),
@@ -94,8 +94,8 @@ public struct ExternalAPI: Sendable {
     static let projectHint = "The project's id or name, from list_projects. May be left out when there is only one project."
 
     static let instructions = """
-        Meshvy runs AI coding work as projects: a coordinator chat plus threads that each do one piece of work on any model. \
-        Use these tools to hand work to Meshvy and check on it. Call list_projects first, then start_thread; \
+        OpenConvoy runs AI coding work as projects: a coordinator chat plus threads that each do one piece of work on any model. \
+        Use these tools to hand work to OpenConvoy and check on it. Call list_projects first, then start_thread; \
         poll thread_status rather than waiting, since a thread can take minutes to hours. \
         A thread that is Waiting on you needs the person: tell them, don't answer for them unless they asked you to.
         """
@@ -111,7 +111,7 @@ public struct ExternalAPI: Sendable {
             case "start_thread": return try await startThread(request.input, client: client)
             case "thread_status": return try await threadStatus(request.input)
             case "message_thread": return try await messageThread(request.input, client: client)
-            default: return .error("Meshvy has no tool \(request.name). Call tools/list.")
+            default: return .error("OpenConvoy has no tool \(request.name). Call tools/list.")
             }
         } catch {
             return .error(ProjectEngine.message(error))
@@ -139,7 +139,7 @@ public struct ExternalAPI: Sendable {
             let folders = state.settings.folders.isEmpty ? "" : " · " + state.settings.folders.joined(separator: ", ")
             lines.append("\(state.id) \"\(state.settings.name)\": \(parts.joined(separator: ", "))\(folders)")
         }
-        return ToolOutput(lines.isEmpty ? "No projects. The person can make one in Meshvy with File > New Project." : lines.joined(separator: "\n"))
+        return ToolOutput(lines.isEmpty ? "No projects. The person can make one in OpenConvoy with File > New Project." : lines.joined(separator: "\n"))
     }
 
     private func listThreads(_ input: JSONValue) async throws -> ToolOutput {
@@ -201,7 +201,7 @@ public struct ExternalAPI: Sendable {
 
     /// The note in the chat that says the last message came from another app.
     static func via(_ client: String?, _ verb: String) -> String {
-        "\(verb) from \(client ?? "another app") through Meshvy's MCP server."
+        "\(verb) from \(client ?? "another app") through OpenConvoy's MCP server."
     }
 
     /// The project the input names: by id, or by name ignoring case, or the
@@ -215,7 +215,7 @@ public struct ExternalAPI: Sendable {
             candidates = open.filter { !$0.state.isArchived }
             guard candidates.count == 1 else {
                 throw ToolInputError(candidates.isEmpty
-                    ? "No projects. The person can make one in Meshvy with File > New Project."
+                    ? "No projects. The person can make one in OpenConvoy with File > New Project."
                     : "Say which project: \(candidates.map { "\"\($0.state.settings.name)\"" }.joined(separator: ", ")).")
             }
         } else if let exact = open.first(where: { $0.state.id == wanted }) {
@@ -229,7 +229,7 @@ public struct ExternalAPI: Sendable {
         }
         let found = candidates[0]
         if forWork && found.state.isArchived {
-            throw ToolInputError("\"\(found.state.settings.name)\" is archived. The person can restore it from Meshvy's Projects page.")
+            throw ToolInputError("\"\(found.state.settings.name)\" is archived. The person can restore it from OpenConvoy's Projects page.")
         }
         return found.engine
     }
@@ -264,7 +264,7 @@ extension ProjectEngine {
             case .person: who = "person"
             case .coordinator: who = "coordinator"
             case .thread: who = "thread"
-            case .system: who = "meshvy"
+            case .system: who = "openconvoy"
             }
             let kind = message.update.map { " [\($0.rawValue)]" } ?? ""
             return "\(who)\(kind): \(message.text)"

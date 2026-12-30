@@ -5,19 +5,19 @@ import SwiftUI
 import UpdateKit
 
 extension Notification.Name {
-    public static let meshvyNewProject = Notification.Name("meshvy.newProject")
-    public static let meshvyProjectSettings = Notification.Name("meshvy.projectSettings")
+    public static let openconvoyNewProject = Notification.Name("openconvoy.newProject")
+    public static let openconvoyProjectSettings = Notification.Name("openconvoy.projectSettings")
     /// Opens Settings; the object can name an `AppSettingsTab` raw value.
-    public static let meshvyAppSettings = Notification.Name("meshvy.appSettings")
-    public static let meshvyCheckForUpdates = Notification.Name("meshvy.checkForUpdates")
-    public static let meshvyNextWaiting = Notification.Name("meshvy.nextWaiting")
-    public static let meshvySearch = Notification.Name("meshvy.search")
-    public static let meshvyToggleSidebar = Notification.Name("meshvy.toggleSidebar")
-    public static let meshvyBack = Notification.Name("meshvy.back")
-    public static let meshvyForward = Notification.Name("meshvy.forward")
-    public static let meshvyTogglePanel = Notification.Name("meshvy.togglePanel")
-    public static let meshvyNewThread = Notification.Name("meshvy.newThread")
-    public static let meshvyShortcuts = Notification.Name("meshvy.shortcuts")
+    public static let openconvoyAppSettings = Notification.Name("openconvoy.appSettings")
+    public static let openconvoyCheckForUpdates = Notification.Name("openconvoy.checkForUpdates")
+    public static let openconvoyNextWaiting = Notification.Name("openconvoy.nextWaiting")
+    public static let openconvoySearch = Notification.Name("openconvoy.search")
+    public static let openconvoyToggleSidebar = Notification.Name("openconvoy.toggleSidebar")
+    public static let openconvoyBack = Notification.Name("openconvoy.back")
+    public static let openconvoyForward = Notification.Name("openconvoy.forward")
+    public static let openconvoyTogglePanel = Notification.Name("openconvoy.togglePanel")
+    public static let openconvoyNewThread = Notification.Name("openconvoy.newThread")
+    public static let openconvoyShortcuts = Notification.Name("openconvoy.shortcuts")
 }
 
 /// The window: the sidebar with its places and recent projects, then the
@@ -36,8 +36,8 @@ public struct ProjectsRootView: View {
     @State private var showUpdate = false
     @State private var showShortcuts = false
     @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
-    @AppStorage("meshvy.sidebarVisible") private var sidebarVisible = true
-    @AppStorage("meshvy.sidebarWidth") private var sidebarWidth: Double = 248
+    @AppStorage("openconvoy.sidebarVisible") private var sidebarVisible = true
+    @AppStorage("openconvoy.sidebarWidth") private var sidebarWidth: Double = 248
     /// The width while the divider is dragged; saved when the drag ends.
     @State private var draggedSidebarWidth: CGFloat?
     @State private var fullScreen = false
@@ -97,19 +97,19 @@ public struct ProjectsRootView: View {
             }
         }
         .apply { opensDialogs($0) }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyNextWaiting)) { _ in model.openNextWaiting() }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvySearch)) { note in
+        .onReceive(NotificationCenter.default.publisher(for: .openconvoyNextWaiting)) { _ in model.openNextWaiting() }
+        .onReceive(NotificationCenter.default.publisher(for: .openconvoySearch)) { note in
             // ⌘K again closes it. The note can carry a query to start from.
             searchQuery = note.object as? String ?? ""
             withAnimation(.easeOut(duration: 0.14)) { showSearch.toggle() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyToggleSidebar)) { _ in toggleSidebar() }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyBack)) { _ in model.goBack() }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyForward)) { _ in model.goForward() }
+        .onReceive(NotificationCenter.default.publisher(for: .openconvoyToggleSidebar)) { _ in toggleSidebar() }
+        .onReceive(NotificationCenter.default.publisher(for: .openconvoyBack)) { _ in model.goBack() }
+        .onReceive(NotificationCenter.default.publisher(for: .openconvoyForward)) { _ in model.goForward() }
         .onChange(of: model.location) { old, new in model.moved(from: old, to: new) }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyTogglePanel)) { _ in togglePanel() }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyNewThread)) { _ in startThread() }
-        .onReceive(NotificationCenter.default.publisher(for: .meshvyShortcuts)) { _ in showShortcuts = true }
+        .onReceive(NotificationCenter.default.publisher(for: .openconvoyTogglePanel)) { _ in togglePanel() }
+        .onReceive(NotificationCenter.default.publisher(for: .openconvoyNewThread)) { _ in startThread() }
+        .onReceive(NotificationCenter.default.publisher(for: .openconvoyShortcuts)) { _ in showShortcuts = true }
         .onAppear { NSApp.appearance = theme.appearance }
         .onChange(of: theme) { _, theme in NSApp.appearance = theme.appearance }
         .onChange(of: updates.availableRelease) { _, release in
@@ -121,16 +121,16 @@ public struct ProjectsRootView: View {
     /// dialogs and Check for Updates.
     private func opensDialogs(_ content: some View) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .meshvyNewProject)) { _ in showNewProject = true }
-            .onReceive(NotificationCenter.default.publisher(for: .meshvyProjectSettings)) { note in
+            .onReceive(NotificationCenter.default.publisher(for: .openconvoyNewProject)) { _ in showNewProject = true }
+            .onReceive(NotificationCenter.default.publisher(for: .openconvoyProjectSettings)) { note in
                 settingsTab = (note.object as? String).flatMap(ProjectSettingsTab.init(rawValue:)) ?? .general
                 settingsFor = model.selected
             }
-            .onReceive(NotificationCenter.default.publisher(for: .meshvyAppSettings)) { note in
+            .onReceive(NotificationCenter.default.publisher(for: .openconvoyAppSettings)) { note in
                 appSettingsTab = (note.object as? String).flatMap(AppSettingsTab.init(rawValue:)) ?? .appearance
                 showAppSettings = true
             }
-            .onReceive(NotificationCenter.default.publisher(for: .meshvyCheckForUpdates)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .openconvoyCheckForUpdates)) { _ in
                 updates.check(announceNoUpdate: true)
                 showUpdate = true
             }
@@ -273,7 +273,7 @@ struct UpdateSheet: View {
     private var release: UpdateService.Release? { updates.availableRelease }
 
     var body: some View {
-        SheetFrame(title: release.map { "Meshvy \($0.version) is available" } ?? "Updates", subtitle: subtitle) {
+        SheetFrame(title: release.map { "OpenConvoy \($0.version) is available" } ?? "Updates", subtitle: subtitle) {
             VStack(alignment: .leading, spacing: 14) {
                 switch updates.state {
                 case .checking:

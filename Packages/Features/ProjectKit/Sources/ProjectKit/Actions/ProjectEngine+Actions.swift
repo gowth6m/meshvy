@@ -1,7 +1,7 @@
 import Foundation
 import ProcessKit
 
-/// meshvy.json in the engine: setup for each new worktree before its first
+/// openconvoy.json in the engine: setup for each new worktree before its first
 /// turn, and the action buttons the person presses on a thread.
 extension ProjectEngine {
     /// The actions files in a thread's folder.
@@ -46,7 +46,7 @@ extension ProjectEngine {
     /// first turn start. A failed setup doesn't stop the thread: the thread
     /// is told what failed, so it can fix it or work around it.
     ///
-    /// Only folders Meshvy made for the thread are set up. A thread working
+    /// Only folders OpenConvoy made for the thread are set up. A thread working
     /// in one of the project's own folders shares it, already set up.
     func setUpWorktree(_ id: String) {
         guard let folder = state.conversation(id)?.folder, !state.settings.folders.contains(folder) else { return }
@@ -84,7 +84,7 @@ extension ProjectEngine {
             deliver(Wake(
                 kind: .relay,
                 text: """
-                [setup] Meshvy ran the setup commands from \(ProjectActions.fileName) in your folder\(where_), and `\(failure.action.command)` failed. \
+                [setup] OpenConvoy ran the setup commands from \(ProjectActions.fileName) in your folder\(where_), and `\(failure.action.command)` failed. \
                 Fix it or work around it before relying on the folder. Its last output:
                 ```
                 \(failure.tail())
@@ -103,11 +103,11 @@ extension ProjectEngine {
     /// repository it was cut from, to copy untracked files such as `.env`.
     static func actionEnvironment(thread: Conversation, folder: String) async -> [String: String] {
         var environment = [
-            "MESHVY_THREAD_ID": thread.id,
-            "MESHVY_THREAD_TITLE": thread.title,
-            "MESHVY_WORKTREE": folder,
+            "OPENCONVOY_THREAD_ID": thread.id,
+            "OPENCONVOY_THREAD_TITLE": thread.title,
+            "OPENCONVOY_WORKTREE": folder,
         ]
-        if let repository = await repository(of: folder) { environment["MESHVY_REPOSITORY"] = repository }
+        if let repository = await repository(of: folder) { environment["OPENCONVOY_REPOSITORY"] = repository }
         return environment
     }
 

@@ -61,7 +61,7 @@ public enum PermissionMode: String, Codable, Hashable, Sendable, CaseIterable, C
     }
 
     /// What the mode means for a runtime that can't hand its prompts to
-    /// Meshvy, for the picker to say. Nil when approvals come as cards.
+    /// OpenConvoy, for the picker to say. Nil when approvals come as cards.
     public func limits(for runtime: Runtime) -> String? {
         switch (runtime, self) {
         case (_, .fullAccess), (.api, _), (.claudeCode, _): return nil
@@ -81,7 +81,7 @@ public enum PermissionMode: String, Codable, Hashable, Sendable, CaseIterable, C
 public enum ToolKind: String, Codable, Hashable, Sendable {
     case read, edit, command, other
 
-    /// Classifies a tool by the name a runtime gives it: Meshvy's own
+    /// Classifies a tool by the name a runtime gives it: OpenConvoy's own
     /// `run_command`, Claude Code's `Bash` and `Edit`, and so on.
     public init(tool name: String) {
         let bare = name.components(separatedBy: "__").last ?? name

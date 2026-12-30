@@ -29,10 +29,10 @@ onto the main actor whenever it changes. Views never call the engine directly.
 - `ThreadTerminal.swift` — a thread's terminal drawer (⌘J), in its worktree
 - `ModelPicker.swift` — every model, searchable
 - `ProjectSheets.swift` — new project and project settings
-- `AppSettingsView.swift` — Meshvy ▸ Settings
+- `AppSettingsView.swift` — OpenConvoy ▸ Settings
 - `Components.swift`, `Demo.swift`
 
 ## Tests
 
 None as a suite: the logic is in `ProjectKit`. CI draws the window with
-`Meshvy --snapshot` and attaches the pictures to each build.
+`OpenConvoy --snapshot` and attaches the pictures to each build.

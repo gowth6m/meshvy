@@ -9,7 +9,7 @@ struct GitLabTests {
     func parse() throws {
         let json = """
         {"iid":12,"web_url":"https://gitlab.com/acme/shop/-/merge_requests/12","title":"fix: login","state":"opened",
-         "draft":false,"source_branch":"meshvy/fix-login","target_branch":"main","head_pipeline":{"status":"running"}}
+         "draft":false,"source_branch":"openconvoy/fix-login","target_branch":"main","head_pipeline":{"status":"running"}}
         """
         let request = try GitLabMergeRequests.parse(Data(json.utf8), folder: "/tmp/x")
         #expect(request.number == 12)
@@ -17,7 +17,7 @@ struct GitLabTests {
         #expect(request.checks == .pending)
         #expect(request.host == .gitlab)
         #expect(request.reference == "!12")
-        #expect(request.summary.contains("meshvy/fix-login → main"))
+        #expect(request.summary.contains("openconvoy/fix-login → main"))
 
         let draft = try GitLabMergeRequests.parse(Data(json.replacingOccurrences(of: "\"draft\":false", with: "\"draft\":true").utf8), folder: "/tmp/x")
         #expect(draft.state == .draft)
@@ -39,9 +39,9 @@ struct GitLabTests {
     @Test("finds the merge request in glab's output, and its project")
     func output() {
         let output = """
-        Creating merge request for meshvy/fix-login into main in acme/shop
+        Creating merge request for openconvoy/fix-login into main in acme/shop
 
-        !12 fix: login (meshvy/fix-login)
+        !12 fix: login (openconvoy/fix-login)
          https://gitlab.example.com/acme/team/shop/-/merge_requests/12
         """
         let url = GitLabMergeRequests.requestURL(in: output)

@@ -3,7 +3,7 @@ import Foundation
 /// The tools every coordinator and thread uses to reach the person and each
 /// other, whatever model runs it. They mirror the tools Claude has inside a
 /// Claude project. API runtimes call them directly; CLI runtimes reach them
-/// through `meshvy mcp`.
+/// through `OpenConvoy mcp`.
 public enum ProjectTools {
     public enum Role: Sendable {
         case coordinator, thread
@@ -101,7 +101,7 @@ public enum ProjectTools {
                         "title": Schema.string("Three to six words, leading with the verb of the goal, such as Fix Safari export button."),
                         "task": Schema.string("A complete brief: the goal, what you already know, where to look, and what done looks like. The thread sees nothing else of this chat."),
                         "model": Schema.string("Optional model for this thread, as a spec from the allowed list in your brief, such as codex:gpt-6.2-sol. Leave out to use the project default."),
-                        "issue": Schema.string("Optional Linear or Jira issue the thread works on, by key or link. Meshvy adds the issue's text to the brief and links the thread to it."),
+                        "issue": Schema.string("Optional Linear or Jira issue the thread works on, by key or link. OpenConvoy adds the issue's text to the brief and links the thread to it."),
                         "plan_first": Schema.boolean("Start the thread in plan mode: it explores, posts a plan for the person to approve, and changes nothing until they do. Leave out to follow the project setting; set true when the person asks to see a plan first or the change is large or risky."),
                     ], required: ["title", "task"])
                 ),
@@ -116,7 +116,7 @@ public enum ProjectTools {
                 ),
                 ToolSpec(
                     name: "message_thread",
-                    description: "Send a follow-up or answer to a thread. A resolved thread is reopened. To move the thread to another model as well, for example when the person asks for it, give model: a model that can't pick up the old one's context gets Meshvy's handoff summary of the thread.",
+                    description: "Send a follow-up or answer to a thread. A resolved thread is reopened. To move the thread to another model as well, for example when the person asks for it, give model: a model that can't pick up the old one's context gets OpenConvoy's handoff summary of the thread.",
                     inputSchema: Schema.object([
                         "thread_id": Schema.string("The thread's id."),
                         "text": Schema.string("The message."),
@@ -125,7 +125,7 @@ public enum ProjectTools {
                 ),
                 ToolSpec(
                     name: "list_projects",
-                    description: "List the person's other Meshvy projects you can message. Works only when this project's settings let projects message each other.",
+                    description: "List the person's other OpenConvoy projects you can message. Works only when this project's settings let projects message each other.",
                     inputSchema: Schema.object([:])
                 ),
                 ToolSpec(
@@ -146,7 +146,7 @@ public enum ProjectTools {
                 ),
                 ToolSpec(
                     name: "submit_plan",
-                    description: "Put your plan in front of the person as a card with Approve and Change. In plan mode this is the only way to start changing things: Meshvy turns plan mode off when they approve, and the answer arrives as a new turn. Outside plan mode you may still use it before a large or risky change.",
+                    description: "Put your plan in front of the person as a card with Approve and Change. In plan mode this is the only way to start changing things: OpenConvoy turns plan mode off when they approve, and the answer arrives as a new turn. Outside plan mode you may still use it before a large or risky change.",
                     inputSchema: Schema.object([
                         "plan": Schema.string("The plan in Markdown: what you found, the steps you will take, the files you will change, and how you will check it works. Short headings and lists."),
                         "summary": Schema.string("One line for the card's title, such as Add retry to the upload client."),
@@ -164,7 +164,7 @@ public enum ProjectTools {
                 ),
                 ToolSpec(
                     name: "open_pull_request",
-                    description: "Push your branch and open a pull request for it (a merge request when the repository is on GitLab), once the work is committed and ready for review. Meshvy shows it on your thread with its checks. If one is already open for your branch, the push updates it. Never force-pushes.",
+                    description: "Push your branch and open a pull request for it (a merge request when the repository is on GitLab), once the work is committed and ready for review. OpenConvoy shows it on your thread with its checks. If one is already open for your branch, the push updates it. Never force-pushes.",
                     inputSchema: Schema.object([
                         "title": Schema.string("The pull request's title, such as fix: login works again after a token refresh."),
                         "body": Schema.string("What changed and why, and how it was tested, in Markdown. Follow the repository's PR template if it has one."),
@@ -180,7 +180,7 @@ public enum ProjectTools {
                 ),
                 ToolSpec(
                     name: "merge_pull_request",
-                    description: "Ask the person to merge one of your pull requests. Meshvy puts a Merge card in front of them and merges only if they pick it; you hear the outcome as a new turn. Use it when they asked you to merge, or once the work is done and checks pass.",
+                    description: "Ask the person to merge one of your pull requests. OpenConvoy puts a Merge card in front of them and merges only if they pick it; you hear the outcome as a new turn. Use it when they asked you to merge, or once the work is done and checks pass.",
                     inputSchema: Schema.object([
                         "number": Schema.integer("The pull request's number. Optional when you have only one open."),
                         "method": Schema.string("How to merge. Default squash.", enum: MergeMethod.allCases.map(\.rawValue)),
@@ -218,7 +218,7 @@ public enum ProjectTools {
     static let scheduleSpecs: [ToolSpec] = [
         ToolSpec(
             name: "schedule_task",
-            description: "Set up a task that wakes you on a schedule, such as \"every weekday at 9:00, triage new GitHub issues\". Each run arrives as a <scheduled-task> wake with the prompt. Use it when the person asks for something recurring or for later. Runs happen while Meshvy is open; a missed run happens once when it next is.",
+            description: "Set up a task that wakes you on a schedule, such as \"every weekday at 9:00, triage new GitHub issues\". Each run arrives as a <scheduled-task> wake with the prompt. Use it when the person asks for something recurring or for later. Runs happen while OpenConvoy is open; a missed run happens once when it next is.",
             inputSchema: Schema.object([
                 "title": Schema.string("Three to six words, such as Triage new issues."),
                 "prompt": Schema.string("What to do on each run, complete enough to act on with nothing else: what to check, where, and what to report or start."),

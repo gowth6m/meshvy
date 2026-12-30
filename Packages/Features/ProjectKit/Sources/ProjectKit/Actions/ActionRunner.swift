@@ -199,7 +199,7 @@ public final class ActionRunner: @unchecked Sendable {
             Task.detached { [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 guard !Task.isCancelled else { return }
-                self?.append("\n[Meshvy stopped it after \(ActionRun.duration(seconds)).]\n", to: runID)
+                self?.append("\n[OpenConvoy stopped it after \(ActionRun.duration(seconds)).]\n", to: runID)
                 process.stop()
             }
         }
@@ -230,7 +230,7 @@ public final class ActionRunner: @unchecked Sendable {
         let path = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
         let more = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
         environment["PATH"] = (path + more.filter { !path.contains($0) }).joined(separator: ":")
-        environment["MESHVY"] = "1"
+        environment["OPENCONVOY"] = "1"
         // Tests and linters then don't wait for input or start watching;
         // a dev server is left to watch.
         if !longRunning { environment["CI"] = environment["CI"] ?? "1" }

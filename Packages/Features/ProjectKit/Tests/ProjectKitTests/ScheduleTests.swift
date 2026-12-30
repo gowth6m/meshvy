@@ -128,7 +128,7 @@ struct ScheduleTests {
         #expect(wake.contains("title=\"Triage new issues\""))
         #expect(wake.contains("trust=\"relay\""))
         #expect(wake.contains("Triage GitHub issues opened since the last run."))
-        #expect(!wake.contains("while Meshvy was closed"))
+        #expect(!wake.contains("while OpenConvoy was closed"))
 
         let state = await engine.state
         #expect(state.coordinator.messages.last?.text == "Triage new issues: 2 new, both labelled.")
@@ -137,7 +137,7 @@ struct ScheduleTests {
         #expect(state.schedules.first?.nextRunAt == Self.date("2026-12-30 09:00"))
     }
 
-    @Test("runs missed while Meshvy was closed run once, and say so")
+    @Test("runs missed while OpenConvoy was closed run once, and say so")
     func missedRuns() async throws {
         let clock = TestClock(Self.date("2026-12-28 08:00"))
         let client = ScriptedClient { request in
@@ -153,7 +153,7 @@ struct ScheduleTests {
         #expect(client.requests.filter { !$0.afterTool }.count == 1)
         let wake = try #require(client.requests.first?.lastWake)
         #expect(wake.contains("trust=\"principal\""))
-        #expect(wake.contains("was due at 2026-12-28 09:00 (Europe/London) while Meshvy was closed"))
+        #expect(wake.contains("was due at 2026-12-28 09:00 (Europe/London) while OpenConvoy was closed"))
         #expect(await engine.state.schedules.first?.nextRunAt == Self.date("2027-01-01 09:00"))
     }
 

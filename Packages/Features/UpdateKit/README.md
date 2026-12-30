@@ -1,12 +1,12 @@
 # UpdateKit
 
-**Finding and installing a new Meshvy.**
+**Finding and installing a new OpenConvoy.**
 
 `UpdateService`: checking the releases feed, downloading, verifying, and swapping the bundle.
 
 ## Depends on
 
-- `MeshvyCore`
+- `OpenConvoyCore`
 - `ProcessKit`
 
 ## Files

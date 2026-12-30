@@ -1,5 +1,5 @@
 import Foundation
-import MeshvyCore
+import OpenConvoyCore
 
 /// When a scheduled task runs, in the Mac's local time.
 public struct Schedule: Codable, Hashable, Sendable {

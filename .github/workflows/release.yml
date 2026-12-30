@@ -194,7 +194,7 @@ jobs:
       - name: Verify the bundle is universal
         run: |
           set -o pipefail
-          lipo -archs dist/Meshvy.app/Contents/MacOS/Meshvy | tee /tmp/archs
+          lipo -archs dist/OpenConvoy.app/Contents/MacOS/OpenConvoy | tee /tmp/archs
           grep -q arm64 /tmp/archs && grep -q x86_64 /tmp/archs
 
       - name: Verify what Apple will make of it
@@ -204,7 +204,7 @@ jobs:
           # asking the artifact, rather than by whether a secret happens to be
           # set. The two came apart once already: a half-notarised build would
           # have shipped notes saying it was signed while macOS refused it.
-          if ./Scripts/verify-release.sh --require-notarised dist/Meshvy.app dist/*.dmg; then
+          if ./Scripts/verify-release.sh --require-notarised dist/OpenConvoy.app dist/*.dmg; then
             echo "notarised=true" >> "$GITHUB_OUTPUT"
           else
             echo "notarised=false" >> "$GITHUB_OUTPUT"
@@ -218,7 +218,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Meshvy-${{ steps.version.outputs.version }}
+          name: OpenConvoy-${{ steps.version.outputs.version }}
           path: |
             dist/*.dmg
             dist/*.zip
@@ -250,14 +250,14 @@ jobs:
             fi
             echo "## Install"
             echo
-            echo "Download \`Meshvy-$VERSION.dmg\`, open it, and drag Meshvy to Applications."
+            echo "Download \`OpenConvoy-$VERSION.dmg\`, open it, and drag OpenConvoy to Applications."
             echo
             if [ "$SIGNED" != "true" ]; then
               echo "> This build is **not signed with an Apple Developer ID**, so macOS"
-              echo "> refuses the first launch with \"Apple could not verify Meshvy is free"
+              echo "> refuses the first launch with \"Apple could not verify OpenConvoy is free"
               echo "> of malware\". Clear the quarantine flag it was downloaded with:"
               echo '> ```sh'
-              echo '> xattr -dr com.apple.quarantine /Applications/Meshvy.app'
+              echo '> xattr -dr com.apple.quarantine /Applications/OpenConvoy.app'
               echo '> ```'
               echo "> Or open it once, let it be refused, then **System Settings → Privacy &"
               echo "> Security → Open Anyway**. Right-clicking and choosing **Open** no longer"
@@ -267,12 +267,12 @@ jobs:
             fi
             echo "Requires macOS 14 or later. Universal (Apple Silicon and Intel)."
             echo
-            echo "Meshvy drives the \`claude\` CLI, so install Claude Code first:"
+            echo "OpenConvoy drives the \`claude\` CLI, so install Claude Code first:"
             echo "<https://claude.com/claude-code>"
             echo
             echo "### Checksums"
             echo '```'
-            cat "dist/Meshvy-$VERSION-SHA256.txt"
+            cat "dist/OpenConvoy-$VERSION-SHA256.txt"
             echo '```'
           } > /tmp/notes.md
 
@@ -282,14 +282,14 @@ jobs:
           # passed on.
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" \
-              --title "Meshvy $VERSION" \
+              --title "OpenConvoy $VERSION" \
               --notes-file /tmp/notes.md
             gh release upload "$TAG" --clobber \
               dist/*.dmg dist/*.zip dist/*SHA256.txt
           else
             gh release create "$TAG" \
               --target "$SHA" \
-              --title "Meshvy $VERSION" \
+              --title "OpenConvoy $VERSION" \
               --notes-file /tmp/notes.md \
               dist/*.dmg dist/*.zip dist/*SHA256.txt
           fi

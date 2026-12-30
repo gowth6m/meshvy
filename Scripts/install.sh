@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the latest Meshvy release into /Applications.
+# Installs the latest OpenConvoy release into /Applications.
 #
 #   ./Scripts/install.sh              latest release
 #   ./Scripts/install.sh 0.8.0        a specific version
@@ -10,15 +10,15 @@
 # signed in to is used instead.
 set -euo pipefail
 
-REPO="gowth6m/meshvy"
+REPO="gowth6m/openconvoy"
 PREFIX="${PREFIX:-/Applications}"
-APP="$PREFIX/Meshvy.app"
+APP="$PREFIX/OpenConvoy.app"
 WANTED="${1:-}"
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 
-[ "$(uname -s)" = "Darwin" ] || die "Meshvy is a macOS app."
+[ "$(uname -s)" = "Darwin" ] || die "OpenConvoy is a macOS app."
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -42,9 +42,9 @@ else
   [ -n "$TAG" ] || die "could not find a release. The repository may be private — install the gh CLI and run 'gh auth login'."
   BASE="https://github.com/$REPO/releases/download/$TAG"
   VERSION="${TAG#v}"
-  curl -fsSL -o "$WORK/Meshvy-$VERSION-macOS.zip" "$BASE/Meshvy-$VERSION-macOS.zip" \
+  curl -fsSL -o "$WORK/OpenConvoy-$VERSION-macOS.zip" "$BASE/OpenConvoy-$VERSION-macOS.zip" \
     || die "could not download the release. If the repository is private, install the gh CLI and run 'gh auth login'."
-  curl -fsSL -o "$WORK/Meshvy-$VERSION-SHA256.txt" "$BASE/Meshvy-$VERSION-SHA256.txt" || true
+  curl -fsSL -o "$WORK/OpenConvoy-$VERSION-SHA256.txt" "$BASE/OpenConvoy-$VERSION-SHA256.txt" || true
 fi
 
 ZIP="$(find "$WORK" -name '*-macOS.zip' | head -1)"
@@ -63,16 +63,16 @@ say "unpacking"
 STAGED="$(find "$WORK/app" -maxdepth 1 -name '*.app' | head -1)"
 [ -n "$STAGED" ] || die "the archive did not contain an app."
 
-# Refuse to install anything that is not recognisably Meshvy.
+# Refuse to install anything that is not recognisably OpenConvoy.
 ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$STAGED/Contents/Info.plist" 2>/dev/null || true)"
-[ "$ID" = "dev.gowtham.meshvy" ] || die "that is not Meshvy."
+[ "$ID" = "dev.gowtham.openconvoy" ] || die "that is not OpenConvoy."
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$STAGED/Contents/Info.plist")"
 
-if pgrep -f "Meshvy.app/Contents/MacOS/Meshvy" >/dev/null 2>&1; then
+if pgrep -f "OpenConvoy\.app/Contents/MacOS/OpenConvoy" >/dev/null 2>&1; then
   say "quitting the running copy"
-  osascript -e 'quit app "Meshvy"' >/dev/null 2>&1 || true
+  osascript -e 'quit app id "dev.gowtham.openconvoy"' >/dev/null 2>&1 || true
   for _ in $(seq 1 40); do
-    pgrep -f "Meshvy.app/Contents/MacOS/Meshvy" >/dev/null 2>&1 || break
+    pgrep -f "OpenConvoy\.app/Contents/MacOS/OpenConvoy" >/dev/null 2>&1 || break
     sleep 0.25
   done
 fi
@@ -80,18 +80,19 @@ fi
 mkdir -p "$PREFIX"
 if [ -d "$APP" ]; then
   say "replacing $APP"
-  rm -rf "$APP.meshvy-previous"
-  mv "$APP" "$APP.meshvy-previous"
+  rm -rf "$APP.openconvoy-previous"
+  mv "$APP" "$APP.openconvoy-previous"
 fi
 if ! mv "$STAGED" "$APP"; then
-  [ -d "$APP.meshvy-previous" ] && mv "$APP.meshvy-previous" "$APP"
+  [ -d "$APP.openconvoy-previous" ] && mv "$APP.openconvoy-previous" "$APP"
   die "could not write to $PREFIX. Try: PREFIX=~/Applications $0"
 fi
-rm -rf "$APP.meshvy-previous"
+rm -rf "$APP.openconvoy-previous"
+
 
 # Releases are notarised, so this is belt and braces — but it costs nothing and
 # covers anyone installing an older build, which was not.
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 
-say "installed Meshvy $VERSION to $APP"
-say "open it with:  open -a Meshvy"
+say "installed OpenConvoy $VERSION to $APP"
+say "open it with:  open -a OpenConvoy"

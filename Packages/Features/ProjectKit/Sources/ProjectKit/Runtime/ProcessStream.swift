@@ -17,7 +17,7 @@ public enum ProcessStream {
         environment: [String: String]? = nil,
         onLine: @escaping @Sendable (String) -> Void
     ) async throws -> Exit {
-        let errURL = FileManager.default.temporaryDirectory.appendingPathComponent("meshvy-\(UUID().uuidString).err")
+        let errURL = FileManager.default.temporaryDirectory.appendingPathComponent("openconvoy-\(UUID().uuidString).err")
         _ = FileManager.default.createFile(atPath: errURL.path, contents: nil)
         defer { try? FileManager.default.removeItem(at: errURL) }
         let errHandle = try FileHandle(forWritingTo: errURL)

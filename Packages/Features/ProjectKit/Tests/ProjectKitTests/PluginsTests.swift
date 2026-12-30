@@ -17,11 +17,11 @@ struct PluginsTests {
         #expect(groups.first?.name == "Conversation")
     }
 
-    @Test("Claude Code's user servers are read from ~/.claude.json, Meshvy's own left out")
+    @Test("Claude Code's user servers are read from ~/.claude.json, OpenConvoy's own left out")
     func claudeServers() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("plugins-\(UUID().uuidString)").path
         try FileManager.default.createDirectory(atPath: home + "/.codex", withIntermediateDirectories: true)
-        try Data(#"{"mcpServers":{"github":{"command":"npx","args":["-y","@acme/github-mcp"]},"linear":{"type":"http","url":"https://mcp.linear.app/mcp"},"meshvy":{"command":"/x"}}}"#.utf8)
+        try Data(#"{"mcpServers":{"github":{"command":"npx","args":["-y","@acme/github-mcp"]},"linear":{"type":"http","url":"https://mcp.linear.app/mcp"},"openconvoy":{"command":"/x"}}}"#.utf8)
             .write(to: URL(fileURLWithPath: home + "/.claude.json"))
         try Data("""
         model = "gpt-6"

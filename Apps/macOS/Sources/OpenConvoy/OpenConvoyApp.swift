@@ -5,7 +5,7 @@ import ProjectsUI
 import SwiftUI
 import UpdateKit
 
-/// Two programs in one binary. `Meshvy mcp …` is the stdio MCP server a CLI
+/// Two programs in one binary. `OpenConvoy mcp …` is the stdio MCP server a CLI
 /// agent starts to reach its project's tools; anything else is the app.
 @main
 @MainActor
@@ -15,21 +15,21 @@ enum Entry {
             server.run()
             exit(0)
         }
-        MeshvyApp.main()
+        OpenConvoyApp.main()
     }
 }
 
-struct MeshvyApp: App {
+struct OpenConvoyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        WindowGroup("Meshvy") {
+        WindowGroup("OpenConvoy") {
             ProjectsRootView(model: AppModel.projects, updates: AppModel.updates)
                 .frame(minWidth: 980, minHeight: 620)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)
-        .commands { MeshvyCommands() }
+        .commands { OpenConvoyCommands() }
     }
 }
 
@@ -39,7 +39,7 @@ enum AppModel {
     static let projects: ProjectsModel = {
         if DevTools.isRunning {
             let library = ProjectLibrary(directory: FileManager.default.temporaryDirectory
-                .appendingPathComponent("meshvy-devtools-\(ProcessInfo.processInfo.processIdentifier)"))
+                .appendingPathComponent("openconvoy-devtools-\(ProcessInfo.processInfo.processIdentifier)"))
             return ProjectsModel(library: library, demo: true)
         }
         return ProjectsModel()
@@ -47,36 +47,36 @@ enum AppModel {
     static let updates = UpdateService()
 }
 
-struct MeshvyCommands: Commands {
+struct OpenConvoyCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") { post(.meshvyCheckForUpdates) }
+            Button("Check for Updates…") { post(.openconvoyCheckForUpdates) }
             Divider()
-            Button("Uninstall Meshvy…") { Uninstaller.run() }
+            Button("Uninstall OpenConvoy…") { Uninstaller.run() }
         }
         // Settings opens as a dialog over the window, like Project settings,
         // not as a separate Settings window.
         CommandGroup(replacing: .appSettings) {
-            Button("Settings…") { post(.meshvyAppSettings) }
+            Button("Settings…") { post(.openconvoyAppSettings) }
                 .keyboardShortcut(.settings)
         }
         CommandGroup(replacing: .newItem) {
-            Button("New Project…") { post(.meshvyNewProject) }
+            Button("New Project…") { post(.openconvoyNewProject) }
                 .keyboardShortcut(.newProject)
-            Button("Project Settings…") { post(.meshvyProjectSettings) }
+            Button("Project Settings…") { post(.openconvoyProjectSettings) }
                 .keyboardShortcut(.projectSettings)
-            Button("Search…") { post(.meshvySearch) }
+            Button("Search…") { post(.openconvoySearch) }
                 .keyboardShortcut(.search)
         }
         CommandGroup(replacing: .sidebar) {
-            Button("Toggle Sidebar") { post(.meshvyToggleSidebar) }
+            Button("Toggle Sidebar") { post(.openconvoyToggleSidebar) }
                 .keyboardShortcut(.toggleSidebar)
-            Button("Toggle Threads Panel") { post(.meshvyTogglePanel) }
+            Button("Toggle Threads Panel") { post(.openconvoyTogglePanel) }
                 .keyboardShortcut(.togglePanel)
             Divider()
-            Button("Back") { post(.meshvyBack) }
+            Button("Back") { post(.openconvoyBack) }
                 .keyboardShortcut(.goBack)
-            Button("Forward") { post(.meshvyForward) }
+            Button("Forward") { post(.openconvoyForward) }
                 .keyboardShortcut(.goForward)
         }
         CommandGroup(after: .toolbar) {
@@ -90,17 +90,17 @@ struct MeshvyCommands: Commands {
             Divider()
         }
         CommandMenu("Threads") {
-            Button("Start a Thread…") { post(.meshvyNewThread) }
+            Button("Start a Thread…") { post(.openconvoyNewThread) }
                 .keyboardShortcut(.newThread)
-            Button("Next Thread Waiting on Me") { post(.meshvyNextWaiting) }
+            Button("Next Thread Waiting on Me") { post(.openconvoyNextWaiting) }
                 .keyboardShortcut(.nextWaiting)
-            Button("Show or Hide Terminal") { post(.meshvyToggleTerminal) }
+            Button("Show or Hide Terminal") { post(.openconvoyToggleTerminal) }
                 .keyboardShortcut(.toggleTerminal)
             Divider()
             Button("Refresh Model List") { MainActor.assumeIsolated { AppModel.projects.refreshCatalog() } }
         }
         CommandGroup(replacing: .help) {
-            Button("Keyboard Shortcuts") { post(.meshvyShortcuts) }
+            Button("Keyboard Shortcuts") { post(.openconvoyShortcuts) }
                 .keyboardShortcut(.shortcuts)
         }
     }
@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // Hang up thread terminals, so their shells' children don't outlive Meshvy.
+        // Hang up thread terminals, so their shells' children don't outlive OpenConvoy.
         MainActor.assumeIsolated { ThreadTerminals.shared.stopAll() }
         // Dev servers started from a thread's Run button live in their own
         // process groups, so they would outlive the app.

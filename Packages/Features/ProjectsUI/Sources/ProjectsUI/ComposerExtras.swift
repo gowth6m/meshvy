@@ -53,7 +53,7 @@ struct StashedPrompt: Codable, Hashable, Identifiable {
 @Observable
 final class PromptStash {
     static let shared = PromptStash()
-    static let key = "meshvy.promptStash"
+    static let key = "openconvoy.promptStash"
     static let limit = 30
 
     private(set) var items: [StashedPrompt]
@@ -150,7 +150,7 @@ struct StashMenu: View {
 // MARK: - Effort
 
 /// How hard the model thinks, beside the model picker. Shown only for models
-/// Meshvy can pass an effort to.
+/// OpenConvoy can pass an effort to.
 struct EffortMenu: View {
     var current: ModelChoice
     var onSelect: (Effort?) -> Void

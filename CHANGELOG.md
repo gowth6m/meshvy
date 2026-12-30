@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-30
+
+- **New logo and accent colour.** The icon is now an O linked with a C, the O
+  trailing off into a convoy of dots. Cobalt (`#5B7CFA`, `#3D5FE0` in light
+  mode) replaces Claude's clay as the accent across the app; clay stays only
+  on Anthropic's model badge.
+- **Meshvy is now OpenConvoy.** The app, its menus, the website and the
+  release downloads use the new name, and so does everything underneath:
+  the bundle id (`dev.gowtham.openconvoy`), the repository
+  (`gowth6m/openconvoy`), the keychain items, `~/Library/Application
+  Support/OpenConvoy`, `~/.openconvoy` for thread worktrees, `openconvoy/`
+  branches, the `openconvoy` MCP server, `openconvoy.json` and the
+  `OPENCONVOY_` variables.
+  - This is a clean break. Meshvy 1.7 and earlier can't update to it: install
+    OpenConvoy fresh, then delete Meshvy.app. Projects, settings and saved
+    keys don't carry over automatically (see the README for moving your
+    projects folder by hand), and a project's `meshvy.json` needs renaming
+    to `openconvoy.json`.
+
 ## [1.7.0] - 2026-12-30
 
 - **Smoother resizing.** Dragging the sidebar or threads divider, or

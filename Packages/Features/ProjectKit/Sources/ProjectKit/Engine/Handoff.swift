@@ -7,7 +7,7 @@ import Foundation
 /// remembers everything and needs no summary. Switching across runtimes or
 /// providers can't carry the old context over: a Codex session can't resume a
 /// Claude one, and one provider's tool calls don't replay on another's API.
-/// Then Meshvy writes a handoff from what it recorded itself, which every
+/// Then OpenConvoy writes a handoff from what it recorded itself, which every
 /// runtime can read: the task, the conversation so far, the checklist, the
 /// pull requests, and the folder to look at.
 public enum Handoff {
@@ -30,7 +30,7 @@ public enum Handoff {
     ) -> String {
         var head: [String] = []
         let who = conversation.isCoordinator ? "this project's coordinator" : "the thread \"\(conversation.title)\""
-        head.append("You are taking over \(who) from \(old.label) (\(old.spec)). Its context did not carry over to \(new.label), so Meshvy wrote down what happened so far. Read it, then carry on from where it left off; don't start the work again.")
+        head.append("You are taking over \(who) from \(old.label) (\(old.spec)). Its context did not carry over to \(new.label), so OpenConvoy wrote down what happened so far. Read it, then carry on from where it left off; don't start the work again.")
 
         if let task = conversation.task ?? firstTask(in: conversation), !task.isEmpty {
             let from = parentTitle.map { "the thread \"\($0)\"" } ?? "the coordinator"
@@ -76,13 +76,13 @@ public enum Handoff {
             let steps = message.steps.suffix(12).map { "  - \($0.name) \(clip($0.summary, 160))" }.joined(separator: "\n")
             return "[tools] \(message.text):\n\(steps)"
         case .modelSwitch:
-            return "[meshvy] \(message.text)"
+            return "[openconvoy] \(message.text)"
         case .compacted:
             // The summary the conversation was compacted to: everything
             // before it, in the old model's words.
             return "[summary of everything before this point] \(clip(message.text, 4_000))"
         case .threadStarted:
-            return "[meshvy] Started the thread \"\(message.text)\"\(message.threadID.map { " (\($0))" } ?? "")."
+            return "[openconvoy] Started the thread \"\(message.text)\"\(message.threadID.map { " (\($0))" } ?? "")."
         case .decision:
             guard let decision = message.decision else { return nil }
             let options = decision.options.enumerated().map { "\($0.offset + 1). \($0.element.label)" }.joined(separator: " ")
@@ -100,7 +100,7 @@ public enum Handoff {
                 if !message.attachments.isEmpty { out += "\n  attached: " + message.attachments.joined(separator: ", ") }
                 return out
             case .system:
-                return "[meshvy] \(text)"
+                return "[openconvoy] \(text)"
             case .coordinator, .thread:
                 let model = message.author.model.map { " (\($0.label))" } ?? ""
                 let update = message.update.map { " [\($0.rawValue)]" } ?? ""
@@ -109,7 +109,7 @@ public enum Handoff {
         }
     }
 
-    /// A thread's brief for one started before Meshvy kept it: the first
+    /// A thread's brief for one started before OpenConvoy kept it: the first
     /// user message of the transcript, which is the spawn wake.
     static func firstTask(in conversation: Conversation) -> String? {
         conversation.transcript.first { $0.role == .user }?.text

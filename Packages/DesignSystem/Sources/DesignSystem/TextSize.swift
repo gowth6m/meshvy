@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// The person's text size, as a factor on every size passed to `Theme.ui`
-/// and `Theme.mono`. Kept in user defaults under `meshvy.textScale`.
+/// and `Theme.mono`. Kept in user defaults under `openconvoy.textScale`.
 ///
 /// It is observable, and `Theme.ui` reads `factor`, so any view whose body
 /// sets a font through `Theme` is redrawn when the size changes, with no
@@ -11,7 +11,7 @@ import Observation
 public final class TextSize: @unchecked Sendable {
     public static let shared = TextSize()
 
-    public static let defaultsKey = "meshvy.textScale"
+    public static let defaultsKey = "openconvoy.textScale"
 
     /// The sizes on offer, smallest first. 1 is the size the app is designed at.
     public static let steps: [Double] = [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4]

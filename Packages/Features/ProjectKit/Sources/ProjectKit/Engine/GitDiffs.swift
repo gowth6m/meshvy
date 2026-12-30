@@ -27,7 +27,7 @@ public struct NoDiffs: DiffService {
 ///
 /// A snapshot writes the whole working tree into a commit of its own through
 /// a scratch index, so new files count as well, and keeps it alive under
-/// `refs/meshvy/snapshots/` so `git gc` never takes a turn's diff away.
+/// `refs/openconvoy/snapshots/` so `git gc` never takes a turn's diff away.
 public struct GitDiffs: DiffService {
     public init() {}
 
@@ -125,7 +125,7 @@ public struct GitDiffs: DiffService {
     /// A commit of the working tree as it is, made through a copy of the
     /// index so the person's own staging is left alone.
     static func snapshotCommit(in directory: String, keep: Bool) async throws -> String {
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("meshvy-index-\(UUID().uuidString)").path
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("openconvoy-index-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: scratch) }
         if let index = try? await git(["rev-parse", "--path-format=absolute", "--git-path", "index"], in: directory),
            FileManager.default.fileExists(atPath: index) {
@@ -135,9 +135,9 @@ public struct GitDiffs: DiffService {
         let environment = ["GIT_INDEX_FILE": scratch]
         _ = try await git(["add", "-A", "--", "."], in: directory, environment: environment, timeout: 120)
         let tree = try await git(["write-tree"], in: directory, environment: environment)
-        let commit = try await git(["commit-tree", "--no-gpg-sign", tree, "-m", "Meshvy snapshot"], in: directory)
+        let commit = try await git(["commit-tree", "--no-gpg-sign", tree, "-m", "OpenConvoy snapshot"], in: directory)
         if keep {
-            _ = try? await git(["update-ref", "refs/meshvy/snapshots/\(commit)", commit], in: directory)
+            _ = try? await git(["update-ref", "refs/openconvoy/snapshots/\(commit)", commit], in: directory)
         }
         return commit
     }
@@ -169,10 +169,10 @@ public struct GitDiffs: DiffService {
         environment["GIT_PAGER"] = "cat"
         environment["LC_ALL"] = "C"
         // commit-tree needs a name even where the person never set one.
-        environment["GIT_AUTHOR_NAME"] = "Meshvy"
-        environment["GIT_AUTHOR_EMAIL"] = "meshvy@localhost"
-        environment["GIT_COMMITTER_NAME"] = "Meshvy"
-        environment["GIT_COMMITTER_EMAIL"] = "meshvy@localhost"
+        environment["GIT_AUTHOR_NAME"] = "OpenConvoy"
+        environment["GIT_AUTHOR_EMAIL"] = "openconvoy@localhost"
+        environment["GIT_COMMITTER_NAME"] = "OpenConvoy"
+        environment["GIT_COMMITTER_EMAIL"] = "openconvoy@localhost"
         for (key, value) in extra { environment[key] = value }
         let result = await Shell.runAsync(Shell.gitPath, ["-c", "core.quotepath=on"] + arguments,
                                           cwd: directory, timeout: timeout, environment: environment)

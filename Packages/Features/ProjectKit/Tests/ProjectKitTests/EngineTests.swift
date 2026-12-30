@@ -154,7 +154,7 @@ struct EngineTests {
         #expect(state.coordinator.messages.last?.text == "Write docs failed: model overloaded.")
     }
 
-    @Test("a turn that used tools gets a log above its reply, leaving Meshvy's own tools out")
+    @Test("a turn that used tools gets a log above its reply, leaving OpenConvoy's own tools out")
     func turnLog() async throws {
         let folder = temporaryFolder()
         try "hello".write(toFile: folder + "/README.md", atomically: true, encoding: .utf8)
@@ -308,8 +308,8 @@ struct LibraryTests {
 
     @Test("branch names are readable and unique per thread")
     func branch() {
-        #expect(WorktreeFolders.branch(title: "Fix Safari export button!", id: "t_k3j9x2ab") == "meshvy/fix-safari-export-button-k3j9")
-        #expect(WorktreeFolders.branch(title: "???", id: "t_abcd") == "meshvy/thread-abcd")
+        #expect(WorktreeFolders.branch(title: "Fix Safari export button!", id: "t_k3j9x2ab") == "openconvoy/fix-safari-export-button-k3j9")
+        #expect(WorktreeFolders.branch(title: "???", id: "t_abcd") == "openconvoy/thread-abcd")
     }
 
     @Test("a thread in a git project gets its own worktree on its own branch")
@@ -325,7 +325,7 @@ struct LibraryTests {
         let single = try await provider.folder(forThread: "t_1111", title: "Fix it", settings: ProjectSettings(name: "P", folders: [repo], coordinatorModel: model, threadModel: model))
         let path = try #require(single)
         let head = await Shell.runAsync(Shell.gitPath, ["-C", path, "branch", "--show-current"], cwd: nil)
-        #expect(head.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "meshvy/fix-it-1111")
+        #expect(head.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "openconvoy/fix-it-1111")
 
         let none = try await provider.folder(forThread: "t_2222", title: "Docs", settings: ProjectSettings(name: "P", folders: [plain], coordinatorModel: model, threadModel: model))
         #expect(none == plain)

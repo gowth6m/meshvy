@@ -4,7 +4,7 @@ Superseded by [ADR 9](0009-projects-on-any-model.md) · 2026-12-21. The board, A
 
 ## Context
 
-`MeshvyStore` is the board: workspaces, selection, viewport, the agent bridge,
+`OpenConvoyStore` is the board: workspaces, selection, viewport, the agent bridge,
 hook-driven status, browsers, sub-agents, git, diffs, transcripts, the camera.
 Before this refactor it was one 1,930-line `@Observable` class read by 17 of the
 app's 61 files.
@@ -18,7 +18,7 @@ supposed to mean.
 Keep it one type, in its own module, and split the **file** along the seams it
 already had.
 
-`MeshvyStore.swift` is now 11 files: the stored state and its collaborators,
+`OpenConvoyStore.swift` is now 11 files: the stored state and its collaborators,
 plus one extension per concern (`+Workspaces`, `+Agents`, `+Browsers`,
 `+SubAgents`, `+Sessions`, `+Git`, `+Graph`, `+Camera`, `+Shell`,
 `+Lifecycle`). The split is along the `// MARK:` boundaries that were already
@@ -49,15 +49,15 @@ own change, with the harnesses (`--selftest`, `--hooktest`) run against it.
 
 ## Consequences
 
-- Ownership works today: `CODEOWNERS` can name `MeshvyStore+Agents.swift`
-  separately from `MeshvyStore+Git.swift`.
+- Ownership works today: `CODEOWNERS` can name `OpenConvoyStore+Agents.swift`
+  separately from `OpenConvoyStore+Git.swift`.
 - `private` members of the store became `internal`, because a cross-file
   extension cannot see them. The module boundary carries that guarantee now:
   nothing outside `AppState` can reach them regardless. Members the UI reads
   are `public internal(set)` — readable by a feature, writable only in here.
 - The bottleneck is real and is not hidden by this change. **Trigger to act:**
   when two features need to change the store for unrelated reasons in the same
-  week, or when `MeshvyStore+<X>.swift` passes ~600 lines, split that concern
+  week, or when `OpenConvoyStore+<X>.swift` passes ~600 lines, split that concern
   into its own observable object.
 
 ## Next step, concretely

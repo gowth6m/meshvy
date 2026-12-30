@@ -17,7 +17,7 @@ with no encapsulation at all, which is the old single target with extra steps.
 
 Three different policies, by what the module is for.
 
-**Vocabulary modules — `MeshvyCore`, `MeshvyModels`.** Everything is public.
+**Vocabulary modules — `OpenConvoyCore`, `OpenConvoyModels`.** Everything is public.
 These exist to be shared; a `Workspace` nobody outside can read is not a model.
 "Minimal API" for a vocabulary module *is* all of it.
 
@@ -29,7 +29,7 @@ Public only where another module actually uses it. The surface was computed
 from the real reference graph rather than guessed, and anything only used
 inside its own module stayed internal.
 
-**Mutability.** State on `MeshvyStore` that a feature reads but must not write
+**Mutability.** State on `OpenConvoyStore` that a feature reads but must not write
 is `public internal(set)` — readable anywhere, writable only inside `AppState`.
 This replaces the `private(set)` the single target used, and is the same
 guarantee: the store's own code writes it, nobody else does.

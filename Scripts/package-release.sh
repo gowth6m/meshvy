@@ -11,9 +11,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 DIST="$ROOT/dist"
-APP="$DIST/Meshvy.app"
-DMG="$DIST/Meshvy-$VERSION.dmg"
-ZIP="$DIST/Meshvy-$VERSION-macOS.zip"
+APP="$DIST/OpenConvoy.app"
+DMG="$DIST/OpenConvoy-$VERSION.dmg"
+ZIP="$DIST/OpenConvoy-$VERSION-macOS.zip"
 
 "$ROOT/Scripts/build-app.sh"
 
@@ -53,12 +53,12 @@ notarize() {
 }
 
 echo "==> building $DMG"
-STAGE="$(mktemp -d)/Meshvy"
+STAGE="$(mktemp -d)/OpenConvoy"
 mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
-hdiutil create -volname "Meshvy $VERSION" -srcfolder "$STAGE" \
+hdiutil create -volname "OpenConvoy $VERSION" -srcfolder "$STAGE" \
   -ov -format UDZO -quiet "$DMG"
 
 echo "==> building $ZIP"
@@ -93,11 +93,11 @@ fi
 
 echo "==> checksums"
 cd "$DIST"
-shasum -a 256 "$(basename "$DMG")" "$(basename "$ZIP")" | tee "Meshvy-$VERSION-SHA256.txt"
+shasum -a 256 "$(basename "$DMG")" "$(basename "$ZIP")" | tee "OpenConvoy-$VERSION-SHA256.txt"
 
 echo
 echo "artifacts:"
-ls -lh "$DMG" "$ZIP" "$DIST/Meshvy-$VERSION-SHA256.txt"
+ls -lh "$DMG" "$ZIP" "$DIST/OpenConvoy-$VERSION-SHA256.txt"
 
 # What Apple will make of it, said out loud rather than discovered by a user.
 "$ROOT/Scripts/verify-release.sh" "$APP" "$DMG" || true

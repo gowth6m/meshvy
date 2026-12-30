@@ -143,13 +143,13 @@ struct DiffTests {
         // The person's staging is as they left it, and nothing was committed.
         #expect(await Self.git(["diff", "--cached", "--name-only"], in: repo) == "staged.txt")
         #expect(await Self.git(["rev-list", "--count", "HEAD"], in: repo) == "1")
-        #expect(await Self.git(["for-each-ref", "--format=%(refname)", "refs/meshvy/snapshots"], in: repo).split(separator: "\n").count == 2)
+        #expect(await Self.git(["for-each-ref", "--format=%(refname)", "refs/openconvoy/snapshots"], in: repo).split(separator: "\n").count == 2)
     }
 
     @Test("the branch shows its commits since main; uncommitted shows the rest")
     func branchAndUncommitted() async throws {
         let repo = try await Self.repository()
-        _ = await Self.git(["checkout", "-q", "-b", "meshvy/feature"], in: repo)
+        _ = await Self.git(["checkout", "-q", "-b", "openconvoy/feature"], in: repo)
         try "committed\n".write(toFile: repo + "/c.txt", atomically: true, encoding: .utf8)
         _ = await Self.git(["add", "."], in: repo)
         _ = await Self.git(["commit", "-q", "-m", "feature"], in: repo)

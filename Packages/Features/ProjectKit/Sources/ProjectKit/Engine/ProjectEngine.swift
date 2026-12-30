@@ -77,7 +77,7 @@ public actor ProjectEngine {
     var scheduler: Task<Void, Never>?
     /// The calendar schedules are read in: the Mac's local time.
     var scheduleCalendar: Calendar = .current
-    /// Runs meshvy.json's setup and the person's Test, Lint and Run buttons.
+    /// Runs openconvoy.json's setup and the person's Test, Lint and Run buttons.
     public nonisolated let actionRunner = ActionRunner()
     /// Tools waiting for the person's OK, by the approval card's message id.
     private var approvals: [String: (conversation: String, answer: CheckedContinuation<ToolApproval.Answer, Never>)] = [:]
@@ -621,7 +621,7 @@ public actor ProjectEngine {
         let outcome = await merge(url, method: method, in: id)
         note(outcome, in: id)
         save()
-        deliver(Wake(kind: .pullRequest, at: clock(), text: "The person pressed Merge in Meshvy. \(outcome)"), to: id)
+        deliver(Wake(kind: .pullRequest, at: clock(), text: "The person pressed Merge in OpenConvoy. \(outcome)"), to: id)
     }
 
     /// Reads the state and checks of a thread's open pull requests again.
@@ -995,7 +995,7 @@ public actor ProjectEngine {
                 let who: String
                 switch message.author.kind {
                 case .person: who = "person"
-                case .system: who = "meshvy"
+                case .system: who = "openconvoy"
                 default: who = "you"
                 }
                 var entry = "[\(who)] \(text)"
@@ -1018,7 +1018,7 @@ public actor ProjectEngine {
             case .compacted:
                 entries.append("[summary of everything before this point]\n\(text)")
             case .modelSwitch:
-                entries.append("[meshvy] \(text)")
+                entries.append("[openconvoy] \(text)")
             case .error:
                 entries.append("[error] \(text)")
             case .threadStarted:
@@ -1255,9 +1255,9 @@ public actor ProjectEngine {
         emit(.activity(id, activity))
     }
 
-    /// Meshvy's own tools (post_message, checklist, …) show as what they
+    /// OpenConvoy's own tools (post_message, checklist, …) show as what they
     /// do in the chat, so the turn log leaves them out. CLIs name them
-    /// mcp__meshvy__post_message.
+    /// mcp__openconvoy__post_message.
     private static let projectToolNames: Set<String> = Set(
         (ProjectTools.specs(for: .coordinator) + ProjectTools.specs(for: .thread)).map(\.name)
     )
@@ -1355,7 +1355,7 @@ public actor ProjectEngine {
             if await approve(tool, toolInput, in: id) == .deny {
                 return ToolOutput(JSONValue.object([
                     "behavior": "deny",
-                    "message": "The person denied this in Meshvy. Don't retry it as it is: find another way, or ask them.",
+                    "message": "The person denied this in OpenConvoy. Don't retry it as it is: find another way, or ask them.",
                 ]).jsonText)
             }
             return ToolOutput(JSONValue.object(["behavior": "allow", "updatedInput": toolInput]).jsonText)
@@ -1654,7 +1654,7 @@ public actor ProjectEngine {
             case .person: who = "person"
             case .coordinator: who = "coordinator"
             case .thread: who = "thread"
-            case .system: who = "meshvy"
+            case .system: who = "openconvoy"
             }
             let kind = message.update.map { " [\($0.rawValue)]" } ?? ""
             return "\(who)\(kind): \(message.text)"
@@ -1795,7 +1795,7 @@ public actor ProjectEngine {
         }
         replied.insert(conversation.id)
         changed(conversation.id)
-        return ToolOutput("The merge card is posted. Meshvy merges only if the person picks Merge, and the answer arrives as a new turn.")
+        return ToolOutput("The merge card is posted. OpenConvoy merges only if the person picks Merge, and the answer arrives as a new turn.")
     }
 
     private func messageThread(_ input: JSONValue) throws -> ToolOutput {
@@ -1907,7 +1907,7 @@ public actor ProjectEngine {
             let formatter = DateFormatter()
             formatter.timeStyle = .short
             formatter.dateStyle = Calendar.current.isDate(reset, inSameDayAs: now) ? .none : .short
-            note("A usage limit stopped this turn. Meshvy continues it at \(formatter.string(from: reset)).", in: id)
+            note("A usage limit stopped this turn. OpenConvoy continues it at \(formatter.string(from: reset)).", in: id)
             // The coordinator needn't step in: the thread picks up by itself.
             return
         }

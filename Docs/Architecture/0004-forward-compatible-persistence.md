@@ -4,7 +4,7 @@ Accepted · 2026-10-13
 
 ## Context
 
-Meshvy writes two kinds of state to disk:
+OpenConvoy writes two kinds of state to disk:
 
 - **the board** — `Workspace` and friends, in `workspaces.json`
 - **the layout** — `SavedLayout`: camera, panel widths, pinned node positions,
@@ -15,7 +15,7 @@ Meshvy writes two kinds of state to disk:
 falls back to the property's default. The comment on that helper explains why:
 Swift's synthesised `init(from:)` ignores default values and insists on the key
 being present, so without it a release that adds a field makes every board
-saved before it undecodable, and the user opens Meshvy to find their workspaces
+saved before it undecodable, and the user opens OpenConvoy to find their workspaces
 gone. `--formattest` covers exactly this, against a fixture missing the
 `browsers` field.
 

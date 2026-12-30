@@ -15,7 +15,7 @@ final class FakePullRequests: PullRequestService, @unchecked Sendable {
     func open(folder: String, title: String, body: String, base: String?, draft: Bool) async throws -> PullRequest {
         lock.withLock { _opened.append((folder, title, base)) }
         return PullRequest(url: "https://github.com/acme/shop/pull/7", number: 7, title: title,
-                           branch: "meshvy/fix-login-1111", base: base ?? "main",
+                           branch: "openconvoy/fix-login-1111", base: base ?? "main",
                            state: draft ? .draft : .open, checks: .passing, folder: folder)
     }
 
@@ -159,7 +159,7 @@ struct PullRequestTests {
     func parse() throws {
         let json = """
         {"number":12,"url":"https://github.com/acme/shop/pull/12","title":"fix: login","state":"OPEN","isDraft":false,
-         "headRefName":"meshvy/fix-login-1111","baseRefName":"main",
+         "headRefName":"openconvoy/fix-login-1111","baseRefName":"main",
          "statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"},
                               {"__typename":"StatusContext","state":"PENDING"}]}
         """
@@ -167,7 +167,7 @@ struct PullRequestTests {
         #expect(pullRequest.number == 12)
         #expect(pullRequest.state == .open)
         #expect(pullRequest.checks == .pending)
-        #expect(pullRequest.branch == "meshvy/fix-login-1111")
+        #expect(pullRequest.branch == "openconvoy/fix-login-1111")
 
         typealias Check = GitHubPullRequests.Fields.Check
         #expect(GitHubPullRequests.checks([]) == .none)

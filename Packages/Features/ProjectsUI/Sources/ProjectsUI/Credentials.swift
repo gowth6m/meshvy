@@ -5,7 +5,7 @@ import Security
 /// API keys in the login keychain, with the environment as a fallback, and
 /// the local server's address in user defaults.
 public final class KeychainCredentials: CredentialSource, @unchecked Sendable {
-    private let service = "Meshvy model keys"
+    private let service = "OpenConvoy model keys"
     private let lock = NSLock()
     private var cache: [Provider: String?] = [:]
     private let environment = EnvironmentCredentials()
@@ -63,7 +63,7 @@ public final class KeychainCredentials: CredentialSource, @unchecked Sendable {
         return key.isEmpty ? nil : key
     }
 
-    public static let localURLKey = "meshvy.localServerURL"
+    public static let localURLKey = "openconvoy.localServerURL"
 
     public var localServerURL: URL {
         UserDefaults.standard.string(forKey: Self.localURLKey).flatMap(URL.init(string:))

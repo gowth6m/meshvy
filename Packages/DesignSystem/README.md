@@ -23,4 +23,4 @@ Nothing in the package.
 
 ## Tests
 
-None; `Meshvy --snapshot` draws every piece of it in the real window.
+None; `OpenConvoy --snapshot` draws every piece of it in the real window.

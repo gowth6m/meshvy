@@ -5,7 +5,7 @@ import Foundation
 /// coordinator, so it answers in the project chat or starts threads exactly
 /// as it would for a message.
 ///
-/// Runs happen only while Meshvy is open. A run that came due while it was
+/// Runs happen only while OpenConvoy is open. A run that came due while it was
 /// closed or the Mac slept runs once when the scheduler next looks, however
 /// many times it was missed.
 extension ProjectEngine {
@@ -102,7 +102,7 @@ extension ProjectEngine {
         changed(coordinator)
         var text = task.prompt
         if let due {
-            text += "\n\n(This run was due at \(Self.localTime(due, calendar: scheduleCalendar)) while Meshvy was closed or the Mac was asleep, so it runs now instead.)"
+            text += "\n\n(This run was due at \(Self.localTime(due, calendar: scheduleCalendar)) while OpenConvoy was closed or the Mac was asleep, so it runs now instead.)"
         }
         let origin = Author(kind: task.origin == .person ? .person : .coordinator)
         deliver(Wake(kind: .scheduled, at: now, text: text, from: origin, fromTitle: task.title), to: coordinator)

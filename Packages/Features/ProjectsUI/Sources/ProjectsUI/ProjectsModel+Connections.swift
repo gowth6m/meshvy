@@ -16,7 +16,7 @@ extension ProjectsModel {
         }
     }
 
-    /// Opens `gh auth login` or `glab auth login` in Terminal. Meshvy checks
+    /// Opens `gh auth login` or `glab auth login` in Terminal. OpenConvoy checks
     /// again when it is back in front.
     public func signIn(_ host: GitHost) {
         guard let path = GitHostStatus.locate(host) else { return }

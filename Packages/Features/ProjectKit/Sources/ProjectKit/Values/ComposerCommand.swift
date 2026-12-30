@@ -84,7 +84,7 @@ extension Effort {
 }
 
 extension ModelChoice {
-    /// Whether Meshvy passes an effort on for this model. Grok Build and
+    /// Whether OpenConvoy passes an effort on for this model. Grok Build and
     /// Gemini's API have no setting for it, and a local server ignores it.
     public var supportsEffort: Bool {
         switch runtime {

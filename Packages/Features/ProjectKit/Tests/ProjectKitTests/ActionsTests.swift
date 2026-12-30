@@ -4,7 +4,7 @@ import Testing
 @testable import ProjectKit
 import ProcessKit
 
-@Suite("Project actions (meshvy.json)", .timeLimit(.minutes(1)))
+@Suite("Project actions (openconvoy.json)", .timeLimit(.minutes(1)))
 struct ActionsTests {
     static let claude = ModelChoice.api(.anthropic, "claude-opus-5-5")
 
@@ -58,8 +58,8 @@ struct ActionsTests {
         let folder = temporaryFolder()
         let api = folder + "/api", web = folder + "/web", docs = folder + "/docs"
         for path in [api, web, docs] { try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true) }
-        try #"{"test": "go test ./..."}"#.write(toFile: api + "/meshvy.json", atomically: true, encoding: .utf8)
-        try #"{"test": "npm test", "setup": "npm ci"}"#.write(toFile: web + "/meshvy.json", atomically: true, encoding: .utf8)
+        try #"{"test": "go test ./..."}"#.write(toFile: api + "/openconvoy.json", atomically: true, encoding: .utf8)
+        try #"{"test": "npm test", "setup": "npm ci"}"#.write(toFile: web + "/openconvoy.json", atomically: true, encoding: .utf8)
 
         let sources = ProjectActions.sources(in: folder)
         #expect(sources.map(\.repository) == ["api", "web"])
@@ -69,7 +69,7 @@ struct ActionsTests {
         #expect(Set(actions.map(\.id)).count == 2)
 
         // A file at the top wins over the ones below it.
-        try #"{"lint": "make lint"}"#.write(toFile: folder + "/meshvy.json", atomically: true, encoding: .utf8)
+        try #"{"lint": "make lint"}"#.write(toFile: folder + "/openconvoy.json", atomically: true, encoding: .utf8)
         #expect(ProjectActions.sources(in: folder).flatMap { $0.actions?.actions ?? [] }.map(\.title) == ["Lint"])
     }
 
@@ -83,7 +83,7 @@ struct ActionsTests {
 
         let text = ProjectActions.suggested(for: folder)
         let actions = try ProjectActions.parse(Data(text.utf8))
-        #expect(actions.setup == ["pnpm install", "cp \"$MESHVY_REPOSITORY/.env\" .env"])
+        #expect(actions.setup == ["pnpm install", "cp \"$OPENCONVOY_REPOSITORY/.env\" .env"])
         #expect(actions.actions.map(\.command) == ["pnpm test", "pnpm lint", "pnpm dev"])
 
         let empty = try ProjectActions.parse(Data(ProjectActions.suggested(for: temporaryFolder()).utf8))
@@ -93,9 +93,9 @@ struct ActionsTests {
     @Test("a run keeps its output and exit status, stderr included")
     func run() async throws {
         let runner = ActionRunner()
-        let action = ProjectAction(name: "Test", command: "echo one; echo two >&2; printf \"$MESHVY_X\"; exit 3")
+        let action = ProjectAction(name: "Test", command: "echo one; echo two >&2; printf \"$OPENCONVOY_X\"; exit 3")
         let run = await withCheckedContinuation { continuation in
-            runner.start(action, in: "t_1", folder: temporaryFolder(), environment: ["MESHVY_X": "three"]) {
+            runner.start(action, in: "t_1", folder: temporaryFolder(), environment: ["OPENCONVOY_X": "three"]) {
                 continuation.resume(returning: $0)
             }
         }
@@ -131,7 +131,7 @@ struct ActionsTests {
 
     @Test("a new worktree runs its setup before the thread's first turn")
     func setup() async throws {
-        let repo = try await Self.repository(file: #"{"setup": ["echo ready > setup.txt", "test -n \"$MESHVY_REPOSITORY\" && echo \"$MESHVY_REPOSITORY\" > source.txt"], "test": "true"}"#)
+        let repo = try await Self.repository(file: #"{"setup": ["echo ready > setup.txt", "test -n \"$OPENCONVOY_REPOSITORY\" && echo \"$OPENCONVOY_REPOSITORY\" > source.txt"], "test": "true"}"#)
         let sawSetup = Counter()
         let root = temporaryFolder() + "/threads"
         let thread = ScriptedClient { request in
@@ -190,7 +190,7 @@ struct ActionsTests {
     // and blocking calls inside Swift concurrency can deadlock on macOS.
     static func repository(file: String) async throws -> String {
         let repo = temporaryFolder()
-        try file.write(toFile: repo + "/meshvy.json", atomically: true, encoding: .utf8)
+        try file.write(toFile: repo + "/openconvoy.json", atomically: true, encoding: .utf8)
         for arguments in [["init", "-q", "-b", "main"], ["add", "."],
                           ["-c", "user.email=a@b", "-c", "user.name=a", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "start"]] {
             let result = await Shell.runAsync(Shell.gitPath, ["-C", repo] + arguments, cwd: nil, timeout: 20)
@@ -220,10 +220,10 @@ func waitFor(_ condition: @escaping @Sendable () async -> Bool, timeout: TimeInt
 
 @Suite("Project actions in the thread brief")
 struct ActionsBriefTests {
-    @Test("a thread's brief names the checks from meshvy.json, not the dev server")
+    @Test("a thread's brief names the checks from openconvoy.json, not the dev server")
     func brief() throws {
         let folder = temporaryFolder()
-        try #"{"test": "swift test", "run": "swift run"}"#.write(toFile: folder + "/meshvy.json", atomically: true, encoding: .utf8)
+        try #"{"test": "swift test", "run": "swift run"}"#.write(toFile: folder + "/openconvoy.json", atomically: true, encoding: .utf8)
         let line = Briefs.projectActions(in: folder)
         #expect(line.contains("Test: `swift test`"))
         #expect(!line.contains("swift run"))

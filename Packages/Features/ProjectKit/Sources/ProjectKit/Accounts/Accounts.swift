@@ -1,9 +1,9 @@
 import Foundation
 
-/// A lab whose models Meshvy can run, as Settings ▸ Accounts shows it: a
+/// A lab whose models OpenConvoy can run, as Settings ▸ Accounts shows it: a
 /// subscription through the lab's own CLI, an API key, or both.
 ///
-/// Meshvy never takes a subscription sign-in itself. Each lab's terms
+/// OpenConvoy never takes a subscription sign-in itself. Each lab's terms
 /// (checked 2026-12-22) allow its own CLI, signed in through the lab's own
 /// page and run unmodified, but not another app holding the tokens:
 ///
@@ -136,13 +136,13 @@ public enum AccountVendor: String, CaseIterable, Identifiable, Sendable {
     public var policyNote: String {
         switch self {
         case .claude:
-            return "Anthropic doesn't let other apps offer Claude sign-in, so Meshvy runs your own Claude Code, signed in on Anthropic's page."
+            return "Anthropic doesn't let other apps offer Claude sign-in, so OpenConvoy runs your own Claude Code, signed in on Anthropic's page."
         case .openai:
-            return "Meshvy runs your own Codex, signed in with ChatGPT on OpenAI's page."
+            return "OpenConvoy runs your own Codex, signed in with ChatGPT on OpenAI's page."
         case .gemini:
-            return "Google allows its own Antigravity CLI, signed in on Google's page. Meshvy runs it and never reads its sign-in."
+            return "Google allows its own Antigravity CLI, signed in on Google's page. OpenConvoy runs it and never reads its sign-in."
         case .grok:
-            return "xAI offers Grok sign-in to a few partner apps only, so Meshvy runs your own Grok Build, signed in on xAI's page."
+            return "xAI offers Grok sign-in to a few partner apps only, so OpenConvoy runs your own Grok Build, signed in on xAI's page."
         }
     }
 }

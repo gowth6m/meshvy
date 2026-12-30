@@ -84,7 +84,7 @@ struct CatalogTests {
             }
             return (Data("nope".utf8), 500)
         }
-        let credentials = EnvironmentCredentials(environment: ["OPENAI_API_KEY": "k", "MESHVY_LOCAL_URL": "http://127.0.0.1:9/v1"])
+        let credentials = EnvironmentCredentials(environment: ["OPENAI_API_KEY": "k", "OPENCONVOY_LOCAL_URL": "http://127.0.0.1:9/v1"])
         let catalog = await CatalogFetcher(credentials: credentials, transport: transport).refresh(ModelCatalog())
         #expect(catalog.model(.api(.openrouter, "x/y")) != nil)
         #expect(catalog.failures[.openai] != nil)

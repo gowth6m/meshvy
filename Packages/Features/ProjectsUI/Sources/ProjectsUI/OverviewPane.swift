@@ -447,7 +447,7 @@ private struct UsageFooter: View {
     var body: some View {
         let usage = project.usage
         Button {
-            NotificationCenter.default.post(name: .meshvyProjectSettings, object: ProjectSettingsTab.usage.rawValue)
+            NotificationCenter.default.post(name: .openconvoyProjectSettings, object: ProjectSettingsTab.usage.rawValue)
         } label: {
             HStack {
                 Image(systemName: "gauge.with.dots.needle.33percent")
@@ -566,7 +566,7 @@ struct ThreadView: View {
                     ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .meshvyToggleTerminal)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .openconvoyToggleTerminal)) { _ in
                 withAnimation(.easeOut(duration: 0.16)) { ThreadTerminals.shared.toggle(project: project.id, thread: threadID) }
             }
         }
@@ -629,7 +629,7 @@ struct PullRequestRow: View {
     /// PR Watch is on: the thread wakes on failed checks and reviews.
     var watching: Bool = false
     var merge: () -> Void
-    /// Opens the branch's diff in Meshvy, to comment on before merging.
+    /// Opens the branch's diff in OpenConvoy, to comment on before merging.
     var viewDiff: (() -> Void)? = nil
     @State private var confirmingMerge = false
 
@@ -694,8 +694,8 @@ struct PullRequestRow: View {
                             Button("Cancel", role: .cancel) {}
                         } message: {
                             Text(pullRequest.checks == .failing
-                                 ? "Its checks failed. Merging squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName), and Meshvy can't undo it."
-                                 : "This squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName). Meshvy can't undo it.")
+                                 ? "Its checks failed. Merging squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName), and OpenConvoy can't undo it."
+                                 : "This squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName). OpenConvoy can't undo it.")
                         }
                 }
             }

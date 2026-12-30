@@ -33,14 +33,14 @@ than one place.**
 Every question about where the pointer is gets one answer, and that answer
 lives below the view layer.
 
-**`MeshvyCore/CanvasGeometry.swift`** is pure arithmetic on rectangles:
+**`OpenConvoyCore/CanvasGeometry.swift`** is pure arithmetic on rectangles:
 `resize(_:from:by:minimum:)`, `handle(at:of:touch:)`, `isOnBorder`,
 `edge(at:of:reach:corner:)`, `snap(_:to:within:)`, `HandleFit`, and the
 constants the three consumers share — `handleTouch`, `borderGrab`, `edgeReach`,
 `linkOffset`, `linkTouch`. It has no platform and no UI, so it has unit tests
 that run in CI without an app.
 
-**`MeshvyModels/CanvasNode`** gains `chromeHeight`, `minimumSize` and
+**`OpenConvoyModels/CanvasNode`** gains `chromeHeight`, `minimumSize` and
 `hostsLiveContent`, derived from `BoardMetrics.Chrome` — the same constants the
 node views now lay themselves out with. The cross-file invariant is gone rather
 than hand-maintained.
@@ -54,12 +54,12 @@ link handle sit on the same point of the same edge, and their targets must not
 overlap. That is not a comment, it is `CanvasGeometry.handlesAreDisjoint` and a
 test that fails if anyone re-picks them. It failed the first time it was run.
 
-## Why the geometry is in MeshvyCore and not DesignSystem
+## Why the geometry is in OpenConvoyCore and not DesignSystem
 
 `DesignSystem` is where a shared *view* goes. This is not a view — it is the
 layout maths `AppState` also needs, to lay a board out and to line a dragged
 node up against its neighbours, and `AppState` may not depend on a UI module
-(ADR 2). `BoardMetrics.sessionNode` was already in `MeshvyCore` for exactly
+(ADR 2). `BoardMetrics.sessionNode` was already in `OpenConvoyCore` for exactly
 this reason; the rest of the board's measurements now sit beside it.
 
 ## Why not an AppKit canvas
@@ -93,7 +93,7 @@ keeping the node hosting exactly as it is.
   persistence and should not land inside a change to the board.
 - `swift test` still cannot run on a Command Line Tools machine, so the same
   ground is covered twice: `CanvasGeometryTests` for CI, and
-  `Meshvy --canvastest` for the store, the workspace model and `layout.json`
+  `OpenConvoy --canvastest` for the store, the workspace model and `layout.json`
   as they actually behave.
 - What none of it can show is whether a press still reaches SwiftTerm. That is
   a human at the keyboard, and it stays that way.

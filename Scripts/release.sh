@@ -34,7 +34,7 @@ fi
 echo "$VERSION" > VERSION
 git add VERSION
 git commit -m "release: $VERSION"
-git tag -a "v$VERSION" -m "Meshvy $VERSION"
+git tag -a "v$VERSION" -m "OpenConvoy $VERSION"
 
 echo
 echo "Tagged v$VERSION. Push the branch first, let CI go green, then the tag:"

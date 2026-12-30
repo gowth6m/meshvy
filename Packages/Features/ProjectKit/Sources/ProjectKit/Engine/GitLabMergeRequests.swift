@@ -121,7 +121,7 @@ public struct GitLabMergeRequests: PullRequestService {
         )
     }
 
-    /// A GitLab pipeline status as Meshvy's checks.
+    /// A GitLab pipeline status as OpenConvoy's checks.
     static func checks(_ status: String?) -> PullRequest.Checks {
         guard let status = status?.lowercased(), !status.isEmpty else { return .none }
         switch status {
@@ -155,7 +155,7 @@ public struct GitLabMergeRequests: PullRequestService {
 
     static func glab() throws -> String {
         guard let path = ProcessStream.locate("glab") else {
-            throw ToolInputError("The GitLab CLI isn't installed. Install it (brew install glab) and sign in with glab auth login to open merge requests from Meshvy.")
+            throw ToolInputError("The GitLab CLI isn't installed. Install it (brew install glab) and sign in with glab auth login to open merge requests from OpenConvoy.")
         }
         return path
     }

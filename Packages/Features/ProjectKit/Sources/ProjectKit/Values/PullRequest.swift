@@ -1,7 +1,7 @@
 import Foundation
-import MeshvyCore
+import OpenConvoyCore
 
-/// A pull request a thread opened for its branch, as Meshvy last saw it.
+/// A pull request a thread opened for its branch, as OpenConvoy last saw it.
 public struct PullRequest: Codable, Hashable, Sendable, Identifiable {
     public enum State: String, Codable, Hashable, Sendable {
         case open, draft, merged, closed
@@ -51,7 +51,7 @@ public struct PullRequest: Codable, Hashable, Sendable, Identifiable {
     /// The checks that failed, by name, with a link to each run when GitHub
     /// gives one.
     public var failedChecks: [FailedCheck]
-    /// What PR Watch has already told the thread about. Nil until Meshvy
+    /// What PR Watch has already told the thread about. Nil until OpenConvoy
     /// first watches it, so a pull request from before PR Watch starts from
     /// what is on GitHub now instead of waking its thread for old comments.
     public var watch: WatchMark?
@@ -137,7 +137,7 @@ public struct PullRequest: Codable, Hashable, Sendable, Identifiable {
         }
     }
 
-    /// `#12 Fix login bug: Open, Checks passed (meshvy/fix-login-k3j9 → main) https://…`
+    /// `#12 Fix login bug: Open, Checks passed (openconvoy/fix-login-k3j9 → main) https://…`
     public var summary: String {
         var parts = ["#\(number) \(title): \(state.title)"]
         if isOpen { parts[0] += ", \(checks.title)" }

@@ -4,11 +4,11 @@ Accepted · 2026-12-29
 
 ## Context
 
-Threads carry work through by themselves, which is the point of Meshvy, but
+Threads carry work through by themselves, which is the point of OpenConvoy, but
 for large or risky changes the person wants to see the approach before any
-file changes. T3 Code and Claude Code both offer a plan mode. Meshvy runs four
+file changes. T3 Code and Claude Code both offer a plan mode. OpenConvoy runs four
 CLI agents and its own API loop, and only some of them have a plan mode of
-their own, so the approval has to live in Meshvy, not in any one agent.
+their own, so the approval has to live in OpenConvoy, not in any one agent.
 
 ## Decision
 
@@ -27,7 +27,7 @@ A new plan closes a waiting one. Turning plan mode off while a plan waits
 counts as approving it. Only the person can end plan mode; there is no tool
 for a thread to leave it.
 
-**Meshvy enforces it, and each agent's own mode backs it up.**
+**OpenConvoy enforces it, and each agent's own mode backs it up.**
 - API threads are offered only `read_file`, `list_files` and `search`, and
   the engine refuses every other workspace tool, `open_pull_request` and
   `merge_pull_request` while `planning` is set.
@@ -47,7 +47,7 @@ for a thread to leave it.
 - The flag takes effect at the start of a turn for CLI agents, whose flags
   are fixed per process; the engine's own refusals apply at once.
 - A CLI shell command that passes its agent's read-only checks can still
-  write (Claude Code says as much about plan mode); Meshvy does not sandbox
+  write (Claude Code says as much about plan mode); OpenConvoy does not sandbox
   CLIs beyond their own modes.
 - Permission modes (a separate change) also decide CLI flags. Plan mode wins
   while it is on.

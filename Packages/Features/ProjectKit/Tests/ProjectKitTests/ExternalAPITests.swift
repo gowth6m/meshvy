@@ -29,11 +29,11 @@ struct ExternalAPITests {
 
     @Test("lists projects, starts a thread from the task, and reports its status")
     func startAndRead() async throws {
-        let app = engine("Meshvy")
+        let app = engine("OpenConvoy")
         let api = ExternalAPI { [app] in [app] }
 
         let projects = await api.handle(request("list_projects", [:]))
-        #expect(projects.text.contains("\"Meshvy\": 0 threads"))
+        #expect(projects.text.contains("\"OpenConvoy\": 0 threads"))
 
         // One project: it can be left out.
         let started = await api.handle(request("start_thread", ["task": "Fix the Safari export button.\nIt does nothing."]))
@@ -44,7 +44,7 @@ struct ExternalAPITests {
         let thread = try #require(state.threads.first)
         #expect(thread.title == "Fix the Safari export button")
         #expect(thread.messages.first?.author.kind == .person)
-        #expect(thread.messages.contains { $0.text == "Started from Claude Desktop through Meshvy's MCP server." })
+        #expect(thread.messages.contains { $0.text == "Started from Claude Desktop through OpenConvoy's MCP server." })
         #expect(state.coordinator.messages.last?.kind == .threadStarted)
 
         await app.waitUntilIdle()
@@ -52,7 +52,7 @@ struct ExternalAPITests {
         #expect(status.text.contains("Status: Idle"))
         #expect(status.text.contains("thread [progress]: On it."))
 
-        let threads = await api.handle(request("list_threads", ["project": "meshvy"]))
+        let threads = await api.handle(request("list_threads", ["project": "openconvoy"]))
         #expect(threads.text.contains("\(thread.id) \"Fix the Safari export button\""))
     }
 
@@ -64,7 +64,7 @@ struct ExternalAPITests {
         #expect(sent.text == "Sent to the coordinator.")
         let messages = await app.state.coordinator.messages
         #expect(messages.contains { $0.author.kind == .person && $0.text == "Plan the release" })
-        #expect(messages.contains { $0.text == "Sent from another app through Meshvy's MCP server." })
+        #expect(messages.contains { $0.text == "Sent from another app through OpenConvoy's MCP server." })
 
         let missing = await api.handle(request("message_thread", ["thread_id": "t_nope", "text": "hi"]))
         #expect(missing.isError)
@@ -98,9 +98,9 @@ struct ExternalAPITests {
         #expect(await one.state.threads.isEmpty)
     }
 
-    @Test("meshvy mcp --external lists the other-app tools and tags calls with the client")
+    @Test("OpenConvoy mcp --external lists the other-app tools and tags calls with the client")
     func mcp() throws {
-        var server = try #require(MCPServer(arguments: ["Meshvy", "mcp", "--external", "--socket", "/s"]))
+        var server = try #require(MCPServer(arguments: ["OpenConvoy", "mcp", "--external", "--socket", "/s"]))
         #expect(server.external && server.socket == "/s")
         server.call = { request in ToolOutput("\(request.conversation) \(request.name)") }
 
@@ -114,13 +114,13 @@ struct ExternalAPITests {
         let call = try #require(server.handle(#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_projects","arguments":{}}}"#).flatMap(JSONValue.parse))
         #expect(call["result"]?["content"]?[0]?["text"] == "external:cursor list_projects")
 
-        #expect(MCPServer(arguments: ["Meshvy", "mcp", "--external"])?.socket == ExternalAPI.socketPath())
+        #expect(MCPServer(arguments: ["OpenConvoy", "mcp", "--external"])?.socket == ExternalAPI.socketPath())
     }
 
     @Test("over the socket: a call reaches the app, and a closed app says how to turn it on")
     func socket() async throws {
         let app = engine("P")
-        let path = "/tmp/meshvy-test-\(UUID().uuidString.prefix(8)).sock"
+        let path = "/tmp/openconvoy-test-\(UUID().uuidString.prefix(8)).sock"
         let server = try ExternalAPI.startServer(at: path, api: ExternalAPI { [app] in [app] })
         defer { server.stop() }
 

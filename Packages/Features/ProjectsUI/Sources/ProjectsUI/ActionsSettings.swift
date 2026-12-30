@@ -3,7 +3,7 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// Project settings > Environment: each folder's meshvy.json, what it sets
+/// Project settings > Environment: each folder's openconvoy.json, what it sets
 /// up and which buttons it gives threads, with Create or Edit.
 struct ProjectActionsSection: View {
     var folders: [String]
@@ -27,7 +27,7 @@ struct ProjectActionsSection: View {
                 .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 0.5))
             }
-            Text("Setup runs in the new worktree before the thread's first turn, with $MESHVY_REPOSITORY set to the main checkout, so it can copy files git doesn't track, such as .env.")
+            Text("Setup runs in the new worktree before the thread's first turn, with $OPENCONVOY_REPOSITORY set to the main checkout, so it can copy files git doesn't track, such as .env.")
                 .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
         }
         .padding(.top, 6)
@@ -39,7 +39,7 @@ private struct FolderActionsRow: View {
     var generation: Int
     var created: () -> Void
 
-    private var file: String { (folder as NSString).appendingPathComponent(ProjectActions.fileName) }
+    private var file: String { ProjectActions.path(in: folder) }
 
     var body: some View {
         // `generation` is read so a Create shows at once.

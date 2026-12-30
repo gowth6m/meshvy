@@ -1,5 +1,5 @@
 import Foundation
-import MeshvyCore
+import OpenConvoyCore
 
 /// Which changes a diff shows.
 public enum DiffScope: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {

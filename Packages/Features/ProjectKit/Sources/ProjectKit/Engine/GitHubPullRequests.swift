@@ -2,7 +2,7 @@ import Foundation
 import ProcessKit
 
 /// Pull requests through `git` and the GitHub CLI (`gh`), signed in as the
-/// person. Meshvy never force-pushes, never pushes the base branch, and only
+/// person. OpenConvoy never force-pushes, never pushes the base branch, and only
 /// merges when the person asks, by the button or on a decision card.
 public struct GitHubPullRequests: PullRequestService {
     public init() {}
@@ -248,7 +248,7 @@ public struct GitHubPullRequests: PullRequestService {
 
     static func gh() throws -> String {
         guard let path = ProcessStream.locate("gh") else {
-            throw ToolInputError("The GitHub CLI isn't installed. Install it (brew install gh) and sign in with gh auth login to open pull requests from Meshvy.")
+            throw ToolInputError("The GitHub CLI isn't installed. Install it (brew install gh) and sign in with gh auth login to open pull requests from OpenConvoy.")
         }
         return path
     }

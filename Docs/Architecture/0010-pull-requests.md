@@ -4,12 +4,12 @@ Accepted · 2026-12-22
 
 ## Context
 
-Since ADR 9 each thread works in its own git worktree on a `meshvy/…` branch,
+Since ADR 9 each thread works in its own git worktree on a `openconvoy/…` branch,
 and its brief said only "commit on a branch of your own; never push to the
 default branch". A thread could still push and open a pull request, but only
 if its model chose to run `git push` and `gh pr create` itself, and the person
-never saw the pull request in Meshvy. The README described this as "Meshvy
-never pushes, merges or rewrites history", which read as Meshvy being unable
+never saw the pull request in OpenConvoy. The README described this as "OpenConvoy
+never pushes, merges or rewrites history", which read as OpenConvoy being unable
 to open a pull request at all. The ask is for pull requests to be part of the
 product, as they are in Claude projects.
 
@@ -20,7 +20,7 @@ product, as they are in Claude projects.
 never the base branch, refused with uncommitted changes) and opens a pull
 request, or returns the one already open for the branch.
 `pull_request_status` reads the state and checks again. `merge_pull_request`
-does not merge: it puts a Merge card in front of the person, and Meshvy
+does not merge: it puts a Merge card in front of the person, and OpenConvoy
 merges only when they pick Merge. The coordinator has none of them; it sees
 each thread's pull requests in `list_threads`.
 
@@ -33,7 +33,7 @@ itself; the brief tells it not to, as it tells it not to force-push.
 
 **GitHub through `gh`.** `GitHubPullRequests` runs `git` and the GitHub CLI
 with the person's own sign-in, the same way the CLI runtimes use the person's
-own Claude Code or Codex. No token is stored in Meshvy. `PullRequestService`
+own Claude Code or Codex. No token is stored in OpenConvoy. `PullRequestService`
 is the seam; tests use a fake.
 
 **Saved on the thread.** `Conversation.pullRequests` keeps the URL, number,

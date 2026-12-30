@@ -4,7 +4,7 @@ import SwiftUI
 // MARK: - Glass
 //
 // macOS 26 draws floating controls in Liquid Glass: a lens that bends and
-// tints what is behind it rather than a flat blur. Meshvy uses it for the
+// tints what is behind it rather than a flat blur. OpenConvoy uses it for the
 // things that float over the window (the search palette, the message box,
 // banners) and puts the sidebar on the desktop-tinted sidebar material, as
 // Apple's own apps and Claude and Codex do.

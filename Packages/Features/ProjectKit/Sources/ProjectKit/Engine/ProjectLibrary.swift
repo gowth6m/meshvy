@@ -9,11 +9,11 @@ public struct ProjectLibrary: Sendable {
         self.directory = directory
     }
 
-    /// `~/Library/Application Support/Meshvy/Projects`
+    /// `~/Library/Application Support/OpenConvoy/Projects`
     public static var standard: ProjectLibrary {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return ProjectLibrary(directory: base.appendingPathComponent("Meshvy/Projects", isDirectory: true))
+        return ProjectLibrary(directory: base.appendingPathComponent("OpenConvoy/Projects", isDirectory: true))
     }
 
     public func folder(_ id: String) -> URL { directory.appendingPathComponent(id, isDirectory: true) }
@@ -45,11 +45,11 @@ public struct ProjectLibrary: Sendable {
 
     private var migrationMarker: URL { directory.appendingPathComponent(".migrated-workspaces") }
 
-    /// Turns the workspaces of Meshvy 0.13 and earlier into projects, once.
+    /// Turns the workspaces of OpenConvoy 0.13 and earlier into projects, once.
     ///
     /// A workspace was a set of repositories with a worktree of each; a
     /// project keeps the repositories themselves as its folders, and threads
-    /// cut their own worktrees from them. The old worktrees under ~/.meshvy
+    /// cut their own worktrees from them. The old worktrees under ~/.openconvoy
     /// are left where they are, since they may hold work.
     public func migrateWorkspaces(from file: URL, coordinator: ModelChoice, thread: ModelChoice) -> [ProjectState] {
         guard !FileManager.default.fileExists(atPath: migrationMarker.path) else { return [] }

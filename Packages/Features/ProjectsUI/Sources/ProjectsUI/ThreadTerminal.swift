@@ -6,14 +6,14 @@ import TerminalKit
 
 extension Notification.Name {
     /// ⌘J: show or hide the open thread's terminal.
-    public static let meshvyToggleTerminal = Notification.Name("meshvy.toggleTerminal")
+    public static let openconvoyToggleTerminal = Notification.Name("openconvoy.toggleTerminal")
 }
 
 /// Every thread's shell, and which threads have their terminal drawer open.
 ///
 /// A shell keeps running when its drawer closes or the person opens another
 /// thread, so coming back finds the dev server or the half-typed command where
-/// it was. Shells stop when the person stops one, or when Meshvy quits.
+/// it was. Shells stop when the person stops one, or when OpenConvoy quits.
 @MainActor
 @Observable
 public final class ThreadTerminals {
@@ -22,7 +22,7 @@ public final class ThreadTerminals {
     let registry = TerminalRegistry()
     /// Drawers that are open, by `key(project:thread:)`.
     private(set) var open: Set<String> = []
-    /// Set by `-meshvy.snapshotTerminal YES`: a thread whose folder is not on this
+    /// Set by `-openconvoy.snapshotTerminal YES`: a thread whose folder is not on this
     /// Mac (the demo project's) gets a shell in a temporary folder instead.
     public var demo = false
 
@@ -83,7 +83,7 @@ struct ThreadTerminalSplit<Content: View>: View {
     var thread: Conversation
     @ViewBuilder var content: Content
 
-    @AppStorage("meshvy.terminalHeight") private var storedHeight: Double = 260
+    @AppStorage("openconvoy.terminalHeight") private var storedHeight: Double = 260
     private var terminals: ThreadTerminals { .shared }
 
     static var minimum: CGFloat { 110 }
@@ -222,8 +222,8 @@ struct TerminalDrawer: View {
 
     private func start(in folder: String) {
         let session = terminals.registry.start(key, folder: folder, style: style, environment: [
-            "MESHVY_PROJECT": project.id,
-            "MESHVY_THREAD": thread.id,
+            "OPENCONVOY_PROJECT": project.id,
+            "OPENCONVOY_THREAD": thread.id,
         ])
         if terminals.demo { session.send("git status 2>/dev/null || ls -la\r") }
     }
@@ -232,7 +232,7 @@ struct TerminalDrawer: View {
         TerminalPalette.style(dark: colorScheme == .dark, fontSize: Theme.scaled(12))
     }
 
-    /// `~/.meshvy/projects/p1/threads/t1` rather than the full home path.
+    /// `~/.openconvoy/projects/p1/threads/t1` rather than the full home path.
     static func abbreviated(_ path: String) -> String {
         let home = NSHomeDirectory()
         return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
@@ -370,12 +370,12 @@ enum TerminalPalette {
         if dark {
             let base: [UInt32] = [0x2B2A28, P.rose, P.sage, P.amber, P.sky, P.lilac, 0x7FB8B0, P.darkText2]
             let bright: [UInt32] = [P.darkText3] + base[1...6].map { mix($0, P.darkText, 0.25) } + [P.darkText]
-            return TerminalStyle(background: P.darkChrome, foreground: P.darkText, caret: P.clay,
+            return TerminalStyle(background: P.darkChrome, foreground: P.darkText, caret: P.cobalt,
                                  selection: P.darkLineStrong, ansi: base + bright, fontSize: fontSize)
         }
         let base: [UInt32] = [P.lightText, P.roseDeep, P.sageDeep, P.amberDeep, P.skyDeep, P.lilacDeep, 0x3E7F77, P.lightText3]
         let bright: [UInt32] = [P.lightText2] + base[1...6].map { mix($0, 0x000000, 0.18) } + [P.lightLineStrong]
-        return TerminalStyle(background: P.lightCanvas, foreground: P.lightText, caret: P.clayDeep,
+        return TerminalStyle(background: P.lightCanvas, foreground: P.lightText, caret: P.cobaltDeep,
                              selection: P.lightLine, ansi: base + bright, fontSize: fontSize)
     }
 

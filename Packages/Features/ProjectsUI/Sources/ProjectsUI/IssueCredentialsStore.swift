@@ -5,9 +5,9 @@ import Security
 /// The Linear key and the Jira token in the login keychain, the Jira site
 /// and email in user defaults, with the environment as a fallback.
 extension KeychainCredentials: IssueCredentialSource {
-    static let issueService = "Meshvy issue trackers"
-    static let jiraSiteKey = "meshvy.jiraSite"
-    static let jiraEmailKey = "meshvy.jiraEmail"
+    static let issueService = "OpenConvoy issue trackers"
+    static let jiraSiteKey = "openconvoy.jiraSite"
+    static let jiraEmailKey = "openconvoy.jiraEmail"
 
     public func issueCredentials() -> IssueCredentials {
         let environment = EnvironmentIssueCredentials().issueCredentials()

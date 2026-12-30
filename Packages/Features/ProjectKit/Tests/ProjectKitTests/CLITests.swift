@@ -5,7 +5,7 @@ import Testing
 
 @Suite("CLI runtimes and the tool bridge")
 struct CLITests {
-    let mcp = MCPLaunch(executable: "/Applications/Meshvy.app/Contents/MacOS/Meshvy", socket: "/tmp/meshvy-501/p_1.sock")
+    let mcp = MCPLaunch(executable: "/Applications/OpenConvoy.app/Contents/MacOS/OpenConvoy", socket: "/tmp/openconvoy-501/p_1.sock")
 
     func context(session: String? = nil, model: ModelChoice, folder: String? = nil,
                  mode: PermissionMode = .fullAccess) -> TurnContext {
@@ -13,7 +13,7 @@ struct CLITests {
                     sessionID: session, folder: folder, conversationID: "t_abc", permissionMode: mode)
     }
 
-    @Test("Claude Code: headless, the brief appended, Meshvy's MCP server allowed, resumed by session")
+    @Test("Claude Code: headless, the brief appended, OpenConvoy's MCP server allowed, resumed by session")
     func claudeArguments() throws {
         let runtime = ClaudeCodeRuntime(executable: "/bin/claude", mcp: mcp)
         let model = ModelChoice(spec: "claude-code:claude-opus-5-5@high")!
@@ -22,7 +22,7 @@ struct CLITests {
         #expect(arguments.contains("--append-system-prompt"))
         #expect(arguments.suffix(4) == ["--effort", "high", "--resume", "s-1"])
         let config = try #require(arguments.firstIndex(of: "--mcp-config").map { JSONValue.parse(arguments[$0 + 1]) } ?? nil)
-        #expect(config["mcpServers"]?["meshvy"]?["args"] == ["mcp", "--socket", "/tmp/meshvy-501/p_1.sock", "--conversation", "t_abc", "--role", "thread"])
+        #expect(config["mcpServers"]?["openconvoy"]?["args"] == ["mcp", "--socket", "/tmp/openconvoy-501/p_1.sock", "--conversation", "t_abc", "--role", "thread"])
     }
 
     @Test("Claude Code: reads the session, tool activity, the result and usage")
@@ -31,7 +31,7 @@ struct CLITests {
         var tools: [String] = []
         let lines = [
             #"{"type":"system","subtype":"init","session_id":"s-9"}"#,
-            #"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__meshvy__post_message","input":{"text":"Done"}}]}}"#,
+            #"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__openconvoy__post_message","input":{"text":"Done"}}]}}"#,
             #"{"type":"result","subtype":"success","result":"All done.","session_id":"s-9","usage":{"input_tokens":40,"output_tokens":7}}"#,
         ]
         for line in lines {
@@ -49,7 +49,7 @@ struct CLITests {
         let runtime = CodexRuntime(executable: "/bin/codex", mcp: mcp)
         let model = ModelChoice(spec: "codex:gpt-6.2-sol@max")!
         let first = try runtime.arguments(context(model: model))
-        #expect(first.contains(#"mcp_servers.meshvy.command="/Applications/Meshvy.app/Contents/MacOS/Meshvy""#))
+        #expect(first.contains(#"mcp_servers.openconvoy.command="/Applications/OpenConvoy.app/Contents/MacOS/OpenConvoy""#))
         #expect(first.contains(#"model_reasoning_effort="xhigh""#))
         #expect(first.last?.contains("BRIEF") == true)
         #expect(!first.contains("resume"))
@@ -87,7 +87,7 @@ struct CLITests {
         #expect(arguments.contains("--dangerously-skip-permissions"))
         let config = try #require(JSONValue.parse(try Data(contentsOf: URL(fileURLWithPath: folder + "/.agents/mcp_config.json"))))
         #expect(config["mcpServers"]?["mine"] != nil)
-        #expect(config["mcpServers"]?["meshvy"]?["command"] == .string(mcp.executable))
+        #expect(config["mcpServers"]?["openconvoy"]?["command"] == .string(mcp.executable))
     }
 
     @Test("Antigravity: streamed text, the conversation id and an error status")
@@ -112,7 +112,7 @@ struct CLITests {
     func grokArguments() throws {
         let folder = temporaryFolder()
         try FileManager.default.createDirectory(atPath: folder + "/.grok", withIntermediateDirectories: true)
-        try Data("[ui]\npermission_mode = \"ask\"\n\n[mcp_servers.meshvy]\ncommand = \"old\"\nargs = []\n\n[mcp_servers.mine]\ncommand = \"x\"\n".utf8)
+        try Data("[ui]\npermission_mode = \"ask\"\n\n[mcp_servers.openconvoy]\ncommand = \"old\"\nargs = []\n\n[mcp_servers.mine]\ncommand = \"x\"\n".utf8)
             .write(to: URL(fileURLWithPath: folder + "/.grok/config.toml"))
         let runtime = GrokBuildRuntime(executable: "/bin/grok", mcp: mcp)
         let arguments = try runtime.arguments(context(session: "s-9", model: ModelChoice(spec: "grok:grok-4.7")!, folder: folder))
@@ -124,7 +124,7 @@ struct CLITests {
         #expect(config.contains("permission_mode = \"ask\""))
         #expect(config.contains("[mcp_servers.mine]"))
         #expect(!config.contains("\"old\""))
-        #expect(config.components(separatedBy: "[mcp_servers.meshvy]").count == 2)
+        #expect(config.components(separatedBy: "[mcp_servers.openconvoy]").count == 2)
         #expect(config.contains("command = \"\(mcp.executable)\""))
         #expect(config.contains("\"--conversation\""))
     }
@@ -135,7 +135,7 @@ struct CLITests {
         var tools: [String] = []
         for line in [
             #"{"type":"text","data":"Let me look. "}"#,
-            #"{"type":"tool_call","data":{"title":"meshvy__post_message","rawInput":{"text":"Started"}}}"#,
+            #"{"type":"tool_call","data":{"title":"openconvoy__post_message","rawInput":{"text":"Started"}}}"#,
             #"{"type":"text","data":"Here's "}"#,
             #"{"type":"text","data":"a summary"}"#,
             #"{"type":"end","stopReason":"end_turn","sessionId":"abc123","usage":{"input_tokens":10,"output_tokens":4}}"#,
@@ -179,13 +179,13 @@ struct CLITests {
         }
     }
 
-    @Test("meshvy mcp answers initialize, lists the role's tools and forwards calls")
+    @Test("OpenConvoy mcp answers initialize, lists the role's tools and forwards calls")
     func mcpServer() throws {
         var server = MCPServer(socket: "/unused", conversation: "t_1", role: .thread)
         server.call = { request in ToolOutput("\(request.conversation) \(request.name) \(request.input["text"]?.string ?? "")") }
 
         let initialize = try #require(server.handle(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#))
-        #expect(JSONValue.parse(initialize)?["result"]?["serverInfo"]?["name"] == "meshvy")
+        #expect(JSONValue.parse(initialize)?["result"]?["serverInfo"]?["name"] == "openconvoy")
         #expect(server.handle(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#) == nil)
 
         let list = try #require(server.handle(#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).flatMap(JSONValue.parse))
@@ -200,8 +200,8 @@ struct CLITests {
         let unknown = try #require(server.handle(#"{"jsonrpc":"2.0","id":3,"method":"resources/list"}"#).flatMap(JSONValue.parse))
         #expect(unknown["error"]?["code"] == -32601)
 
-        #expect(MCPServer(arguments: ["Meshvy", "mcp", "--socket", "/s", "--conversation", "coordinator", "--role", "coordinator"])?.role == .coordinator)
-        #expect(MCPServer(arguments: ["Meshvy"]) == nil)
+        #expect(MCPServer(arguments: ["OpenConvoy", "mcp", "--socket", "/s", "--conversation", "coordinator", "--role", "coordinator"])?.role == .coordinator)
+        #expect(MCPServer(arguments: ["OpenConvoy"]) == nil)
     }
 
     @Test("a call over the socket reaches the engine and changes the project")
@@ -212,7 +212,7 @@ struct CLITests {
             runtimes: ScriptedRuntimes(clients: [:]),
             memory: MemoryStore(folder: folder + "/memory")
         )
-        let path = "/tmp/meshvy-test-\(UUID().uuidString.prefix(8)).sock"
+        let path = "/tmp/openconvoy-test-\(UUID().uuidString.prefix(8)).sock"
         let server = try engine.startBridge(at: path)
         defer { server.stop() }
 

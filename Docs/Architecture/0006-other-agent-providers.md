@@ -4,7 +4,7 @@ Superseded by [ADR 9](0009-projects-on-any-model.md) · 2026-12-21. The board, A
 
 ## Context
 
-Meshvy drives Claude Code. The plan that prompted this refactor asked for an
+OpenConvoy drives Claude Code. The plan that prompted this refactor asked for an
 `Integrations/` tier with `Claude/`, `Codex/` and `OpenCode/` packages, and an
 `AgentSDK` module defining the contract between them.
 
@@ -26,7 +26,7 @@ inside it the knowledge is concentrated:
 | `AgentCommand.swift` | **entirely** | the `claude` binary, its flags, the briefs |
 | `ModelCatalog.swift` | **entirely** | Anthropic's model list and its API |
 | `AgentHooks.swift` | mostly | the CLI's hook settings format and event shape |
-| `AgentBridge.swift` | barely | a file protocol of Meshvy's own design |
+| `AgentBridge.swift` | barely | a file protocol of OpenConvoy's own design |
 | `SubAgentTracker.swift` | no | parses a transcript it is handed |
 | `Notifier.swift` | no | posts notifications |
 
@@ -35,7 +35,7 @@ builds argv, and `--selftest`/`--hooktest` already cover it end to end.
 
 Two leaks to fix first, both found while writing this:
 
-- `MeshvyModels/Workspace.swift` has a `Role.shell` label and a `TerminalNode`
+- `OpenConvoyModels/Workspace.swift` has a `Role.shell` label and a `TerminalNode`
   shaped around "an agent session or a plain shell". That is provider-neutral
   already — good — but `sessionID` is documented in terms of
   `~/.claude/sessions`. The field is fine; the comment would need widening.

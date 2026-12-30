@@ -3,7 +3,7 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// The buttons from the project's meshvy.json under a thread's header: Test,
+/// The buttons from the project's openconvoy.json under a thread's header: Test,
 /// Lint, Run and the rest, each run in the thread's own worktree, with the
 /// output of the one picked below them. While a new worktree is being set
 /// up, it shows that instead.
@@ -76,7 +76,7 @@ struct ThreadActionsBar: View {
         }
         .buttonStyle(.plain)
         .pointingHandCursor()
-        .help(run.map { "Running \($0.action.command)" } ?? "Running the setup commands from meshvy.json")
+        .help(run.map { "Running \($0.action.command)" } ?? "Running the setup commands from openconvoy.json")
     }
 
     private func latest(_ action: ProjectAction) -> ActionRun? {
@@ -121,7 +121,7 @@ struct ThreadActionsBar: View {
         settingUp = runner.isSettingUp(threadID)
     }
 
-    /// Reads meshvy.json now and then, so an edit to it shows without
+    /// Reads openconvoy.json now and then, so an edit to it shows without
     /// reopening the thread, and the runs often while one is going.
     private func watch() async {
         if isDemo { return }

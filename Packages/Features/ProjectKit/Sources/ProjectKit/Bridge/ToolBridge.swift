@@ -7,7 +7,7 @@ import Darwin
 
 /// How a CLI agent reaches the project tools.
 ///
-/// Claude Code, Codex and Antigravity each start `meshvy mcp` as a stdio MCP
+/// Claude Code, Codex and Antigravity each start `OpenConvoy mcp` as a stdio MCP
 /// server. That process holds no state: it forwards each tool call over a
 /// Unix socket to the engine in the running app and prints the answer. The
 /// socket lives in a folder only this user can open.
@@ -31,17 +31,17 @@ public enum ToolBridge {
 
     /// A short path: a Unix socket path must fit in about 100 bytes.
     public static func socketPath(project: String) -> String {
-        "/tmp/meshvy-\(getuid())/\(project).sock"
+        "/tmp/openconvoy-\(getuid())/\(project).sock"
     }
 
     /// Sends one call and waits for the answer. Blocking: it runs in the
-    /// `meshvy mcp` process, which does nothing else.
+    /// `OpenConvoy mcp` process, which does nothing else.
     public static func call(
         socket path: String, _ request: Request, timeout: TimeInterval = 3600,
-        unreachable: String = "Meshvy isn't running, or this project isn't open in it, so the project tools are unavailable."
+        unreachable: String = "OpenConvoy isn't running, or this project isn't open in it, so the project tools are unavailable."
     ) -> ToolOutput {
         let fd = makeSocket()
-        guard fd >= 0 else { return .error("Meshvy's tool bridge could not open a socket.") }
+        guard fd >= 0 else { return .error("OpenConvoy's tool bridge could not open a socket.") }
         defer { close(fd) }
         guard connect(fd, path) else {
             return .error(unreachable)
@@ -50,11 +50,11 @@ public enum ToolBridge {
         _ = setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &seconds, socklen_t(MemoryLayout<timeval>.size))
 
         guard let body = try? JSONEncoder().encode(request), writeAll(fd, body + Data([0x0A])) else {
-            return .error("Could not send the call to Meshvy.")
+            return .error("Could not send the call to OpenConvoy.")
         }
         let answer = readLine(fd)
         guard let response = try? JSONDecoder().decode(Response.self, from: answer) else {
-            return .error("Meshvy did not answer the call.")
+            return .error("OpenConvoy did not answer the call.")
         }
         return ToolOutput(response.text, isError: response.isError)
     }
@@ -134,7 +134,7 @@ public final class ToolBridgeServer: @unchecked Sendable {
     private let handler: Handler
     private var listener: Int32 = -1
     private var source: DispatchSourceRead?
-    private let queue = DispatchQueue(label: "meshvy.toolbridge", attributes: .concurrent)
+    private let queue = DispatchQueue(label: "openconvoy.toolbridge", attributes: .concurrent)
 
     public init(path: String, handler: @escaping Handler) {
         self.path = path

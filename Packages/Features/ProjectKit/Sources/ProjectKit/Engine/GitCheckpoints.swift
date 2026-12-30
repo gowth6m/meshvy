@@ -25,7 +25,7 @@ public struct NoCheckpoints: CheckpointService {
 ///
 /// Capturing stages the whole working tree (tracked changes and new files,
 /// not ignored ones) into a throwaway index, writes it as a commit on top of
-/// HEAD, and points `refs/meshvy/checkpoints/<conversation>/<turn>` at it.
+/// HEAD, and points `refs/openconvoy/checkpoints/<conversation>/<turn>` at it.
 /// The person's own index, branch and files are never touched, and the ref
 /// is not a branch, so it shows in no branch list and is never pushed.
 ///
@@ -39,7 +39,7 @@ public struct GitCheckpoints: CheckpointService {
     public init() {}
 
     public static func ref(conversation: String, turn: Int) -> String {
-        "refs/meshvy/checkpoints/\(conversation)/\(turn)"
+        "refs/openconvoy/checkpoints/\(conversation)/\(turn)"
     }
 
     public func capture(folder: String, conversation: String, turn: Int) async throws -> [FileSnapshot] {
@@ -95,7 +95,7 @@ public struct GitCheckpoints: CheckpointService {
         let environment = ["GIT_INDEX_FILE": index]
         try await run(["add", "-A"], in: repository, environment: environment, timeout: 120)
         let tree = try await run(["write-tree"], in: repository, environment: environment)
-        var arguments = ["commit-tree", "--no-gpg-sign", tree, "-m", "Meshvy checkpoint \(ref)"]
+        var arguments = ["commit-tree", "--no-gpg-sign", tree, "-m", "OpenConvoy checkpoint \(ref)"]
         if let head { arguments += ["-p", head] }
         let commit = try await run(arguments, in: repository)
         try await run(["update-ref", ref, commit], in: repository)
@@ -137,7 +137,7 @@ public struct GitCheckpoints: CheckpointService {
     /// instead of hashing every file again.
     private static func scratchIndex(for repository: String) async throws -> String {
         let scratch = FileManager.default.temporaryDirectory
-            .appendingPathComponent("meshvy-index-\(UUID().uuidString)").path
+            .appendingPathComponent("openconvoy-index-\(UUID().uuidString)").path
         let path = try await run(["rev-parse", "--path-format=absolute", "--git-path", "index"], in: repository)
         if FileManager.default.fileExists(atPath: path) {
             try FileManager.default.copyItem(atPath: path, toPath: scratch)
@@ -174,10 +174,10 @@ public struct GitCheckpoints: CheckpointService {
         environment["LC_ALL"] = "C"
         // A checkpoint commit needs a name even where git has none set up.
         // It never leaves the machine, so a fixed one is fine.
-        environment["GIT_AUTHOR_NAME"] = environment["GIT_AUTHOR_NAME"] ?? "Meshvy"
-        environment["GIT_AUTHOR_EMAIL"] = environment["GIT_AUTHOR_EMAIL"] ?? "checkpoints@meshvy.local"
-        environment["GIT_COMMITTER_NAME"] = environment["GIT_COMMITTER_NAME"] ?? "Meshvy"
-        environment["GIT_COMMITTER_EMAIL"] = environment["GIT_COMMITTER_EMAIL"] ?? "checkpoints@meshvy.local"
+        environment["GIT_AUTHOR_NAME"] = environment["GIT_AUTHOR_NAME"] ?? "OpenConvoy"
+        environment["GIT_AUTHOR_EMAIL"] = environment["GIT_AUTHOR_EMAIL"] ?? "checkpoints@openconvoy.local"
+        environment["GIT_COMMITTER_NAME"] = environment["GIT_COMMITTER_NAME"] ?? "OpenConvoy"
+        environment["GIT_COMMITTER_EMAIL"] = environment["GIT_COMMITTER_EMAIL"] ?? "checkpoints@openconvoy.local"
         environment.merge(extra) { _, new in new }
         return await Shell.runAsync(Shell.gitPath, ["-C", repository] + arguments, cwd: nil, timeout: timeout, environment: environment)
     }

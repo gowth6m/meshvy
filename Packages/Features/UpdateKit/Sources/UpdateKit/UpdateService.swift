@@ -84,7 +84,7 @@ private final class AssetDownload: NSObject, URLSessionDownloadDelegate, @unchec
         }
         // The file is gone the moment this returns, so it moves now.
         let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("meshvy-update-\(UUID().uuidString).zip")
+            .appendingPathComponent("openconvoy-update-\(UUID().uuidString).zip")
         do {
             try FileManager.default.moveItem(at: location, to: destination)
             finish(.success(destination))
@@ -169,7 +169,7 @@ public final class UpdateService {
         }
     }
 
-    private let repository = "gowth6m/meshvy"
+    private let repository = "gowth6m/openconvoy"
     private var installedPath: URL { Bundle.main.bundleURL }
 
     // MARK: - Checking
@@ -399,7 +399,7 @@ public final class UpdateService {
 
     private nonisolated static func unpack(_ archive: URL) throws -> URL {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("meshvy-staged-\(UUID().uuidString)")
+            .appendingPathComponent("openconvoy-staged-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         // ditto, not unzip: it preserves the bundle's symlinks and signature.
         let result = Shell.run(
@@ -423,11 +423,11 @@ public final class UpdateService {
               let info = try? PropertyListSerialization.propertyList(
                 from: data, options: [], format: nil
               ) as? [String: Any],
-              info["CFBundleIdentifier"] as? String == "dev.gowtham.meshvy"
+              info["CFBundleIdentifier"] as? String == "dev.gowtham.openconvoy"
         else {
-            throw Failure.message("The downloaded app is not Meshvy.")
+            throw Failure.message("The downloaded app is not OpenConvoy.")
         }
-        let executable = bundle.appendingPathComponent("Contents/MacOS/Meshvy")
+        let executable = bundle.appendingPathComponent("Contents/MacOS/OpenConvoy")
         guard FileManager.default.isExecutableFile(atPath: executable.path) else {
             throw Failure.message("The downloaded app has no executable.")
         }
@@ -437,7 +437,7 @@ public final class UpdateService {
     /// diagnosed after the fact.
     public nonisolated static var installLogURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Logs/Meshvy/update.log")
+            .appendingPathComponent("Library/Logs/OpenConvoy/update.log")
     }
 
     /// A running bundle cannot replace itself, so a detached helper waits for
@@ -460,7 +460,7 @@ public final class UpdateService {
         say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
         LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
-        running() { pgrep -f "$DEST/Contents/MacOS/Meshvy" >/dev/null 2>&1; }
+        running() { pgrep -f "$DEST/Contents/MacOS/OpenConvoy" >/dev/null 2>&1; }
         relaunch() {
           [ -x "$LSREGISTER" ] && "$LSREGISTER" -f "$DEST" >/dev/null 2>&1
           for attempt in 1 2 3 4 5; do
@@ -487,7 +487,7 @@ public final class UpdateService {
         done
         sleep 0.5
 
-        BACKUP="$DEST.meshvy-previous"
+        BACKUP="$DEST.openconvoy-previous"
         rm -rf "$BACKUP"
         if [ -d "$DEST" ] && ! mv "$DEST" "$BACKUP"; then
           say "could not move the old app aside; reopening it unchanged"
@@ -508,7 +508,7 @@ public final class UpdateService {
         rm -f "$0"
         """#
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("meshvy-install-\(UUID().uuidString).sh")
+            .appendingPathComponent("openconvoy-install-\(UUID().uuidString).sh")
         try script.write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
 

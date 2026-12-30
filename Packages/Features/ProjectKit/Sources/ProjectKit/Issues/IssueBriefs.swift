@@ -12,7 +12,7 @@ extension Briefs {
         # Issue trackers
         \(names) \(connected.count == 1 ? "is" : "are") connected. When the person pastes an issue link or key (such as ENG-123), or asks you to pick up issues:
         - read_issue reads one issue; list_issues lists open issues assigned to the person, or those matching a query.
-        - To work on an issue, call start_thread with issue set to its key or link: Meshvy attaches the issue's text to the thread's brief and shows the link on the thread. One thread per issue; list_issues says which already have one.
+        - To work on an issue, call start_thread with issue set to its key or link: OpenConvoy attaches the issue's text to the thread's brief and shows the link on the thread. One thread per issue; list_issues says which already have one.
         """
     }
 

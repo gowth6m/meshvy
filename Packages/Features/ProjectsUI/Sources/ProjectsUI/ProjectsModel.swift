@@ -176,7 +176,7 @@ public final class ProjectsModel {
 
     public let credentials: KeychainCredentials
     let library: ProjectLibrary
-    /// The Meshvy executable, which CLI agents start as `meshvy mcp`.
+    /// The OpenConvoy executable, which CLI agents start as `OpenConvoy mcp`.
     let executable: String
     private var cliRuntimes: [Runtime: AgentRuntime] = [:]
     let isDemo: Bool
@@ -288,10 +288,10 @@ public final class ProjectsModel {
 
     // MARK: Other apps
 
-    static let otherAppsKey = "meshvy.allowOtherApps"
+    static let otherAppsKey = "openconvoy.allowOtherApps"
 
     /// Settings ▸ Other apps: whether apps such as Claude Desktop or Cursor
-    /// may list projects and start threads through `Meshvy mcp --external`.
+    /// may list projects and start threads through `OpenConvoy mcp --external`.
     /// Off until the person turns it on.
     public private(set) var allowsOtherApps = UserDefaults.standard.bool(forKey: ProjectsModel.otherAppsKey)
     /// Why the server for other apps could not start, while it is on.
@@ -304,7 +304,7 @@ public final class ProjectsModel {
         if allowed { startOtherApps() } else { stopOtherApps() }
     }
 
-    /// What another app runs to reach Meshvy: this binary and its arguments.
+    /// What another app runs to reach OpenConvoy: this binary and its arguments.
     public var otherAppsCommand: (command: String, arguments: [String]) {
         (executable, MCPServer.externalArguments)
     }
@@ -316,7 +316,7 @@ public final class ProjectsModel {
             otherAppsServer = try ExternalAPI.startServer(api: ExternalAPI { directory.all() })
             otherAppsError = nil
         } catch {
-            otherAppsError = "Meshvy could not listen for other apps: \(error)"
+            otherAppsError = "OpenConvoy could not listen for other apps: \(error)"
         }
     }
 
@@ -378,9 +378,9 @@ public final class ProjectsModel {
 
     // MARK: Model preferences
 
-    static let hiddenModelsKey = "meshvy.hiddenModels"
-    static let defaultCoordinatorKey = "meshvy.defaultCoordinatorModel"
-    static let defaultThreadKey = "meshvy.defaultThreadModel"
+    static let hiddenModelsKey = "openconvoy.hiddenModels"
+    static let defaultCoordinatorKey = "openconvoy.defaultCoordinatorModel"
+    static let defaultThreadKey = "openconvoy.defaultThreadModel"
 
     /// Models the person hid from the model picker, by spec.
     public private(set) var hiddenModels: Set<String> =
@@ -433,7 +433,7 @@ public final class ProjectsModel {
     }
 
     /// Opens the CLI's own sign-in in Terminal. It finishes on the lab's page
-    /// in the browser; Meshvy checks again when it is back in front.
+    /// in the browser; OpenConvoy checks again when it is back in front.
     public func signIn(_ vendor: AccountVendor) {
         guard let path = CLIRuntimes.locate(vendor.runtime) else { return }
         do {

@@ -4,7 +4,7 @@ Accepted · 2026-10-13
 
 ## Context
 
-Meshvy was one SwiftPM target: 61 files, ~16.7k lines, laid out by technical
+OpenConvoy was one SwiftPM target: 61 files, ~16.7k lines, laid out by technical
 category (`Model/`, `Services/`, `Store/`, `UI/`). That layout was holding up
 well — a dependency scan found only four places where a lower layer reached
 upwards — but it gives a contributor no way to answer "what is the canvas?"
@@ -29,7 +29,7 @@ dependencies declared per module in
 Modules are organised by **feature and capability**, not by technical category:
 `CanvasUI` holds the canvas and its node views; `AgentKit` holds everything
 about driving an agent. The two exceptions are the bottom of the graph —
-`MeshvyCore` and `MeshvyModels` are shared vocabulary by definition — and
+`OpenConvoyCore` and `OpenConvoyModels` are shared vocabulary by definition — and
 `AppState`, which is discussed in [ADR 2](0002-appstate-bottleneck.md).
 
 Each module directory is shaped like a package already
@@ -70,7 +70,7 @@ need to talk without seeing each other's internals; today they talk through
 - A module may depend only on lower tiers. `Tools/check-architecture.py`
   enforces this in CI, because SwiftPM enforces the edges but not their
   direction — nothing in a manifest stops `AppShell` appearing in
-  `MeshvyCore`'s dependencies.
+  `OpenConvoyCore`'s dependencies.
 - Crossing a module boundary now costs `public`, and for SwiftUI views an
   explicit `public init`. That cost is the point: it makes "should this be
   shared?" a decision rather than an accident.

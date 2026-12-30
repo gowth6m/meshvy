@@ -36,7 +36,7 @@ struct ComposerCommandTests {
         #expect(Effort.high.title == "High")
     }
 
-    @Test("effort is offered where Meshvy passes it on")
+    @Test("effort is offered where OpenConvoy passes it on")
     func supportsEffort() {
         #expect(ModelChoice(runtime: .claudeCode, provider: .anthropic, model: "claude-opus-5-5").supportsEffort)
         #expect(ModelChoice(runtime: .codex, provider: .openai, model: "gpt-6.2-sol").supportsEffort)

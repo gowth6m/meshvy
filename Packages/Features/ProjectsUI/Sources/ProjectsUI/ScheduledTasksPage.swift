@@ -109,7 +109,7 @@ struct ScheduledTasksPage: View {
             }
 
             Divider().overlay(Theme.hairline)
-            Text("Tasks run while Meshvy is open. A run missed while it was closed or the Mac was asleep happens once, when Meshvy next can. Times are this Mac's time zone, \(TimeZone.current.identifier).")
+            Text("Tasks run while OpenConvoy is open. A run missed while it was closed or the Mac was asleep happens once, when OpenConvoy next can. Times are this Mac's time zone, \(TimeZone.current.identifier).")
                 .font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }

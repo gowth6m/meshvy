@@ -12,7 +12,7 @@ public enum Runtime: String, Codable, CaseIterable, Hashable, Sendable {
     /// xAI's Grok Build CLI (`grok`), headless, on a SuperGrok or X Premium+
     /// sign-in.
     case grokBuild = "grok-build"
-    /// Meshvy's own agent loop over a model API. Reaches every model in the
+    /// OpenConvoy's own agent loop over a model API. Reaches every model in the
     /// catalog, and needs that provider's API key.
     case api
 

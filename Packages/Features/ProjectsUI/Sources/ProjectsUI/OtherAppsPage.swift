@@ -4,14 +4,14 @@ import ProjectKit
 import SwiftUI
 
 /// Settings ▸ Other apps: the switch that lets apps such as Claude Desktop,
-/// Claude Code or Cursor start Meshvy threads over MCP, and what to paste
+/// Claude Code or Cursor start OpenConvoy threads over MCP, and what to paste
 /// into each one to connect it.
 struct OtherAppsPage: View {
     var model: ProjectsModel
 
     var body: some View {
         Page {
-            PageHeader(title: "Other apps", subtitle: "Let Claude Desktop, Claude Code, Cursor or any app that speaks MCP hand work to Meshvy: list your projects, start a thread, and check how it's going.")
+            PageHeader(title: "Other apps", subtitle: "Let Claude Desktop, Claude Code, Cursor or any app that speaks MCP hand work to OpenConvoy: list your projects, start a thread, and check how it's going.")
 
             ToggleRow(
                 title: "Let other apps start threads",
@@ -26,9 +26,9 @@ struct OtherAppsPage: View {
             Divider().overlay(Theme.hairline)
 
             VStack(alignment: .leading, spacing: 12) {
-                GroupTitle(title: "Connect an app", detail: "Add Meshvy as an MCP server in the app. It starts Meshvy's own binary, which passes each call to this window, so keep Meshvy open.")
-                Snippet(title: "Claude Code", text: "claude mcp add --scope user meshvy -- \(shellCommand)")
-                Snippet(title: "Codex", text: "codex mcp add meshvy -- \(shellCommand)")
+                GroupTitle(title: "Connect an app", detail: "Add OpenConvoy as an MCP server in the app. It starts OpenConvoy's own binary, which passes each call to this window, so keep OpenConvoy open.")
+                Snippet(title: "Claude Code", text: "claude mcp add --scope user openconvoy -- \(shellCommand)")
+                Snippet(title: "Codex", text: "codex mcp add openconvoy -- \(shellCommand)")
                 Snippet(title: "Claude Desktop, Cursor and others (JSON)", text: jsonConfig)
             }
 
@@ -57,7 +57,7 @@ struct OtherAppsPage: View {
 
     private var jsonConfig: String {
         let (command, arguments) = model.otherAppsCommand
-        let config: JSONValue = ["mcpServers": ["meshvy": [
+        let config: JSONValue = ["mcpServers": ["openconvoy": [
             "command": .string(command),
             "args": .array(arguments.map { .string($0) }),
         ]]]
