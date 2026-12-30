@@ -221,9 +221,14 @@ struct ColumnDivider: View {
     /// `.trailing` for a column left of the line (dragging right widens it),
     /// `.leading` for a column right of it.
     var grows: HorizontalEdge
+    /// Each step of a drag, in whole points. Keep it in view state: writing
+    /// user defaults on every step redraws every view that reads the key.
     var onChange: (CGFloat) -> Void
+    /// The width the drag ended on, to save.
+    var onEnd: (CGFloat) -> Void = { _ in }
 
     @State private var start: CGFloat?
+    @State private var last: CGFloat?
     @State private var cursorPushed = false
     @State private var hovering = false
 
@@ -257,9 +262,16 @@ struct ColumnDivider: View {
                                 let from = start ?? width
                                 start = from
                                 let delta = grows == .trailing ? value.translation.width : -value.translation.width
-                                onChange(min(max(from + delta, range.lowerBound), range.upperBound))
+                                // Whole points: a fractional width re-lays out
+                                // every line of text for no visible change.
+                                let next = min(max((from + delta).rounded(), range.lowerBound), range.upperBound)
+                                guard next != last else { return }
+                                last = next
+                                onChange(next)
                             }
                             .onEnded { _ in
+                                if let last { onEnd(last) }
+                                last = nil
                                 start = nil
                                 if !hovering { popCursor() }
                             }

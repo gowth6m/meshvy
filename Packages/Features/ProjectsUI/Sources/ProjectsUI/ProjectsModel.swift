@@ -35,26 +35,51 @@ public final class ProjectHandle: Identifiable {
         let engine = self.engine
         listener = Task { [weak self] in
             let events = await engine.events()
-            for await _ in events {
+            // A streaming turn sends many events a second. They are folded
+            // into one pending "something changed", so the views redraw at
+            // most about 30 times a second however fast the engine talks,
+            // and never fall behind a backlog of stale events.
+            let (ticks, tick) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+            let pump = Task {
+                for await _ in events { tick.yield() }
+                tick.finish()
+            }
+            defer { pump.cancel() }
+            for await _ in ticks {
                 guard let self else { return }
                 await self.refresh()
+                try? await Task.sleep(nanoseconds: Self.refreshInterval)
             }
         }
     }
+
+    /// The least time between two redraws from engine events: about a frame
+    /// at 30 fps.
+    static let refreshInterval: UInt64 = 33_000_000
 
     /// Called after each refresh with the state before and after, so the
     /// app can notify about what changed.
     var onChange: (@MainActor (ProjectState, ProjectState, ProjectHandle) -> Void)?
 
     func refresh() async {
+        // Each property is set only when it changed: an @Observable setter
+        // redraws every view that read the property even when the value is
+        // the same, and most events change one of these at most.
         let before = state
-        state = await engine.state
-        busy = await engine.busy()
-        activities = await engine.activities()
-        progress = await engine.progress()
-        retryable = await engine.retryable()
-        queued = await engine.queued()
-        resumesAt = await engine.resumesAt
+        let newState = await engine.state
+        if newState != state { state = newState }
+        let newBusy = await engine.busy()
+        if newBusy != busy { busy = newBusy }
+        let newActivities = await engine.activities()
+        if newActivities != activities { activities = newActivities }
+        let newProgress = await engine.progress()
+        if newProgress != progress { progress = newProgress }
+        let newRetryable = await engine.retryable()
+        if newRetryable != retryable { retryable = newRetryable }
+        let newQueued = await engine.queued()
+        if newQueued != queued { queued = newQueued }
+        let newResumesAt = await engine.resumesAt
+        if newResumesAt != resumesAt { resumesAt = newResumesAt }
         if before != state { onChange?(before, state, self) }
     }
 

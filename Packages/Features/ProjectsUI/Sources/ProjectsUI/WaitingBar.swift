@@ -123,7 +123,7 @@ struct WaitingBar: View {
         let last = thread.messages.last { $0.author.kind != .person && $0.kind != .turnLog }
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(thread.failed ? "The last turn failed. Open the thread to retry or steer it."
-                               : (last.map { Markdown.plain($0.text) } ?? "This thread needs you."))
+                               : (last.map { MarkdownCache.plain($0.text) } ?? "This thread needs you."))
                 .font(Theme.ui(12))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(2)

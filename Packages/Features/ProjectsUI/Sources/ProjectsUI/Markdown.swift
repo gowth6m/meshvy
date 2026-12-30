@@ -10,7 +10,7 @@ struct MarkdownText: View {
     var text: String
 
     var body: some View {
-        let blocks = Markdown.blocks(text)
+        let blocks = MarkdownCache.blocks(text)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 MarkdownBlockView(block: block)
@@ -31,8 +31,62 @@ struct MarkdownText: View {
     }
 
     static func attributed(_ text: String) -> AttributedString {
+        MarkdownCache.attributed(text)
+    }
+}
+
+/// Parsed markdown, kept so a redraw does not parse every visible message
+/// again. A view's body runs on every change it reads and on every resize
+/// step, and parsing (above all `AttributedString(markdown:)`) costs far more
+/// than drawing. NSCache drops entries when the system is short of memory.
+enum MarkdownCache {
+    private final class Box<Value>: NSObject {
+        let value: Value
+        init(_ value: Value) { self.value = value }
+    }
+
+    private static let blockCache: NSCache<NSString, Box<[MarkdownBlock]>> = {
+        let cache = NSCache<NSString, Box<[MarkdownBlock]>>()
+        cache.countLimit = 500
+        return cache
+    }()
+
+    private static let inlineCache: NSCache<NSString, Box<AttributedString>> = {
+        let cache = NSCache<NSString, Box<AttributedString>>()
+        cache.countLimit = 3000
+        return cache
+    }()
+
+    static func blocks(_ text: String) -> [MarkdownBlock] {
+        let key = text as NSString
+        if let hit = blockCache.object(forKey: key) { return hit.value }
+        let blocks = Markdown.blocks(text)
+        blockCache.setObject(Box(blocks), forKey: key)
+        return blocks
+    }
+
+    private static let plainCache: NSCache<NSString, NSString> = {
+        let cache = NSCache<NSString, NSString>()
+        cache.countLimit = 500
+        return cache
+    }()
+
+    /// `Markdown.plain`, for previews redrawn in lists.
+    static func plain(_ text: String) -> String {
+        let key = text as NSString
+        if let hit = plainCache.object(forKey: key) { return hit as String }
+        let plain = Markdown.plain(text)
+        plainCache.setObject(plain as NSString, forKey: key)
+        return plain
+    }
+
+    static func attributed(_ text: String) -> AttributedString {
+        let key = text as NSString
+        if let hit = inlineCache.object(forKey: key) { return hit.value }
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        let parsed = (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        inlineCache.setObject(Box(parsed), forKey: key)
+        return parsed
     }
 }
 

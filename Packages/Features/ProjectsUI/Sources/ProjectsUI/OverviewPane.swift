@@ -218,7 +218,9 @@ private struct ThreadsTab: View {
         VStack(spacing: 0) {
             searchBar
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                // Lazy, so a project with many threads only builds the rows
+                // on screen.
+                LazyVStack(alignment: .leading, spacing: 18) {
                     if project.state.threads.isEmpty {
                         Text("Threads you or the coordinator start show up here, grouped by whether they need you.")
                             .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
@@ -275,7 +277,7 @@ private struct ThreadsTab: View {
     }
 
     private func groupView(_ group: (state: ThreadState, threads: [Conversation])) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        LazyVStack(alignment: .leading, spacing: 2) {
             SectionLabel(title: group.state.title, count: group.threads.count)
             ForEach(group.threads) { thread in
                 ThreadRow(model: model, project: project, thread: thread)
@@ -410,7 +412,7 @@ private struct ThreadRow: View {
                         PullRequestBadge(pullRequest: pullRequest)
                     }
                     if let last = thread.messages.last(where: { $0.author.kind != .person && $0.kind != .turnLog }) {
-                        Text(Markdown.plain(last.text)).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                        Text(MarkdownCache.plain(last.text)).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
                 }
                 .padding(.leading, Theme.scaled(20))

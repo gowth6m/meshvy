@@ -38,6 +38,8 @@ public struct ProjectsRootView: View {
     @AppStorage(AppTheme.defaultsKey) private var theme: AppTheme = .system
     @AppStorage("meshvy.sidebarVisible") private var sidebarVisible = true
     @AppStorage("meshvy.sidebarWidth") private var sidebarWidth: Double = 248
+    /// The width while the divider is dragged; saved when the drag ends.
+    @State private var draggedSidebarWidth: CGFloat?
     @State private var fullScreen = false
 
     static let sidebarRange: ClosedRange<CGFloat> = 200...480
@@ -48,7 +50,7 @@ public struct ProjectsRootView: View {
     }
 
     public var body: some View {
-        let width = min(max(CGFloat(sidebarWidth), Self.sidebarRange.lowerBound), Self.sidebarRange.upperBound)
+        let width = min(max(draggedSidebarWidth ?? CGFloat(sidebarWidth), Self.sidebarRange.lowerBound), Self.sidebarRange.upperBound)
         let lights = fullScreen ? WindowChrome.fullScreenInset : WindowChrome.trafficLights
         HStack(spacing: 0) {
             if sidebarVisible {
@@ -57,7 +59,9 @@ public struct ProjectsRootView: View {
                         close: toggleSidebar)
                     .frame(width: width)
                     .transition(.move(edge: .leading))
-                ColumnDivider(width: width, range: Self.sidebarRange, grows: .trailing) { sidebarWidth = Double($0) }
+                ColumnDivider(width: width, range: Self.sidebarRange, grows: .trailing,
+                              onChange: { draggedSidebarWidth = $0 },
+                              onEnd: { sidebarWidth = Double($0); draggedSidebarWidth = nil })
             }
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

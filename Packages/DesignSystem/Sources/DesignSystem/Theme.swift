@@ -62,9 +62,12 @@ public enum Theme {
 
     /// A colour that is `light` in a light appearance and `dark` in a dark one.
     public static func dynamic(light: UInt32, dark: UInt32, opacity: Double = 1) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            return NSColor(hex: isDark ? dark : light).withAlphaComponent(opacity)
+        // Both colours are made once here, not each time AppKit resolves
+        // the colour, which it does on every draw.
+        let darkColor = NSColor(hex: dark).withAlphaComponent(opacity)
+        let lightColor = NSColor(hex: light).withAlphaComponent(opacity)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? darkColor : lightColor
         })
     }
 
