@@ -9,6 +9,8 @@ struct ProjectView: View {
     var openSettings: (ProjectSettingsTab) -> Void
     @Environment(\.titlebarInset) private var titlebarInset
     @AppStorage("meshvy.threadsWidth") private var threadsWidth: Double = 420
+    /// The width while the divider is dragged; saved when the drag ends.
+    @State private var draggedThreadsWidth: CGFloat?
 
     /// The chat keeps at least this much; the threads panel takes the rest.
     static let chatMinimum: CGFloat = 320
@@ -17,7 +19,7 @@ struct ProjectView: View {
     var body: some View {
         GeometryReader { geometry in
             let maximum = max(Self.threadsMinimum, geometry.size.width - Self.chatMinimum - 1)
-            let width = min(max(CGFloat(threadsWidth), Self.threadsMinimum), maximum)
+            let width = min(max(draggedThreadsWidth ?? CGFloat(threadsWidth), Self.threadsMinimum), maximum)
             HStack(spacing: 0) {
                 if model.panelLayout != .expanded {
                     VStack(spacing: 0) {
@@ -38,9 +40,9 @@ struct ProjectView: View {
 
                 if model.panelLayout == .split {
                     // Runs the full height of the window, through the headers.
-                    ColumnDivider(width: width, range: Self.threadsMinimum...maximum, grows: .leading) {
-                        threadsWidth = Double($0)
-                    }
+                    ColumnDivider(width: width, range: Self.threadsMinimum...maximum, grows: .leading,
+                                  onChange: { draggedThreadsWidth = $0 },
+                                  onEnd: { threadsWidth = Double($0); draggedThreadsWidth = nil })
                 }
 
                 if model.panelLayout != .hidden {

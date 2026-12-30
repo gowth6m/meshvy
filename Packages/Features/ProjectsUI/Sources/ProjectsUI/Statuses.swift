@@ -81,7 +81,23 @@ struct StatusLabel: View {
 /// Mac (a path from another machine, or one that was moved): a folder icon
 /// for a folder, a JSON icon for a .json file, never a blank page.
 enum FileIcon {
+    /// Icons by path. Looking one up touches the disk and asks Launch
+    /// Services, which is too slow to do on every redraw of a chip.
+    private static let cache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 300
+        return cache
+    }()
+
     static func image(for path: String, folder: Bool = false) -> NSImage {
+        let key = "\(folder ? 1 : 0)\(path)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        let image = lookUp(path, folder: folder)
+        cache.setObject(image, forKey: key)
+        return image
+    }
+
+    private static func lookUp(_ path: String, folder: Bool) -> NSImage {
         let expanded = (path as NSString).expandingTildeInPath
         if FileManager.default.fileExists(atPath: expanded) {
             return NSWorkspace.shared.icon(forFile: expanded)
