@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-30
+
 - **New logo and accent colour.** The icon is now an O linked with a C, the O
   trailing off into a convoy of dots. Cobalt (`#5B7CFA`, `#3D5FE0` in light
   mode) replaces Claude's clay as the accent across the app; clay stays only
