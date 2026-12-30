@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-30
+
+- **Smoother resizing.** Dragging the sidebar or threads divider, or
+  resizing the window with threads open, no longer lags. Column widths are
+  saved once when you let go instead of on every mouse step, a project
+  redraws at most about 30 times a second while turns stream, and parsed
+  markdown, previews and file icons are cached instead of rebuilt on every
+  redraw.
+- **A slimmer thread checklist.** The checklist at the top of a thread is now
+  one slim row with a progress ring, the step being worked on and a "2/4"
+  count. Click it to see every step in a popover, with proper icons, so the
+  list never takes height from the chat.
+
 ## [1.6.0] - 2026-12-29
 
 - **A terminal in every thread.** The terminal button in a thread's header,
