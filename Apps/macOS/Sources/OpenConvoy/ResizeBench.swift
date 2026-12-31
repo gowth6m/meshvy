@@ -21,15 +21,30 @@ enum ResizeBench {
     static func run(messages: Int) {
         let model = AppModel.projects
         model.loadDemo(padded(Demo.projects(), messages: messages), busy: Demo.busy, queued: Demo.queued)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            MainActor.assumeIsolated { start(model) }
+        waitForWindow(model, since: CACurrentMediaTime())
+    }
+
+    /// The window can take a while to show on a slow runner: look every
+    /// quarter second, for up to 30 seconds.
+    private static func waitForWindow(_ model: ProjectsModel, since: CFTimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            MainActor.assumeIsolated {
+                let windows = NSApp.windows
+                if let window = windows.first(where: { $0.isVisible && $0.contentView != nil }) {
+                    print(String(format: "RESIZEBENCH window shown after %.1fs", CACurrentMediaTime() - since))
+                    RunLoop.current.run(until: Date().addingTimeInterval(1))
+                    start(model, window: window)
+                } else if CACurrentMediaTime() - since > 30 {
+                    let list = windows.map { "\(type(of: $0)) visible=\($0.isVisible) frame=\($0.frame)" }
+                    DevTools.fail("no window to resize; windows: \(list)")
+                } else {
+                    waitForWindow(model, since: since)
+                }
+            }
         }
     }
 
-    private static func start(_ model: ProjectsModel) {
-        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) else {
-            DevTools.fail("no window to resize")
-        }
+    private static func start(_ model: ProjectsModel, window: NSWindow) {
         let height: CGFloat = 900
         window.setFrame(NSRect(x: 40, y: 40, width: 1440, height: height), display: true)
         settle()
