@@ -12,6 +12,14 @@
   before every new thread, so each thread's worktree starts from the newest
   default branch. The coordinator now moves to the first folder when a
   project that had none gets one.
+- **Sign in with GitHub, no `gh` needed.** On a Mac without the GitHub CLI,
+  Settings ▸ Connections and the repository picker offer **Sign in with
+  GitHub**: enter the code it shows on github.com and approve. The sign-in
+  stays in your keychain, and the picker, clones, fetches and pull requests
+  (open, checks, merge, reviews) all work through GitHub's API with it.
+  Macs with `gh` keep using `gh`. See `Docs/github-sign-in.md`.
+- Pull request reviews and comments now reach PR Watch; they were dropped on
+  the way from GitHub to the thread.
 
 - **Threads open in the main column.** Opening a thread puts it where the
   project chat was, with the full width, instead of squeezing a second chat

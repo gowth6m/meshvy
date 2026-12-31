@@ -6,8 +6,8 @@ public enum RepositoryList: Equatable {
     case idle
     case loading
     case loaded([GitHubRepository])
-    /// `gh` isn't installed.
-    case noCLI
+    /// No `gh`, and not signed in with GitHub either.
+    case notConnected
     /// `gh` is installed but not signed in.
     case signedOut
     case failed(String)
@@ -33,13 +33,14 @@ extension ProjectsModel {
         case .loaded where !force: return
         default: break
         }
-        guard GitHostStatus.locate(.github) != nil else {
-            githubRepositories = .noCLI
+        let mode = GitHubAccess.mode()
+        if case .none = mode {
+            githubRepositories = .notConnected
             return
         }
         githubRepositories = .loading
         Task {
-            if case .signedOut = await GitHostStatus.check(.github) {
+            if case .cli = mode, case .signedOut = await GitHostStatus.check(.github) {
                 self.githubRepositories = .signedOut
                 return
             }

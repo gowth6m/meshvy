@@ -36,8 +36,8 @@ public struct GitHubRepository: Codable, Hashable, Sendable, Identifiable {
 /// like on any checkout. Before a thread cuts its worktree the clone is
 /// fetched, so every thread starts from the newest default branch.
 ///
-/// Everything goes through `gh`, signed in as the person. OpenConvoy never
-/// holds a GitHub token.
+/// It goes through `gh` when it is installed, signed in as the person, and
+/// otherwise through the token from Sign in with GitHub (`GitHubAccess`).
 public enum GitHubRepositories {
     /// `~/.openconvoy/repos`
     public static var root: String { NSHomeDirectory() + "/.openconvoy/repos" }
@@ -89,13 +89,23 @@ public enum GitHubRepositories {
     /// Every repository the signed-in account can reach: its own, ones it
     /// collaborates on, and its organizations', most recently pushed first.
     public static func list() async throws -> [GitHubRepository] {
-        let gh = try GitHubPullRequests.gh()
-        let path = "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member"
-        let result = await Shell.runAsync(gh, ["api", "--paginate", path], cwd: nil, timeout: 90,
-                                          environment: GitHubPullRequests.environment)
-        guard result.ok else { throw failure(result, doing: "list your repositories") }
-        return try parse(result.stdout)
+        let path = "user/repos?sort=pushed&affiliation=owner,collaborator,organization_member"
+        switch GitHubAccess.mode() {
+        case .cli(let gh):
+            let result = await Shell.runAsync(gh, ["api", "--paginate", path + "&per_page=100"], cwd: nil, timeout: 90,
+                                              environment: GitHubPullRequests.environment)
+            guard result.ok else { throw failure(result, doing: "list your repositories") }
+            return try parse(result.stdout)
+        case .token(let token):
+            let pages = try await GitHubAPI(token: token).pages(path)
+            return try parse(pages.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n"))
+        case .none:
+            throw notConnected
+        }
     }
+
+    static let notConnected = ToolInputError(
+        "OpenConvoy isn't connected to GitHub. Sign in with GitHub under Settings ▸ Connections, or install the GitHub CLI.")
 
     private struct Fields: Decodable {
         var full_name: String
@@ -178,15 +188,21 @@ public enum GitHubRepositories {
             await update(folder)
             return folder
         }
-        let gh = try GitHubPullRequests.gh()
+        let mode = GitHubAccess.mode()
+        if case .none = mode { throw notConnected }
         let parent = (folder as NSString).deletingLastPathComponent
         try FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true)
         // Into a side folder first, so a half-done clone is never mistaken
         // for the repository.
         let partial = folder + ".cloning-\(UUID().uuidString.prefix(6))"
         defer { try? FileManager.default.removeItem(atPath: partial) }
-        let result = await Shell.runAsync(gh, ["repo", "clone", fullName, partial], cwd: parent, timeout: 900,
+        let result: Shell.Result
+        if case .cli(let gh) = mode {
+            result = await Shell.runAsync(gh, ["repo", "clone", fullName, partial], cwd: parent, timeout: 900,
                                           environment: GitHubPullRequests.environment)
+        } else {
+            result = await GitHubAccess.git(["clone", "https://github.com/\(fullName).git", partial], cwd: parent, timeout: 900)
+        }
         guard result.ok else { throw failure(result, doing: "clone \(fullName)") }
         if FileManager.default.fileExists(atPath: folder) {
             try FileManager.default.removeItem(atPath: folder)
@@ -200,20 +216,17 @@ public enum GitHubRepositories {
     /// hand (threads work in worktrees), so this only fails offline, and a
     /// failure leaves the clone as it was.
     public static func update(_ folder: String) async {
-        let git = Shell.gitPath
-        let environment = GitHubPullRequests.environment
-        let fetched = await Shell.runAsync(git, ["-C", folder, "fetch", "--prune", "origin"], cwd: nil, timeout: 120,
-                                           environment: environment)
+        let fetched = await GitHubAccess.git(["-C", folder, "fetch", "--prune", "origin"], cwd: nil, timeout: 120)
         guard fetched.ok else { return }
-        _ = await Shell.runAsync(git, ["-C", folder, "merge", "--ff-only", "@{upstream}"], cwd: nil, timeout: 60,
-                                 environment: environment)
+        _ = await Shell.runAsync(Shell.gitPath, ["-C", folder, "merge", "--ff-only", "@{upstream}"], cwd: nil, timeout: 60,
+                                 environment: GitHubPullRequests.environment)
     }
 
     private static func failure(_ result: Shell.Result, doing what: String) -> ToolInputError {
         let detail = (result.stderr.isEmpty ? result.stdout : result.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
         if result.timedOut { return ToolInputError("gh timed out trying to \(what).") }
         if detail.contains("auth login") || detail.contains("not logged") {
-            return ToolInputError("The GitHub CLI isn't signed in. Sign in under Settings ▸ Connections, then try again.")
+            return ToolInputError("GitHub isn't signed in. Sign in under Settings ▸ Connections, then try again.")
         }
         if detail.contains("Could not resolve to a Repository") || detail.contains("Not Found") {
             return ToolInputError("GitHub has no repository by that name that your account can see.")

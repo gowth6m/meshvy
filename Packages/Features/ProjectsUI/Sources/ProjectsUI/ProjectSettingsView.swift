@@ -1059,6 +1059,17 @@ public enum ProjectWindows {
                         files: ["~/Documents/checkout-spec.pdf"])
     }
 
+    /// Settings ▸ Connections on a Mac without `gh`, partway through Sign in
+    /// with GitHub.
+    @MainActor
+    public static func githubSignIn(model: ProjectsModel) -> some View {
+        model.gitHosts[.github] = .notInstalled
+        model.githubSignIn = .waiting(GitHubDeviceFlow.Code(
+            deviceCode: "demo", userCode: "WDJB-MJHT", verificationURL: URL(string: "https://github.com/login/device")!,
+            interval: 5, expiresAt: Date().addingTimeInterval(900)))
+        return AppSettingsView(model: model, tab: .connections)
+    }
+
     /// The GitHub repository picker, on the demo repositories, with one added.
     public static func repositoryPicker(model: ProjectsModel) -> some View {
         RepositoryPickerPreview(model: model)

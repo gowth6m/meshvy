@@ -79,10 +79,10 @@ struct RepositoryPicker: View {
                 Text("Loading your repositories…").font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
             }
             .padding(.top, 60)
-        case .noCLI:
-            message("The GitHub CLI isn't installed.",
-                    detail: "OpenConvoy reaches GitHub through gh, signed in as you. Install it, then sign in.") {
-                Button("Get the GitHub CLI") { NSWorkspace.shared.open(GitHost.github.installURL) }
+        case .notConnected:
+            message("Connect GitHub",
+                    detail: "Sign in with GitHub to list your repositories. OpenConvoy keeps the sign-in in your keychain.") {
+                GitHubSignInPanel(model: model)
             }
         case .signedOut:
             message("Sign in to GitHub",

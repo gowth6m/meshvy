@@ -10,12 +10,19 @@ struct ConnectionsPage: View {
 
     var body: some View {
         Page {
-            PageHeader(title: "Connections", subtitle: "Where threads push their branches, and where they pick up work. OpenConvoy uses each host's own CLI and sign-in; tokens stay in your keychain.")
+            PageHeader(title: "Connections", subtitle: "Where threads push their branches, and where they pick up work. OpenConvoy uses each host's own CLI and sign-in, or Sign in with GitHub on a Mac without gh; tokens stay in your keychain.")
 
             GroupTitle(title: "Git hosts", detail: "Threads open a pull request on GitHub, or a merge request on GitLab, depending on where the repository's origin points.")
             ForEach(Array(GitHost.allCases.enumerated()), id: \.element) { index, host in
                 if index > 0 { Divider().overlay(Theme.hairline) }
                 GitHostRow(model: model, host: host)
+                if host == .github, model.usesGitHubSignIn, model.githubLogin == nil {
+                    GitHubSignInPanel(model: model)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface.opacity(0.5)))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 1))
+                }
             }
 
             Divider().overlay(Theme.hairline).padding(.vertical, 4)
@@ -96,35 +103,49 @@ private struct GitHostRow: View {
     @Environment(\.openURL) private var openURL
 
     private var state: SignInState { model.gitHosts[host] ?? .checking }
+    /// No `gh`, so GitHub goes through Sign in with GitHub.
+    private var signInWithGitHub: Bool { host == .github && state == .notInstalled }
 
     var body: some View {
         ConnectionRow(
             mark: ConnectionMark(letter: String(host.displayName.prefix(1)), tint: host == .github ? Theme.textSecondary : Theme.busy),
             title: host.displayName,
             detail: detail,
-            connected: state.isSignedIn
+            connected: state.isSignedIn || (signInWithGitHub && model.githubLogin != nil)
         ) {
-            switch state {
-            case .checking:
-                ProgressView().controlSize(.small)
-            case .notInstalled:
-                Button("Install \(host.command)…") { openURL(host.installURL) }
-                    .pointingHandCursor()
-                    .help("Opens the install guide. OpenConvoy looks again when you come back.")
-            case .signedOut, .unknown:
-                Button("Sign in…") { model.signIn(host) }
-                    .buttonStyle(.borderedProminent)
-                    .pointingHandCursor()
-                    .help("Runs \(host.command) auth login in Terminal")
-            case .signedIn:
-                Button("Add account…") { model.signIn(host) }
-                    .pointingHandCursor()
-                    .help("Runs \(host.command) auth login in Terminal, for another account or a self-hosted server")
+            if signInWithGitHub {
+                if model.githubLogin != nil {
+                    Button("Sign out") { model.signOutOfGitHub() }
+                        .pointingHandCursor()
+                        .help("Removes the sign-in from your keychain. Revoke OpenConvoy on GitHub too to end it there.")
+                }
+            } else {
+                switch state {
+                case .checking:
+                    ProgressView().controlSize(.small)
+                case .notInstalled:
+                    Button("Install \(host.command)…") { openURL(host.installURL) }
+                        .pointingHandCursor()
+                        .help("Opens the install guide. OpenConvoy looks again when you come back.")
+                case .signedOut, .unknown:
+                    Button("Sign in…") { model.signIn(host) }
+                        .buttonStyle(.borderedProminent)
+                        .pointingHandCursor()
+                        .help("Runs \(host.command) auth login in Terminal")
+                case .signedIn:
+                    Button("Add account…") { model.signIn(host) }
+                        .pointingHandCursor()
+                        .help("Runs \(host.command) auth login in Terminal, for another account or a self-hosted server")
+                }
             }
         }
     }
 
     private var detail: String {
+        if signInWithGitHub {
+            if let login = model.githubLogin { return "Signed in with GitHub · \(login). No gh needed." }
+            return "No GitHub CLI on this Mac. Sign in with GitHub, or install gh."
+        }
         switch state {
         case .checking: return "Checking \(host.command)…"
         case .notInstalled: return "The \(host.displayName) CLI (\(host.command)) isn't installed."
