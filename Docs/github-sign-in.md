@@ -18,6 +18,8 @@ Enterprise still needs `gh`.
 
 ## The OAuth app
 
+OpenConvoy's OAuth app (client ID `Ov23linRZEHNbB2qK3nU`, registered
+2026-12-31, device flow on, non-expiring tokens) is owned by gowth6m.
 Device flow needs an OAuth app's client ID. The client ID is not a secret and
 the device flow needs no client secret, so it ships in the app
 (`GitHubDeviceFlow.bundledClientID`).
@@ -29,7 +31,9 @@ To register one:
 2. Application name `OpenConvoy`, homepage `https://openconvoy.com`,
    authorization callback URL `https://openconvoy.com` (device flow doesn't
    use it, but the form needs one).
-3. Tick **Enable Device Flow**, then **Register application**.
+3. Tick **Enable Device Flow**. Leave **Expire user access tokens** off:
+   refreshing an expiring token needs the client secret, which the app
+   doesn't ship. Then **Register application**.
 4. Copy the **Client ID** into `GitHubDeviceFlow.bundledClientID`. Do not
    generate a client secret.
 

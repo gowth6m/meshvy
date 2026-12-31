@@ -152,7 +152,7 @@ public enum GitHubDeviceFlow {
     /// The client ID of OpenConvoy's GitHub OAuth app, with device flow on.
     /// `OPENCONVOY_GITHUB_CLIENT_ID` or the `openconvoy.githubClientID`
     /// default replace it, for a fork or for testing.
-    public static let bundledClientID = ""
+    public static let bundledClientID = "Ov23linRZEHNbB2qK3nU"
 
     public static var clientID: String? {
         let environment = ProcessInfo.processInfo.environment["OPENCONVOY_GITHUB_CLIENT_ID"] ?? ""
