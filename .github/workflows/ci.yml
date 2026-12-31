@@ -59,7 +59,7 @@ jobs:
           BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
           echo "--- Liquid Glass"
           "$BIN" --resize-bench 120 -openconvoy.benchStride 24
-          for off in "" fits composer messages chat panel sidebar; do
+          for off in "" composer messages chat; do
             echo "--- frosted fallback, without: ${off:-nothing}"
             "$BIN" --resize-bench 120 -openconvoy.benchStride 24 -openconvoy.benchFallbackGlass YES -openconvoy.benchOff "${off:-none}"
           done

@@ -238,6 +238,11 @@ struct Composer<Accessory: View>: View {
 
     @FocusState private var focused: Bool
     @State private var dropTargeted = false
+    /// How much the controls row shows, and what it has learned: the width
+    /// each density took when shown, and the room the row has.
+    @State private var density: ComposerDensity = .regular
+    @State private var widths: [ComposerDensity: CGFloat] = [:]
+    @State private var room: CGFloat = 0
 
     private var isEmpty: Bool {
         draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachments.isEmpty
@@ -277,20 +282,22 @@ struct Composer<Accessory: View>: View {
                 IconButton(systemImage: "mic", help: "Dictate (types what you say)", action: dictate)
                 // The controls drop their words when the row is narrow, so
                 // a narrow thread column never pushes the chat past its
-                // edges: the first that fits is shown.
-                Group {
-                    if BenchSwitch.isOff("fits") {
-                        HStack(spacing: 2) { accessory }.environment(\.composerDensity, .regular)
-                    } else {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 2) { accessory }.environment(\.composerDensity, .regular)
-                            HStack(spacing: 2) { accessory }.environment(\.composerDensity, .compact)
-                            HStack(spacing: 2) { accessory }.environment(\.composerDensity, .tight)
-                        }
+                // edges. Not ViewThatFits: three copies of the controls,
+                // each measured on every layout pass, were ~90% of the time
+                // a window resize or divider drag took (`--resize-bench`).
+                // One copy is shown, at the fullest density that fits.
+                HStack(spacing: 2) { accessory }
+                    .environment(\.composerDensity, density)
+                    .fixedSize()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                        measured(width, at: density)
                     }
-                }
-                .padding(.leading, 4)
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                        room = width
+                        refit()
+                    }
+                    .padding(.leading, 4)
                 if running {
                     RoundButton(systemImage: "stop.fill", enabled: true, help: "Stop this turn", action: stop)
                         .padding(.trailing, 6)
@@ -318,6 +325,27 @@ struct Composer<Accessory: View>: View {
         .padding(.bottom, 14)
         .frame(maxWidth: 820)
         .frame(maxWidth: .infinity)
+    }
+
+    /// The controls took `width` at `density`. A new width at the same
+    /// density means their content changed (another model, another text
+    /// size), so what the other densities took is no longer known.
+    private func measured(_ width: CGFloat, at shown: ComposerDensity) {
+        if let known = widths[shown], abs(known - width) > 0.5 { widths = [:] }
+        widths[shown] = width
+        refit()
+    }
+
+    /// The fullest density that fits the room: one not measured yet is
+    /// tried, and moved past once it turns out too wide.
+    private func refit() {
+        guard room > 0 else { return }
+        var choice = ComposerDensity.tight
+        for candidate in [ComposerDensity.regular, .compact, .tight] {
+            guard let width = widths[candidate] else { choice = candidate; break }
+            if width <= room + 0.5 { choice = candidate; break }
+        }
+        if choice != density { density = choice }
     }
 
     /// Return sends, as in Claude. Shift+Return (or Option+Return) is left to
