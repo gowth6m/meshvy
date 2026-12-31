@@ -72,7 +72,7 @@ struct ProjectSettingsView: View {
         case .scheduled:
             ScheduledTasksPage(model: model, project: project)
         case .environment:
-            EnvironmentPage(settings: $settings)
+            EnvironmentPage(model: model, settings: $settings)
         case .usage:
             UsagePage(model: model, project: project, close: close)
         case .advanced:
@@ -522,6 +522,7 @@ private struct MemoryFileView: View {
 // MARK: - Environment
 
 private struct EnvironmentPage: View {
+    var model: ProjectsModel
     @Binding var settings: ProjectSettings
 
     var body: some View {
@@ -538,13 +539,14 @@ private struct EnvironmentPage: View {
             }
 
             PathList(
-                title: "Folders in every thread",
-                empty: "No folders yet. Threads then work without one and can only read what you attach.",
-                icon: { path in GitRepository.isRepository(path) ? "arrow.triangle.branch" : "folder" },
+                title: "Repositories and folders in every thread",
+                empty: "None yet. Add a GitHub repository or a folder on this Mac. Without one, threads can only read what you attach.",
+                icon: { path in GitRepository.isRepository(path) || GitHubRepositories.fullName(ofFolder: path) != nil ? "arrow.triangle.branch" : "folder" },
                 paths: $settings.folders,
-                directories: true
+                directories: true,
+                github: model
             )
-            Text("Usually repository checkouts. Each thread gets its own git worktree of them, on its own branch.")
+            Text("Each thread gets its own git worktree of every repository, on its own branch. GitHub repositories are cloned once and fetched before each new thread.")
                 .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
 
             PathList(
@@ -580,23 +582,40 @@ struct PathList: View {
     var icon: (String) -> String
     @Binding var paths: [String]
     var directories: Bool
+    /// Set to offer GitHub repositories beside folders on this Mac.
+    var github: ProjectsModel? = nil
+    @State private var picking = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(title).font(Theme.ui(12.5)).foregroundStyle(Theme.textSecondary)
                 Spacer()
-                Button {
-                    add()
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "plus").font(Theme.ui(11, .semibold))
-                        Text("Add").font(Theme.ui(12.5, .medium))
+                if let model = github {
+                    Menu {
+                        Button("GitHub Repository…") { picking = true }
+                        Button("Folder on This Mac…") { add() }
+                    } label: {
+                        addLabel
                     }
-                    .foregroundStyle(Theme.textPrimary)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .pointingHandCursor()
+                    .popover(isPresented: $picking, arrowEdge: .bottom) {
+                        RepositoryPicker(model: model, added: Set(paths.compactMap { GitHubRepositories.fullName(ofFolder: $0) })) { fullName in
+                            toggleRepository(fullName, in: &paths, model: model)
+                        }
+                    }
+                } else {
+                    Button {
+                        add()
+                    } label: {
+                        addLabel
+                    }
+                    .buttonStyle(.plain)
+                    .pointingHandCursor()
                 }
-                .buttonStyle(.plain)
-                .pointingHandCursor()
             }
             .padding(.horizontal, 14)
             .frame(height: 38)
@@ -608,10 +627,23 @@ struct PathList: View {
             ForEach(Array(paths.enumerated()), id: \.offset) { index, path in
                 HStack(spacing: 10) {
                     Image(systemName: icon(path)).font(Theme.ui(12)).foregroundStyle(Theme.textTertiary).frame(width: 16)
-                    Text(GitRepository.display(path)).font(Theme.ui(13)).foregroundStyle(Theme.textPrimary)
-                        .lineLimit(1).truncationMode(.middle)
-                        .help(path)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(GitRepository.display(path)).font(Theme.ui(13)).foregroundStyle(Theme.textPrimary)
+                            .lineLimit(1).truncationMode(.middle)
+                            .help(path)
+                        if let note = github?.cloneNote(for: path) {
+                            Text(note).font(Theme.ui(11)).foregroundStyle(note.hasPrefix("Clone failed") ? Theme.danger : Theme.textTertiary)
+                                .lineLimit(1).truncationMode(.tail)
+                                .help(note)
+                        }
+                    }
                     Spacer()
+                    if let model = github, let fullName = GitHubRepositories.fullName(ofFolder: path),
+                       case .failed = model.clones[fullName] {
+                        Button("Retry") { model.cloneRepository(fullName) }
+                            .buttonStyle(.link).font(Theme.ui(12))
+                            .pointingHandCursor()
+                    }
                     Button {
                         paths.remove(at: index)
                     } label: {
@@ -623,7 +655,8 @@ struct PathList: View {
                     .help("Remove")
                 }
                 .padding(.horizontal, 14)
-                .frame(height: 38)
+                .padding(.vertical, 6)
+                .frame(minHeight: 38)
             }
         }
         .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface.opacity(0.5)))
@@ -636,6 +669,14 @@ struct PathList: View {
             }
             return true
         }
+    }
+
+    private var addLabel: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "plus").font(Theme.ui(11, .semibold))
+            Text("Add").font(Theme.ui(12.5, .medium))
+        }
+        .foregroundStyle(Theme.textPrimary)
     }
 
     private func add() {
@@ -657,6 +698,7 @@ enum GitRepository {
     }
 
     static func display(_ path: String) -> String {
+        if let fullName = GitHubRepositories.fullName(ofFolder: path) { return fullName }
         let full = expand(path)
         let config = (full as NSString).appendingPathComponent(".git/config")
         if let text = try? String(contentsOfFile: config, encoding: .utf8),
@@ -1013,6 +1055,25 @@ public enum ProjectWindows {
     }
 
     public static func newProject(model: ProjectsModel) -> some View {
-        NewProjectSheet(model: model, folders: ["~/code/shop-web"], files: ["~/Documents/checkout-spec.pdf"])
+        NewProjectSheet(model: model, folders: [GitHubRepositories.folder(for: "acme/shop-web"), "~/code/notes"],
+                        files: ["~/Documents/checkout-spec.pdf"])
+    }
+
+    /// The GitHub repository picker, on the demo repositories, with one added.
+    public static func repositoryPicker(model: ProjectsModel) -> some View {
+        RepositoryPickerPreview(model: model)
+    }
+}
+
+/// The picker as the snapshot shows it: it keeps what is added, as a
+/// project would.
+private struct RepositoryPickerPreview: View {
+    var model: ProjectsModel
+    @State private var added: Set<String> = ["acme/shop-web"]
+
+    var body: some View {
+        RepositoryPicker(model: model, added: added) { fullName in
+            if added.contains(fullName) { added.remove(fullName) } else { added.insert(fullName) }
+        }
     }
 }

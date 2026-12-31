@@ -22,8 +22,18 @@ public struct WorktreeFolders: ThreadFolderProvider {
 
     public func folder(forThread id: String, title: String, settings: ProjectSettings) async throws -> String? {
         var repositories: [String] = []
-        for folder in settings.folders where await Self.isRepository(folder) {
-            repositories.append(folder)
+        for folder in settings.folders {
+            // A GitHub repository added from the picker: clone it if that
+            // hasn't happened yet, else bring it up to date, so the thread
+            // starts from the newest default branch.
+            if let fullName = GitHubRepositories.fullName(ofFolder: folder) {
+                if await Self.isRepository(folder) {
+                    await GitHubRepositories.update(folder)
+                } else {
+                    try await GitHubRepositories.clone(fullName)
+                }
+            }
+            if await Self.isRepository(folder) { repositories.append(folder) }
         }
         guard !repositories.isEmpty else { return settings.folders.first }
 

@@ -346,6 +346,25 @@ public enum Demo {
     """#
 
     /// Memory files for the demo project's settings window.
+    /// The person's GitHub repositories, for the repository picker.
+    static func repositories(now: Date = Date()) -> [GitHubRepository] {
+        func ago(_ hours: Double) -> Date { now.addingTimeInterval(-hours * 3600) }
+        return [
+            GitHubRepository(fullName: "acme/shop-web", description: "Storefront: Next.js app, checkout and account pages",
+                             isPrivate: true, pushedAt: ago(0.4)),
+            GitHubRepository(fullName: "acme/shop-api", description: "Orders, payments and inventory services in Go",
+                             isPrivate: true, pushedAt: ago(2)),
+            GitHubRepository(fullName: "acme/design-tokens", description: "Colours, type and spacing shared by every app",
+                             pushedAt: ago(26)),
+            GitHubRepository(fullName: "you/dotfiles", description: "zsh, git and editor config", pushedAt: ago(80)),
+            GitHubRepository(fullName: "acme/mobile", description: "iOS and Android apps", isPrivate: true, pushedAt: ago(130)),
+            GitHubRepository(fullName: "you/swift-format", description: "Fork with our house style", isFork: true,
+                             pushedAt: ago(400)),
+            GitHubRepository(fullName: "acme/legacy-admin", description: "Old Rails admin, read-only", isPrivate: true,
+                             isArchived: true, pushedAt: ago(4000)),
+        ]
+    }
+
     public static func writeMemory(to store: MemoryStore) {
         let files = [
             "MEMORY.md": "- Checkout flags and rollout: checkout-rollout.md\n- Payment providers and test cards: payments.md\n- How releases are cut: releases.md",

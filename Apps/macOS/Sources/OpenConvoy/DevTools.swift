@@ -17,6 +17,7 @@ import SwiftUI
 ///     OpenConvoy --snapshot-project-settings out.png [--tab usage]
 ///                                             Project settings for the demo project, on one page
 ///     OpenConvoy --snapshot-new-project out.png   the New project window
+///     OpenConvoy --snapshot-repo-picker out.png   the GitHub repository picker
 ///     OpenConvoy --snapshot-diff out.png          a thread's diff, with a comment
 ///
 /// Add `-openconvoy.theme light` or `dark` to pick the theme for one run: an
@@ -29,7 +30,7 @@ enum DevTools {
     static var isRunning: Bool {
         let arguments = CommandLine.arguments
         return ["--mcptest", "--snapshot", "--snapshot-settings", "--snapshot-project-settings", "--snapshot-new-project",
-                "--snapshot-diff", "--resize-bench"]
+                "--snapshot-repo-picker", "--snapshot-diff", "--resize-bench"]
             .contains(where: arguments.contains)
     }
 
@@ -65,6 +66,10 @@ enum DevTools {
         }
         if let path = value("--snapshot-new-project", in: arguments) {
             Snapshot.window(to: path, title: "New project") { model in AnyView(ProjectWindows.newProject(model: model)) }
+            return true
+        }
+        if let path = value("--snapshot-repo-picker", in: arguments) {
+            Snapshot.window(to: path, title: "Repositories") { model in AnyView(ProjectWindows.repositoryPicker(model: model)) }
             return true
         }
         if let path = value("--snapshot-settings", in: arguments) {

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- **Add GitHub repositories to a project.** Like Claude projects, pick
+  repositories from your GitHub account instead of finding a checkout on
+  disk: **+ ▸ Add GitHub Repositories…** in New project, or **Add ▸ GitHub
+  Repository…** in Project settings ▸ Environment. The list comes from `gh`
+  (yours, ones you collaborate on, and your organizations'), newest push
+  first, and you can search it or paste `owner/repo` or a GitHub link.
+  OpenConvoy clones each one once into `~/.openconvoy/repos` and fetches it
+  before every new thread, so each thread's worktree starts from the newest
+  default branch. The coordinator now moves to the first folder when a
+  project that had none gets one.
+
 - **Threads open in the main column.** Opening a thread puts it where the
   project chat was, with the full width, instead of squeezing a second chat
   into the side panel. The project's name in the thread's header leads back.

@@ -415,6 +415,10 @@ public final class ProjectsModel {
     public internal(set) var gitHosts: [GitHost: SignInState] = [:]
     /// Bumped when a Linear or Jira token changes, so views redraw.
     public internal(set) var trackersChanged = 0
+    /// The person's GitHub repositories, for the repository picker.
+    public internal(set) var githubRepositories: RepositoryList = .idle
+    /// Repositories being cloned, or whose clone failed, by `owner/name`.
+    public internal(set) var clones: [String: CloneState] = [:]
 
     /// Looks for each CLI again and asks it whether it is signed in.
     public func refreshAccounts() {
