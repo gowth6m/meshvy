@@ -60,6 +60,8 @@ jobs:
           "$BIN" --resize-bench 120 -openconvoy.benchStride 24
           echo "--- frosted fallback"
           "$BIN" --resize-bench 120 -openconvoy.benchStride 24 -openconvoy.benchFallbackGlass YES
+          echo "--- frosted fallback, short demo chats"
+          "$BIN" --resize-bench 0 -openconvoy.benchStride 24 -openconvoy.benchFallbackGlass YES
 
       - name: Resize profile
         continue-on-error: true
@@ -73,7 +75,7 @@ jobs:
           xcrun xctrace export --input "$RUNNER_TEMP/resize.trace" \
             --xpath '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]' > "$RUNNER_TEMP/resize-profile.xml"
           ls -la "$RUNNER_TEMP/resize-profile.xml"
-          python3 Tools/profile-summary.py "$RUNNER_TEMP/resize-profile.xml" --top 70
+          python3 Tools/profile-summary.py "$RUNNER_TEMP/resize-profile.xml" --top 50 --ours Packages
 
       - name: Test
         run: |
