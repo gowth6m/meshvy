@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-31
+
+- **Add GitHub repositories to a project.** Like Claude projects, pick
+  repositories from your GitHub account instead of finding a checkout on
+  disk: **+ ▸ Add GitHub Repositories…** in New project, or **Add ▸ GitHub
+  Repository…** in Project settings ▸ Environment. The list comes from `gh`
+  (yours, ones you collaborate on, and your organizations'), newest push
+  first, and you can search it or paste `owner/repo` or a GitHub link.
+  OpenConvoy clones each one once into `~/.openconvoy/repos` and fetches it
+  before every new thread, so each thread's worktree starts from the newest
+  default branch. The coordinator now moves to the first folder when a
+  project that had none gets one.
+- **Sign in with GitHub, no `gh` needed.** On a Mac without the GitHub CLI,
+  Settings ▸ Connections and the repository picker offer **Sign in with
+  GitHub**: enter the code it shows on github.com and approve. The sign-in
+  stays in your keychain, and the picker, clones, fetches and pull requests
+  (open, checks, merge, reviews) all work through GitHub's API with it.
+  Macs with `gh` keep using `gh`. See `Docs/github-sign-in.md`.
+- Pull request reviews and comments now reach PR Watch; they were dropped on
+  the way from GitHub to the thread.
+
 - **Threads open in the main column.** Opening a thread puts it where the
   project chat was, with the full width, instead of squeezing a second chat
   into the side panel. The project's name in the thread's header leads back.

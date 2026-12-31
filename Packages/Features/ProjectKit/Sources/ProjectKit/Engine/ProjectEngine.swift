@@ -761,9 +761,27 @@ public actor ProjectEngine {
         state.settings = settings
         state.coordinator.model = settings.coordinatorModel
         state.coordinator.title = settings.name
+        moveCoordinatorFolder(to: settings.folders)
         allowWaitingApprovals()
         save()
         changed(Conversation.coordinatorID)
+    }
+
+    /// The coordinator works in the project's first folder. A project that
+    /// had none, or lost the one the coordinator was in, moves it to the
+    /// first folder there is now, so a repository added later is one it can
+    /// read. A CLI session is tied to the folder it started in, so one that
+    /// moves starts from a summary instead.
+    private func moveCoordinatorFolder(to folders: [String]) {
+        let current = state.coordinator.folder
+        if let current, folders.contains(current) { return }
+        let next = folders.first
+        guard next != current else { return }
+        state.coordinator.folder = next
+        if state.coordinator.runtimeSessionID != nil {
+            state.coordinator.handoffFrom = state.coordinator.handoffFrom ?? state.coordinator.model
+            state.coordinator.runtimeSessionID = nil
+        }
     }
 
     /// Archives or restores the project. An archived project keeps what is
@@ -1160,6 +1178,12 @@ public actor ProjectEngine {
         let watched = conversation.isCoordinator ? nil : conversation.folder
         let before: FolderSnapshot? = if let watched { await diffs.snapshot(folder: watched) } else { nil }
         do {
+            // A repository added from the picker that isn't cloned yet:
+            // clone it before anything runs in it.
+            if let folder = conversation.folder, let fullName = GitHubRepositories.fullName(ofFolder: folder),
+               !FileManager.default.fileExists(atPath: folder) {
+                try await GitHubRepositories.clone(fullName)
+            }
             let runtime = try runtimes.runtime(for: conversation.model)
             var input = Wake.render(wakes)
             if let carried = conversation.carriedContext { input = carried + "\n\n" + input }

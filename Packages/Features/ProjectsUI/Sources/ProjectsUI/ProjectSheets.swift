@@ -15,6 +15,7 @@ struct NewProjectSheet: View {
     @State private var folders: [String] = []
     @State private var files: [String] = []
     @State private var dropping = false
+    @State private var pickingRepositories = false
     @FocusState private var nameFocused: Bool
 
     init(model: ProjectsModel, folders: [String] = [], files: [String] = []) {
@@ -112,6 +113,8 @@ struct NewProjectSheet: View {
                 label("Context", optional: true).padding(.bottom, -8)
                 Spacer()
                 Menu {
+                    Button("Add GitHub Repositories…") { pickingRepositories = true }
+                    Divider()
                     Button("Add Folders…") { choose(directories: true) }
                     Button("Add Files…") { choose(directories: false) }
                 } label: {
@@ -121,11 +124,18 @@ struct NewProjectSheet: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .pointingHandCursor()
-                .help("Add files or folders")
+                .help("Add GitHub repositories, files or folders")
+                .popover(isPresented: $pickingRepositories, arrowEdge: .bottom) {
+                    RepositoryPicker(model: model, added: Set(folders.compactMap { GitHubRepositories.fullName(ofFolder: $0) })) { fullName in
+                        toggleRepository(fullName, in: &folders, model: model)
+                    }
+                }
             }
 
             ForEach(folders, id: \.self) { path in
-                contextRow(path, icon: GitRepository.isRepository(path) ? "arrow.triangle.branch" : "folder") {
+                let isGitHub = GitHubRepositories.fullName(ofFolder: path) != nil
+                contextRow(path, icon: isGitHub || GitRepository.isRepository(path) ? "arrow.triangle.branch" : "folder",
+                           note: model.cloneNote(for: path)) {
                     folders.removeAll { $0 == path }
                 }
             }
@@ -136,7 +146,7 @@ struct NewProjectSheet: View {
             Button {
                 choose(directories: true)
             } label: {
-                Text(folders.isEmpty && files.isEmpty ? "Drop in files or folders, or add manually" : "Drop more, or add manually")
+                Text(folders.isEmpty && files.isEmpty ? "Drop in files or folders, or add a GitHub repository with +" : "Drop more, or add with +")
                     .font(Theme.ui(13)).foregroundStyle(Theme.textTertiary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
@@ -159,11 +169,15 @@ struct NewProjectSheet: View {
         }
     }
 
-    private func contextRow(_ path: String, icon: String, remove: @escaping () -> Void) -> some View {
+    private func contextRow(_ path: String, icon: String, note: String? = nil, remove: @escaping () -> Void) -> some View {
         HStack(spacing: 9) {
             Image(systemName: icon).font(Theme.ui(12)).foregroundStyle(Theme.textTertiary).frame(width: 16)
             Text(GitRepository.display(path)).font(Theme.ui(12.5)).foregroundStyle(Theme.textPrimary)
                 .lineLimit(1).truncationMode(.middle).help(path)
+            if let note {
+                Text(note).font(Theme.ui(11)).foregroundStyle(note.hasPrefix("Clone failed") ? Theme.danger : Theme.textTertiary)
+                    .lineLimit(1).truncationMode(.tail).help(note)
+            }
             Spacer()
             Button(action: remove) {
                 Image(systemName: "xmark").font(Theme.ui(11, .medium)).foregroundStyle(Theme.textSecondary)

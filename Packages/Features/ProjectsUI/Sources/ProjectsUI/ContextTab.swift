@@ -114,6 +114,8 @@ private struct PathRow: View {
     @State private var hovering = false
 
     private var expanded: String { (path as NSString).expandingTildeInPath }
+    /// `owner/name` for a repository added from GitHub.
+    private var fullName: String? { folder ? GitHubRepositories.fullName(ofFolder: path) : nil }
 
     var body: some View {
         Button {
@@ -126,8 +128,8 @@ private struct PathRow: View {
             HStack(spacing: 9) {
                 Image(nsImage: FileIcon.image(for: path, folder: folder)).resizable().frame(width: 20, height: 20)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text((path as NSString).lastPathComponent).font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                    Text((path as NSString).deletingLastPathComponent).font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
+                    Text(fullName ?? (path as NSString).lastPathComponent).font(Theme.ui(12.5, .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    Text(fullName == nil ? (path as NSString).deletingLastPathComponent : "GitHub").font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
                         .lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 0)
@@ -144,6 +146,9 @@ private struct PathRow: View {
         .help(folder ? "Show in Finder" : "Open")
         .contextMenu {
             Button("Reveal in Finder") { NSWorkspace.shared.selectFile(expanded, inFileViewerRootedAtPath: "") }
+            if let fullName, let url = URL(string: "https://github.com/\(fullName)") {
+                Button("Open on GitHub") { NSWorkspace.shared.open(url) }
+            }
             Button("Copy Path") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(path, forType: .string)

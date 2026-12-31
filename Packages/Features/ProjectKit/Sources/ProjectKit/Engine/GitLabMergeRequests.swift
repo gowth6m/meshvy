@@ -222,6 +222,10 @@ public struct HostedPullRequests: PullRequestService {
         try await service(pullRequest.host).merge(pullRequest, method: method)
     }
 
+    public func feedback(on pullRequest: PullRequest) async throws -> [PullRequestFeedback] {
+        try await service(pullRequest.host).feedback(on: pullRequest)
+    }
+
     private func service(_ host: GitHost) -> PullRequestService {
         host == .gitlab ? gitlab : github
     }

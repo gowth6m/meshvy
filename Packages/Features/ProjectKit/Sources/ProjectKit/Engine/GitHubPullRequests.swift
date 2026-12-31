@@ -2,14 +2,23 @@ import Foundation
 import ProcessKit
 
 /// Pull requests through `git` and the GitHub CLI (`gh`), signed in as the
-/// person. OpenConvoy never force-pushes, never pushes the base branch, and only
+/// person, or, on a Mac without `gh`, through GitHub's API with the token
+/// from Sign in with GitHub. OpenConvoy never force-pushes, never pushes the base branch, and only
 /// merges when the person asks, by the button or on a decision card.
 public struct GitHubPullRequests: PullRequestService {
     public init() {}
 
     static let fields = "number,url,title,state,isDraft,headRefName,headRefOid,baseRefName,statusCheckRollup,additions,deletions"
 
+    /// The REST service on a Mac without `gh` where the person signed in
+    /// with GitHub; nil when `gh` is installed.
+    private var rest: GitHubRESTPullRequests? {
+        if case .token(let token) = GitHubAccess.mode() { return GitHubRESTPullRequests(api: GitHubAPI(token: token)) }
+        return nil
+    }
+
     public func open(folder: String, title: String, body: String, base: String?, draft: Bool) async throws -> PullRequest {
+        if let rest { return try await rest.open(folder: folder, title: title, body: body, base: base, draft: draft) }
         let gh = try Self.gh()
         let branch = try await git(["rev-parse", "--abbrev-ref", "HEAD"], in: folder)
         guard branch != "HEAD" else { throw ToolInputError("The checkout is not on a branch.") }
@@ -45,10 +54,12 @@ public struct GitHubPullRequests: PullRequestService {
     }
 
     public func status(of pullRequest: PullRequest) async throws -> PullRequest {
-        try await view(pullRequest.url, gh: try Self.gh(), folder: pullRequest.folder)
+        if let rest { return try await rest.status(of: pullRequest) }
+        return try await view(pullRequest.url, gh: try Self.gh(), folder: pullRequest.folder)
     }
 
     public func merge(_ pullRequest: PullRequest, method: MergeMethod) async throws -> PullRequest {
+        if let rest { return try await rest.merge(pullRequest, method: method) }
         let gh = try Self.gh()
         // No --delete-branch: the thread's worktree still has it checked out.
         _ = try await run(gh, ["pr", "merge", pullRequest.url, "--\(method.rawValue)"], in: pullRequest.folder, timeout: 120)
@@ -56,6 +67,7 @@ public struct GitHubPullRequests: PullRequestService {
     }
 
     public func feedback(on pullRequest: PullRequest) async throws -> [PullRequestFeedback] {
+        if let rest { return try await rest.feedback(on: pullRequest) }
         let gh = try Self.gh()
         let json = try await run(gh, ["pr", "view", pullRequest.url, "--json", "reviews,comments"], in: pullRequest.folder, timeout: 30)
         var out = try Self.parseFeedback(Data(json.utf8))
@@ -248,7 +260,7 @@ public struct GitHubPullRequests: PullRequestService {
 
     static func gh() throws -> String {
         guard let path = ProcessStream.locate("gh") else {
-            throw ToolInputError("The GitHub CLI isn't installed. Install it (brew install gh) and sign in with gh auth login to open pull requests from OpenConvoy.")
+            throw ToolInputError("OpenConvoy isn't connected to GitHub. Sign in with GitHub under Settings ▸ Connections, or install the GitHub CLI (brew install gh) and run gh auth login.")
         }
         return path
     }

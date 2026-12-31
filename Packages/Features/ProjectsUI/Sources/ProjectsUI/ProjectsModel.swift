@@ -189,6 +189,12 @@ public final class ProjectsModel {
         self.credentials = credentials
         self.executable = executable
         self.isDemo = demo
+        if !demo {
+            GitHubAccess.setTokenSource { [credentials] in credentials.githubToken() }
+            if credentials.githubToken() != nil {
+                githubLogin = UserDefaults.standard.string(forKey: KeychainCredentials.githubLoginKey) ?? "GitHub"
+            }
+        }
     }
 
     public var selected: ProjectHandle? {
@@ -415,6 +421,15 @@ public final class ProjectsModel {
     public internal(set) var gitHosts: [GitHost: SignInState] = [:]
     /// Bumped when a Linear or Jira token changes, so views redraw.
     public internal(set) var trackersChanged = 0
+    /// The person's GitHub repositories, for the repository picker.
+    public internal(set) var githubRepositories: RepositoryList = .idle
+    /// Repositories being cloned, or whose clone failed, by `owner/name`.
+    public internal(set) var clones: [String: CloneState] = [:]
+    /// Sign in with GitHub, for Macs without `gh`.
+    public internal(set) var githubSignIn: GitHubSignInState = .idle
+    /// The account signed in with GitHub in OpenConvoy, if any.
+    public internal(set) var githubLogin: String?
+    @ObservationIgnored var githubSignInTask: Task<Void, Never>?
 
     /// Looks for each CLI again and asks it whether it is signed in.
     public func refreshAccounts() {
