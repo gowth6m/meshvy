@@ -6,7 +6,7 @@ import QuartzCore
 /// Measures how long the window takes to lay out and draw one step of a
 /// resize, on the demo project padded with a long chat:
 ///
-///     OpenConvoy --resize-bench [--messages 120]
+///     OpenConvoy --resize-bench 120     (extra messages per chat)
 ///
 /// Four scenarios, each a sweep of small steps the way a drag sends them:
 /// the window's width with the threads list beside the chat, the same with a

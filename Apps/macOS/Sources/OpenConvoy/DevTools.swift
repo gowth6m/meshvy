@@ -41,7 +41,10 @@ enum DevTools {
         if arguments.contains("--resize-bench") {
             // Timed as shipped: real Liquid Glass where the system has it.
             GlassSettings.forceFallback = false
-            ResizeBench.run(messages: value("--messages", in: arguments).flatMap(Int.init) ?? 120)
+            // `--resize-bench N`, never a bare flag: AppKit takes an
+            // argument that is not the value of a flag as a file to open,
+            // and SwiftUI then opens no window at all.
+            ResizeBench.run(messages: value("--resize-bench", in: arguments).flatMap(Int.init) ?? 120)
             return true
         }
         if arguments.contains("--mcptest") {
