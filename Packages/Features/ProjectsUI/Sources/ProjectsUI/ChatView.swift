@@ -941,15 +941,21 @@ private struct AgentMessage: View {
                     ModelBadge(model: model)
                     Spacer()
                     hoverTools
+                        .opacity(hovering ? 1 : 0)
+                        .allowsHitTesting(hovering)
                 }
             }
             MarkdownText(text: message.text)
                 .overlay(alignment: .topTrailing) {
                     if !showsModel || message.author.model == nil {
+                        // The backing hides the text under the tools, so it
+                        // fades with them and never covers a word otherwise.
                         hoverTools
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(RoundedRectangle(cornerRadius: 6).fill(Theme.canvas))
                             .offset(y: -4)
+                            .opacity(hovering ? 1 : 0)
+                            .allowsHitTesting(hovering)
                     }
                 }
         }
@@ -962,8 +968,6 @@ private struct AgentMessage: View {
             CopyButton(text: message.text)
             Text(message.at.shortTime).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
         }
-        .opacity(hovering ? 1 : 0)
-        .allowsHitTesting(hovering)
     }
 }
 
