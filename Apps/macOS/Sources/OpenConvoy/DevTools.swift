@@ -69,7 +69,7 @@ enum DevTools {
             Snapshot.window(to: path, title: "New project") { model in AnyView(ProjectWindows.newProject(model: model)) }
             return true
         }
-        if let path = value("--snapshot-repo-picker", "--snapshot-github-sign-in", in: arguments) {
+        if let path = value("--snapshot-repo-picker", in: arguments) {
             Snapshot.window(to: path, title: "Repositories") { model in AnyView(ProjectWindows.repositoryPicker(model: model)) }
             return true
         }
