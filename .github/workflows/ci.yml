@@ -48,6 +48,23 @@ jobs:
           fi
           echo "clean"
 
+      - name: Resize benchmark
+        timeout-minutes: 15
+        run: |
+          # How long one step of a window resize or a divider drag takes to
+          # lay out and draw, on the demo project with long chats. Read the
+          # RESIZEBENCH lines; under 16ms a step keeps up with 60 Hz. The
+          # runner has no GPU and is noisy, so compare runs with each other,
+          # not with what a Mac feels like. Each "without" run leaves one part
+          # of the window out (-openconvoy.benchOff), to see what it costs.
+          BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
+          # To find what a slow step is spending on, add for example
+          # -openconvoy.benchOff composer (or messages, chat, panel, sidebar).
+          echo "--- Liquid Glass"
+          "$BIN" --resize-bench 120 -openconvoy.benchStride 24
+          echo "--- frosted fallback"
+          "$BIN" --resize-bench 120 -openconvoy.benchStride 24 -openconvoy.benchFallbackGlass YES
+
       - name: Test
         run: |
           # Every module's suite. They are separate targets, so --filter

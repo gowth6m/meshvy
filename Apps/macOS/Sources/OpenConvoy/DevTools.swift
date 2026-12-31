@@ -29,7 +29,7 @@ enum DevTools {
     static var isRunning: Bool {
         let arguments = CommandLine.arguments
         return ["--mcptest", "--snapshot", "--snapshot-settings", "--snapshot-project-settings", "--snapshot-new-project",
-                "--snapshot-diff"]
+                "--snapshot-diff", "--resize-bench"]
             .contains(where: arguments.contains)
     }
 
@@ -38,6 +38,17 @@ enum DevTools {
         // The snapshots draw through `cacheDisplay`, which cannot draw Liquid
         // Glass, so they show the frosted look macOS 14 and 15 get.
         GlassSettings.forceFallback = true
+        if arguments.contains("--resize-bench") {
+            // Timed as shipped, real Liquid Glass where the system has it,
+            // unless `-openconvoy.benchFallbackGlass YES` asks for the
+            // frosted look macOS 14 and 15 get.
+            GlassSettings.forceFallback = UserDefaults.standard.bool(forKey: "openconvoy.benchFallbackGlass")
+            // `--resize-bench N`, never a bare flag: AppKit takes an
+            // argument that is not the value of a flag as a file to open,
+            // and SwiftUI then opens no window at all.
+            ResizeBench.run(messages: value("--resize-bench", in: arguments).flatMap(Int.init) ?? 120)
+            return true
+        }
         if arguments.contains("--mcptest") {
             MCPTest.run()
             return true

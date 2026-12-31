@@ -53,7 +53,12 @@ public struct ProjectsRootView: View {
         let width = min(max(draggedSidebarWidth ?? CGFloat(sidebarWidth), Self.sidebarRange.lowerBound), Self.sidebarRange.upperBound)
         let lights = fullScreen ? WindowChrome.fullScreenInset : WindowChrome.trafficLights
         HStack(spacing: 0) {
-            if sidebarVisible {
+            if sidebarVisible, BenchSwitch.isOff("sidebar") {
+                Color.clear.frame(width: width)
+                ColumnDivider(width: width, range: Self.sidebarRange, grows: .trailing,
+                              onChange: { draggedSidebarWidth = $0 },
+                              onEnd: { sidebarWidth = Double($0); draggedSidebarWidth = nil })
+            } else if sidebarVisible {
                 Sidebar(model: model, newProject: { showNewProject = true },
                         search: { withAnimation(.easeOut(duration: 0.14)) { showSearch = true } },
                         close: toggleSidebar)
