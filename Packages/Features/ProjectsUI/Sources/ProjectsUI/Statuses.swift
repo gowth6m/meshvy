@@ -30,7 +30,7 @@ struct StatusIcon: View {
         case .waitingOnYou: return "exclamationmark.bubble.fill"
         case .ready: return "checkmark.seal.fill"
         case .working: return "circle.dotted"
-        case .idle: return "pause.circle"
+        case .idle: return "checkmark.circle"
         case .resolved: return "checkmark.circle"
         }
     }
