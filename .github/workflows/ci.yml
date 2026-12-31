@@ -107,6 +107,26 @@ jobs:
           done
           "$BIN" --snapshot-settings "$RUNNER_TEMP/text-1.4-settings.png" --tab accounts -openconvoy.theme dark -openconvoy.textScale 1.4
 
+      - name: Resize benchmark
+        run: |
+          # How long one step of a window resize or a divider drag takes to
+          # lay out and draw, on the demo project with long chats. Read the
+          # RESIZEBENCH lines; under 16ms a step keeps up with 60 Hz.
+          BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
+          "$BIN" --resize-bench --messages 120
+
+      - name: Resize profile
+        continue-on-error: true
+        run: |
+          # The same run under Time Profiler: where the main thread's time
+          # goes while resizing. Informational; never fails the build.
+          BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
+          xcrun xctrace record --template 'Time Profiler' --output "$RUNNER_TEMP/resize.trace" \
+            --launch -- "$BIN" --resize-bench --messages 120
+          xcrun xctrace export --input "$RUNNER_TEMP/resize.trace" \
+            --xpath '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]' > "$RUNNER_TEMP/resize-profile.xml"
+          python3 Tools/profile-summary.py "$RUNNER_TEMP/resize-profile.xml" --top 60
+
       - name: Upload the snapshots
         if: always()
         uses: actions/upload-artifact@v4

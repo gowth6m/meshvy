@@ -29,7 +29,7 @@ enum DevTools {
     static var isRunning: Bool {
         let arguments = CommandLine.arguments
         return ["--mcptest", "--snapshot", "--snapshot-settings", "--snapshot-project-settings", "--snapshot-new-project",
-                "--snapshot-diff"]
+                "--snapshot-diff", "--resize-bench"]
             .contains(where: arguments.contains)
     }
 
@@ -38,6 +38,12 @@ enum DevTools {
         // The snapshots draw through `cacheDisplay`, which cannot draw Liquid
         // Glass, so they show the frosted look macOS 14 and 15 get.
         GlassSettings.forceFallback = true
+        if arguments.contains("--resize-bench") {
+            // Timed as shipped: real Liquid Glass where the system has it.
+            GlassSettings.forceFallback = false
+            ResizeBench.run(messages: value("--messages", in: arguments).flatMap(Int.init) ?? 120)
+            return true
+        }
         if arguments.contains("--mcptest") {
             MCPTest.run()
             return true
