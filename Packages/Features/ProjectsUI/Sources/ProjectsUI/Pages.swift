@@ -37,7 +37,7 @@ struct ProjectsPage: View {
     @State private var width: CGFloat = 900
 
     enum Sort: String, CaseIterable, Identifiable {
-        case recent = "Recent activity", name = "Name", waiting = "Waiting on you"
+        case recent = "Recent activity", name = "Name", waiting = "Needs you"
         var id: String { rawValue }
     }
 
@@ -231,17 +231,20 @@ struct SearchField: View {
     }
 }
 
-// MARK: - Plugins
+// MARK: - Tools
 
-/// What the coordinator and threads can use: OpenConvoy's own tools, which every
-/// model gets, and the MCP servers set up in the person's CLI agents.
-struct PluginsPage: View {
+/// Settings ▸ Tools: what the coordinator and threads can use. OpenConvoy's
+/// own tools, which every model gets, and the MCP servers set up in the
+/// person's CLI agents. Read-only.
+struct ToolsSettingsPage: View {
     @State private var servers: [Plugins.Server] = []
     private let groups = Plugins.builtIn()
 
     var body: some View {
-        VStack(spacing: 0) {
-            TitlebarHeader(title: "Plugins") {
+        Page {
+            HStack(alignment: .top) {
+                PageHeader(title: "Tools", subtitle: "What the coordinator and threads can use. Nothing to set here.")
+                Spacer()
                 Button {
                     servers = Plugins.servers()
                 } label: {
@@ -251,41 +254,33 @@ struct PluginsPage: View {
                 .pointingHandCursor()
                 .help("Read the CLI agents' settings again")
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    section("Built in",
-                            hint: "Every coordinator and thread gets these, whichever model runs it. API models get them directly; CLI agents reach them through OpenConvoy's MCP server.") {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
-                            ForEach(groups) { PluginCard(group: $0) }
-                        }
-                    }
-                    section("MCP servers in your CLI agents",
-                            hint: "Threads on Claude Code or Codex also load the MCP servers you added to that CLI, such as with `claude mcp add --scope user` or `codex mcp add`. OpenConvoy only reads these settings.") {
-                        if servers.isEmpty {
-                            Text("None found in ~/.claude.json or ~/.codex/config.toml.")
-                                .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
-                                .padding(14)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 1))
-                        } else {
-                            VStack(spacing: 0) {
-                                ForEach(Array(servers.enumerated()), id: \.element.id) { index, server in
-                                    if index > 0 { Divider().overlay(Theme.hairline) }
-                                    ServerRow(server: server)
-                                }
-                            }
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 1))
-                        }
-                    }
+            section("Built in",
+                    hint: "Every coordinator and thread gets these, whichever model runs it. API models get them directly; CLI agents reach them through OpenConvoy's MCP server.") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12)], spacing: 12) {
+                    ForEach(groups) { PluginCard(group: $0) }
                 }
-                .padding(24)
-                .frame(maxWidth: 1080, alignment: .leading)
-                .frame(maxWidth: .infinity)
+            }
+            section("MCP servers in your CLI agents",
+                    hint: "Threads on Claude Code or Codex also load the MCP servers you added to that CLI, such as with `claude mcp add --scope user` or `codex mcp add`. OpenConvoy only reads these settings.") {
+                if servers.isEmpty {
+                    Text("None found in ~/.claude.json or ~/.codex/config.toml.")
+                        .font(Theme.ui(12)).foregroundStyle(Theme.textTertiary)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 1))
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(servers.enumerated()), id: \.element.id) { index, server in
+                            if index > 0 { Divider().overlay(Theme.hairline) }
+                            ServerRow(server: server)
+                        }
+                    }
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 1))
+                }
             }
         }
-        .background(Theme.canvas)
         .onAppear { servers = Plugins.servers() }
     }
 

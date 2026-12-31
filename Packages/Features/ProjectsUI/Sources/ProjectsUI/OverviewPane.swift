@@ -22,7 +22,6 @@ struct OverviewPane: View {
                 case .threads: ThreadsTab(model: model, project: project)
                 case .context: ContextTab(project: project)
                 }
-                UsageFooter(project: project)
             }
         }
         .background(Theme.chrome)
@@ -438,39 +437,6 @@ private struct ThreadRow: View {
                 }
             }
         }
-    }
-}
-
-private struct UsageFooter: View {
-    var project: ProjectHandle
-
-    var body: some View {
-        let usage = project.usage
-        Button {
-            NotificationCenter.default.post(name: .openconvoyProjectSettings, object: ProjectSettingsTab.usage.rawValue)
-        } label: {
-            HStack {
-                Image(systemName: "gauge.with.dots.needle.33percent")
-                Text("\(Self.tokens(usage.total)) tokens · \(Self.tokens(usage.inputTokens)) in · \(Self.tokens(usage.outputTokens)) out")
-                Spacer()
-                Text("Usage").underline()
-            }
-            .font(Theme.ui(10.5))
-            .foregroundStyle(Theme.textTertiary)
-            .padding(.horizontal, 16)
-            .frame(height: 30)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .pointingHandCursor()
-        .help("Open this project's usage")
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
-    }
-
-    static func tokens(_ count: Int) -> String {
-        if count >= 1_000_000 { return String(format: "%.1fM", Double(count) / 1_000_000) }
-        if count >= 1000 { return String(format: "%.1fk", Double(count) / 1000) }
-        return "\(count)"
     }
 }
 

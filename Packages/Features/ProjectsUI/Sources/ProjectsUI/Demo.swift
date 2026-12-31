@@ -219,7 +219,7 @@ public enum Demo {
             createdAt: ago(7),
             messages: [
                 ChatMessage(at: ago(5), author: .system, kind: .modelSwitch,
-                            text: "Switched from \(sonnet.label) to \(gemini.label). Its context can't move across, so its next turn starts with a summary of this thread.",
+                            text: "Switched from \(sonnet.label) to \(gemini.label). It starts from a summary of this thread.",
                             detail: """
                             You are taking over the thread "Benchmark the batched query" from \(sonnet.label). Its context did not carry over to \(gemini.label), so OpenConvoy wrote down what happened so far. Carry on from where it left off.
 

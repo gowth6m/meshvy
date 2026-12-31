@@ -29,8 +29,11 @@ struct ChatView: View {
                         if conversation?.messages.isEmpty ?? true {
                             EmptyChat(isCoordinator: conversationID == Conversation.coordinatorID)
                         }
-                        ForEach(BenchSwitch.isOff("messages") ? [] : conversation?.messages ?? []) { message in
+                        let messages = BenchSwitch.isOff("messages") ? [] : conversation?.messages ?? []
+                        let named = Self.namesModel(messages)
+                        ForEach(messages) { message in
                             MessageRow(model: model, project: project, conversationID: conversationID, message: message,
+                                       showsModel: named.contains(message.id),
                                        edit: { putBack([$0]) })
                                 .id(message.id)
                         }
@@ -62,17 +65,13 @@ struct ChatView: View {
                 .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
                 // The box floats on glass and the chat scrolls on under it.
                 // Over the box: a pill for messages that arrived while the
-                // person read further up, and in the project chat, the
-                // threads waiting on them.
+                // person read further up.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
                         if unseen > 0 {
                             NewMessagesPill(count: unseen) { scrollDown(proxy) }
                                 .padding(.bottom, 8)
                                 .transition(.opacity.combined(with: .move(edge: .bottom)))
-                        }
-                        if conversationID == Conversation.coordinatorID {
-                            WaitingBar(model: model, project: project)
                         }
                         if !slashCommands.isEmpty {
                             SlashCommandMenu(commands: slashCommands, pick: pick)
@@ -95,15 +94,12 @@ struct ChatView: View {
                  stop: { model.stop(conversationID, in: project) { putBack($0) } }) {
             if let conversation {
                 let current = conversation.model
-                ModelMenu(model: model, current: current) { choice in
+                ModelMenu(model: model, current: current, onEffort: { effort in
+                    model.setModel(current.with(effort: effort), for: conversationID, in: project)
+                }) { choice in
                     // The effort carries over to a model that takes one.
                     model.setModel(choice.with(effort: choice.supportsEffort ? current.effort : nil),
                                    for: conversationID, in: project)
-                }
-                if current.supportsEffort {
-                    EffortMenu(current: current) { effort in
-                        model.setModel(current.with(effort: effort), for: conversationID, in: project)
-                    }
                 }
                 PermissionMenu(current: conversation.permissionMode,
                                project: project.state.settings.permissionMode,
@@ -112,13 +108,31 @@ struct ChatView: View {
                     model.setPermissionMode(mode, for: conversationID, in: project)
                 }
             }
-            StashMenu(canStash: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty,
-                      stash: stashDraft,
-                      restore: restore)
+            // Stashing is /stash; the button only shows to get a stashed
+            // message back.
+            if !PromptStash.shared.items.isEmpty {
+                StashMenu(canStash: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty,
+                          stash: stashDraft,
+                          restore: restore)
+            }
         }
     }
 
     private var isCoordinator: Bool { conversationID == Conversation.coordinatorID }
+
+    /// The agent messages that name their model: the first one, and each one
+    /// whose model differs from the last named. The rest leave it out, so a
+    /// chat with one model doesn't repeat it on every message.
+    static func namesModel(_ messages: [ChatMessage]) -> Set<String> {
+        var named: Set<String> = []
+        var last: ModelChoice?
+        for message in messages where message.kind == .text && message.author.kind != .person {
+            guard let model = message.author.model?.with(effort: nil) else { continue }
+            if model != last { named.insert(message.id) }
+            last = model
+        }
+        return named
+    }
 
     /// Commands matching the draft, while it is a slash and one word.
     private var slashCommands: [ComposerCommand] {
@@ -496,6 +510,7 @@ struct MessageRow: View {
     var project: ProjectHandle
     var conversationID: String
     var message: ChatMessage
+    var showsModel = true
     var edit: (ChatMessage) -> Void = { _ in }
 
     var body: some View {
@@ -542,7 +557,7 @@ struct MessageRow: View {
             } else if message.author.kind == .system {
                 Text(message.text).font(Theme.ui(11.5)).foregroundStyle(Theme.textTertiary)
             } else {
-                AgentMessage(message: message)
+                AgentMessage(message: message, showsModel: showsModel)
             }
         }
     }
@@ -714,7 +729,7 @@ private struct ModelSwitchRow: View {
                         withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() }
                     } label: {
                         HStack(spacing: 4) {
-                            Text(expanded ? "Hide handoff" : "Show handoff").font(Theme.ui(11, .medium))
+                            Text(expanded ? "Hide summary" : "Show summary").font(Theme.ui(11, .medium))
                             Image(systemName: "chevron.right")
                                 .font(Theme.ui(8, .bold))
                                 .rotationEffect(.degrees(expanded ? 90 : 0))
@@ -914,34 +929,41 @@ private struct EditInPlace: View {
 
 private struct AgentMessage: View {
     var message: ChatMessage
+    /// Whether to name the model above the text. Off while the model is the
+    /// same as on the message before.
+    var showsModel = true
     @State private var hovering = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                if let model = message.author.model { ModelBadge(model: model) }
-                if let update = message.update, update != .progress {
-                    Text(Self.label(update))
-                        .font(Theme.ui(10, .semibold))
-                        .foregroundStyle(update == .needsYou ? Theme.needsYou : Theme.accent)
+            if showsModel, let model = message.author.model {
+                HStack(spacing: 6) {
+                    ModelBadge(model: model)
+                    Spacer()
+                    hoverTools
                 }
-                Spacer()
-                CopyButton(text: message.text)
-                    .opacity(hovering ? 1 : 0)
-                Text(message.at.shortTime).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
             }
             MarkdownText(text: message.text)
+                .overlay(alignment: .topTrailing) {
+                    if !showsModel || message.author.model == nil {
+                        hoverTools
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.canvas))
+                            .offset(y: -4)
+                    }
+                }
         }
         .onHover { hovering = $0 }
     }
 
-    static func label(_ update: UpdateType) -> String {
-        switch update {
-        case .progress: return ""
-        case .result: return "RESULT"
-        case .ready: return "READY FOR YOU"
-        case .needsYou: return "NEEDS YOU"
+    /// Copy and the time, shown while the pointer is over the message.
+    private var hoverTools: some View {
+        HStack(spacing: 6) {
+            CopyButton(text: message.text)
+            Text(message.at.shortTime).font(Theme.ui(10)).foregroundStyle(Theme.textTertiary)
         }
+        .opacity(hovering ? 1 : 0)
+        .allowsHitTesting(hovering)
     }
 }
 
@@ -1076,15 +1098,13 @@ struct DecisionCard: View {
         }
     }
 
+    /// One word for every open card, whatever it asks: the question says
+    /// what kind of answer it needs.
     static func status(_ decision: Decision) -> String {
-        if decision.approval?.expired == true { return "APPROVAL EXPIRED" }
-        if decision.approval != nil { return decision.chosen == nil ? "WAITING FOR YOUR OK" : "ANSWERED" }
-        guard decision.isPlan else { return decision.chosen == nil ? "NEEDS YOUR CHOICE" : "ANSWERED" }
-        switch decision.chosen {
-        case nil: return "PLAN · NEEDS YOUR APPROVAL"
-        case 0: return "PLAN · APPROVED"
-        default: return "PLAN · CHANGES ASKED"
-        }
+        if decision.approval?.expired == true { return "EXPIRED" }
+        if decision.chosen == nil { return "NEEDS YOU" }
+        guard decision.isPlan else { return "ANSWERED" }
+        return decision.chosen == 0 ? "APPROVED" : "CHANGES ASKED"
     }
 }
 

@@ -56,7 +56,7 @@ struct Artifact: Identifiable, Hashable {
 }
 
 /// "Artifacts ⌄" and the newest two as a compact row, with View all. It
-/// sits under "Waiting on you", so it never pushes a question down.
+/// sits under "Needs you", so it never pushes a question down.
 struct ArtifactsSection: View {
     var model: ProjectsModel
     var project: ProjectHandle

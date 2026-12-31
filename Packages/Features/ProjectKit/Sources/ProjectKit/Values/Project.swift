@@ -402,10 +402,10 @@ public enum ThreadState: String, Codable, Hashable, Sendable, CaseIterable {
 
     public var title: String {
         switch self {
-        case .waitingOnYou: return "Waiting on you"
+        case .waitingOnYou: return "Needs you"
         case .ready: return "Ready for review"
         case .working: return "Working"
-        case .idle: return "Idle"
+        case .idle: return "Done"
         case .resolved: return "Resolved"
         }
     }

@@ -6,6 +6,9 @@ import SwiftUI
 struct ModelMenu: View {
     var model: ProjectsModel
     var current: ModelChoice
+    /// Given, the popover also sets how hard the model thinks, for models
+    /// that take an effort.
+    var onEffort: ((Effort?) -> Void)? = nil
     var onSelect: (ModelChoice) -> Void
     @Environment(\.composerDensity) private var density
     @State private var open = false
@@ -24,6 +27,9 @@ struct ModelMenu: View {
                 if density == .regular, let via = ModelBadge.via(current) {
                     Text(via).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
                 }
+                if density == .regular, onEffort != nil, let effort = current.effort {
+                    Text(effort.title).font(Theme.ui(11)).foregroundStyle(Theme.textTertiary)
+                }
                 Image(systemName: "chevron.down").font(Theme.ui(8, .bold)).foregroundStyle(Theme.textTertiary)
             }
             .padding(.horizontal, 8)
@@ -34,13 +40,44 @@ struct ModelMenu: View {
         .pointingHandCursor()
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("\(current.label): change the model")
+        .help("\(current.label): change the model" + (onEffort != nil && current.supportsEffort ? " or its effort" : ""))
         .popover(isPresented: $open, arrowEdge: .bottom) {
-            ModelPicker(model: model, current: current) { choice in
-                open = false
-                onSelect(choice)
+            VStack(spacing: 0) {
+                if let onEffort, current.supportsEffort {
+                    EffortRow(current: current.effort, onSelect: onEffort)
+                    Divider().overlay(Theme.hairline)
+                }
+                ModelPicker(model: model, current: current) { choice in
+                    open = false
+                    onSelect(choice)
+                }
             }
+            .background(Theme.surfaceSunken)
         }
+    }
+}
+
+/// How hard the model thinks, at the top of the model popover: higher thinks
+/// longer and uses more of the plan's limits.
+private struct EffortRow: View {
+    var current: Effort?
+    var onSelect: (Effort?) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Effort").font(Theme.ui(11.5, .medium)).foregroundStyle(Theme.textSecondary)
+            Picker("Effort", selection: Binding(get: { current }, set: { onSelect($0) })) {
+                Text("Default").tag(Effort?.none)
+                ForEach(Effort.allCases, id: \.self) { effort in
+                    Text(effort.title).tag(Effort?.some(effort))
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .pointingHandCursor()
+        }
+        .padding(10)
+        .help("How hard the model thinks. Higher thinks longer and uses more of your limits.")
     }
 }
 

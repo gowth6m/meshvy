@@ -147,62 +147,6 @@ struct StashMenu: View {
     }
 }
 
-// MARK: - Effort
-
-/// How hard the model thinks, beside the model picker. Shown only for models
-/// OpenConvoy can pass an effort to.
-struct EffortMenu: View {
-    var current: ModelChoice
-    var onSelect: (Effort?) -> Void
-    @Environment(\.composerDensity) private var density
-    @State private var hovering = false
-
-    var body: some View {
-        Menu {
-            Picker("Effort", selection: Binding(get: { current.effort }, set: { onSelect($0) })) {
-                Text("Default").tag(Effort?.none)
-                Divider()
-                ForEach(Effort.allCases, id: \.self) { effort in
-                    Text(effort.title).tag(Effort?.some(effort))
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: Self.icon(current.effort))
-                    .font(Theme.ui(11, .medium))
-                if density == .regular {
-                    Text(current.effort?.title ?? "Effort")
-                        .font(Theme.ui(12, .medium))
-                    Image(systemName: "chevron.down").font(Theme.ui(8, .bold)).foregroundStyle(Theme.textTertiary)
-                }
-            }
-            .foregroundStyle(current.effort == nil ? Theme.textTertiary : Theme.textSecondary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Theme.fill : Color.clear))
-            .contentShape(Rectangle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .pointingHandCursor()
-        .onHover { hovering = $0 }
-        .help("Reasoning effort: \(current.effort?.title ?? "the model's default"). Higher thinks longer and uses more of your limits.")
-    }
-
-    static func icon(_ effort: Effort?) -> String {
-        switch effort {
-        case nil: return "gauge.with.dots.needle.33percent"
-        case .low: return "gauge.with.dots.needle.0percent"
-        case .medium: return "gauge.with.dots.needle.50percent"
-        case .high: return "gauge.with.dots.needle.67percent"
-        case .max: return "gauge.with.dots.needle.100percent"
-        }
-    }
-}
-
 // MARK: - Slash commands
 
 /// The commands that match what is typed, over the box while the draft is a

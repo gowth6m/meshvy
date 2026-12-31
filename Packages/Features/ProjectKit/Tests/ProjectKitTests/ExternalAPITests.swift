@@ -49,7 +49,7 @@ struct ExternalAPITests {
 
         await app.waitUntilIdle()
         let status = await api.handle(request("thread_status", ["thread_id": .string(thread.id)]))
-        #expect(status.text.contains("Status: Idle"))
+        #expect(status.text.contains("Status: Done"))
         #expect(status.text.contains("thread [progress]: On it."))
 
         let threads = await api.handle(request("list_threads", ["project": "openconvoy"]))
