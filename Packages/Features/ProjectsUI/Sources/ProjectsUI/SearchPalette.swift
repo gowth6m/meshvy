@@ -186,7 +186,7 @@ struct SearchPalette: View {
         if needle.isEmpty, filter == .all || filter == .threads {
             let waiting = Self.waiting(in: model)
             if !waiting.isEmpty {
-                sections.append(Section(title: "Waiting on you", items: waiting))
+                sections.append(Section(title: "Needs you", items: waiting))
                 shownThreads = Set(waiting.map(\.id))
             }
         }
@@ -255,8 +255,8 @@ struct SearchPalette: View {
                  trailing: AppShortcut.shortcuts.label, run: post(.openconvoyShortcuts)),
             Item(id: "a.projects", kind: .action, title: "Browse projects", icon: "folder",
                  run: { model.page = .projects }),
-            Item(id: "a.plugins", kind: .action, title: "Plugins", icon: "puzzlepiece.extension",
-                 run: { model.page = .plugins }),
+            Item(id: "a.tools", kind: .action, title: "Tools and MCP servers", icon: "puzzlepiece.extension",
+                 run: { NotificationCenter.default.post(name: .openconvoyAppSettings, object: AppSettingsTab.tools.rawValue) }),
             Item(id: "a.settings", kind: .action, title: "Settings", icon: "gearshape", trailing: AppShortcut.settings.label,
                  run: post(.openconvoyAppSettings)),
             Item(id: "a.updates", kind: .action, title: "Check for updates", icon: "arrow.down.circle",

@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- **A simpler screen.** A first pass at removing clutter:
+  - Threads use the same four words everywhere: **Working**, **Needs you**,
+    **Ready for review** and **Done**. Cards say NEEDS YOU, whatever they ask.
+  - The waiting bar over the project chat is gone. Threads that need you
+    are in the sidebar badge, the threads panel and ⌘K.
+  - Messages name their model only when it changes, and lose the READY FOR
+    YOU and RESULT tags. Copy and the time show on hover.
+  - Effort moved into the model picker. The stash button only shows when
+    something is stashed; stash with `/stash`.
+  - The token line under the threads panel is gone; usage is in Settings.
+  - Plugins moved from the sidebar to **Settings ▸ Tools**.
+  - A model switch says "It starts from a summary of this thread", with
+    **Show summary** for the text the new model got.
+
 ## [2.0.1] - 2026-12-31
 
 - **Resizing is smooth now.** Resizing the window or dragging the sidebar or

@@ -287,7 +287,7 @@ private struct NotificationsPage: View {
                           isOn: $settings.notifications.needsYou)
                 ToggleRow(title: "Ready for review", detail: "A thread is done and waits only for your go-ahead.",
                           isOn: $settings.notifications.ready)
-                ToggleRow(title: "Finished", detail: "A thread posts a result.",
+                ToggleRow(title: "Done", detail: "A thread posts a result.",
                           isOn: $settings.notifications.finished)
             }
             Divider().overlay(Theme.hairline)

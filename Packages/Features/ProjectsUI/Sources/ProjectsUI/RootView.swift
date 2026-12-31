@@ -166,8 +166,6 @@ public struct ProjectsRootView: View {
         switch model.page {
         case .projects:
             ProjectsPage(model: model, newProject: { showNewProject = true })
-        case .plugins:
-            PluginsPage()
         case .project:
             if let project = model.selected {
                 ProjectView(model: model, project: project, openSettings: { tab in

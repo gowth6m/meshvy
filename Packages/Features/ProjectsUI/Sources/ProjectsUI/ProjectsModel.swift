@@ -145,8 +145,6 @@ public enum SidebarPage: String, Hashable, Sendable {
     case project
     /// Every project, to browse or open one.
     case projects
-    /// The tools and MCP servers the models can use.
-    case plugins
 }
 
 /// Every project, the model catalog, and the keys: what the window shows.

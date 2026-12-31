@@ -30,21 +30,15 @@ struct StatusIcon: View {
         case .waitingOnYou: return "exclamationmark.bubble.fill"
         case .ready: return "checkmark.seal.fill"
         case .working: return "circle.dotted"
-        case .idle: return "pause.circle"
+        case .idle: return "checkmark.circle"
         case .resolved: return "checkmark.circle"
         }
     }
 
-    /// The short word a chip shows: "Needs you", "Ready", "Working".
-    static func label(_ state: ThreadState) -> String {
-        switch state {
-        case .waitingOnYou: return "Needs you"
-        case .ready: return "Ready"
-        case .working: return "Working"
-        case .idle: return "Idle"
-        case .resolved: return "Resolved"
-        }
-    }
+    /// The word a chip shows. The same four words everywhere: Working,
+    /// Needs you, Ready for review, Done (plus Resolved, which the person
+    /// chose).
+    static func label(_ state: ThreadState) -> String { state.title }
 
     static func color(_ state: ThreadState) -> Color {
         switch state {

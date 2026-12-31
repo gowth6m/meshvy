@@ -101,13 +101,12 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/turn-log-$theme.png" --thread t-payments --panel expanded -openconvoy.theme "$theme" -openconvoy.expandTurnLogs YES
             "$BIN" --snapshot "$RUNNER_TEMP/composer-$theme.png" --thread t-payments --panel expanded -openconvoy.theme "$theme" -openconvoy.snapshotDraft "/"
             "$BIN" --snapshot "$RUNNER_TEMP/projects-$theme.png" --page projects -openconvoy.theme "$theme"
-            "$BIN" --snapshot "$RUNNER_TEMP/plugins-$theme.png" --page plugins -openconvoy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/sidebar-closed-$theme.png" -openconvoy.theme "$theme" --sidebar-closed
             "$BIN" --snapshot "$RUNNER_TEMP/context-$theme.png" --panel context -openconvoy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/panel-expanded-$theme.png" --panel expanded -openconvoy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-$theme.png" --search "" -openconvoy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/search-query-$theme.png" --search "api" -openconvoy.theme "$theme"
-            for tab in appearance accounts models usage connections apps; do
+            for tab in appearance accounts models usage connections apps tools; do
               "$BIN" --snapshot-settings "$RUNNER_TEMP/settings-$tab-$theme.png" --tab "$tab" -openconvoy.theme "$theme"
             done
             "$BIN" --snapshot-new-project "$RUNNER_TEMP/new-project-$theme.png" -openconvoy.theme "$theme"

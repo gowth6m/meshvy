@@ -879,7 +879,7 @@ public actor ProjectEngine {
         if !hasContext {
             how = ""
         } else if loses {
-            how = " Its context can't move across, so its next turn starts with a summary of this \(id == Conversation.coordinatorID ? "chat" : "thread")."
+            how = " It starts from a summary of this \(id == Conversation.coordinatorID ? "chat" : "thread")."
         } else {
             how = " It keeps the conversation so far."
         }

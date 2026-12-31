@@ -8,7 +8,7 @@ import SwiftUI
 /// Each prints "<NAME> OK" and exits 0, or says what broke and exits 1.
 ///
 ///     OpenConvoy --mcptest                        the `OpenConvoy mcp` bridge, end to end
-///     OpenConvoy --snapshot out.png [--thread ID] [--page projects|plugins]
+///     OpenConvoy --snapshot out.png [--thread ID] [--page projects]
 ///                                [--panel context|expanded|hidden] [--sidebar-closed]
 ///                                [--search QUERY] [-openconvoy.snapshotTerminal YES]
 ///                                             the window, on the demo project

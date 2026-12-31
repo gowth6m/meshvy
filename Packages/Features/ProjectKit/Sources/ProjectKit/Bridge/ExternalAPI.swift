@@ -55,7 +55,7 @@ public struct ExternalAPI: Sendable {
         ),
         ToolSpec(
             name: "list_threads",
-            description: "List a project's threads with their id, title, status (Waiting on you, Ready for review, Working, Idle, Resolved), model and pull requests.",
+            description: "List a project's threads with their id, title, status (Needs you, Ready for review, Working, Done, Resolved), model and pull requests.",
             inputSchema: Schema.object([
                 "project": Schema.string(projectHint),
                 "include_resolved": Schema.boolean("Also list resolved threads. Default false."),
@@ -97,7 +97,7 @@ public struct ExternalAPI: Sendable {
         OpenConvoy runs AI coding work as projects: a coordinator chat plus threads that each do one piece of work on any model. \
         Use these tools to hand work to OpenConvoy and check on it. Call list_projects first, then start_thread; \
         poll thread_status rather than waiting, since a thread can take minutes to hours. \
-        A thread that is Waiting on you needs the person: tell them, don't answer for them unless they asked you to.
+        A thread that Needs you is waiting on the person: tell them, don't answer for them unless they asked you to.
         """
 
     // MARK: - Answering
@@ -133,7 +133,7 @@ public struct ExternalAPI: Sendable {
             var counts: [ThreadState: Int] = [:]
             for thread in state.threads { counts[await engine.threadState(thread.id) ?? .idle, default: 0] += 1 }
             var parts = ["\(state.threads.count) thread\(state.threads.count == 1 ? "" : "s")"]
-            if let n = counts[.waitingOnYou] { parts.append("\(n) waiting on you") }
+            if let n = counts[.waitingOnYou] { parts.append("\(n) need you") }
             if let n = counts[.working] { parts.append("\(n) working") }
             if let n = counts[.ready] { parts.append("\(n) ready for review") }
             let folders = state.settings.folders.isEmpty ? "" : " · " + state.settings.folders.joined(separator: ", ")
@@ -241,7 +241,7 @@ extension ProjectEngine {
     func statusReport(_ id: String, limit: Int) -> String? {
         guard let conversation = state.conversation(id) else { return nil }
         let status = conversation.isCoordinator
-            ? (isRunning(id) ? "Working" : conversation.pendingDecision == nil ? "Idle" : "Waiting on you")
+            ? (isRunning(id) ? "Working" : conversation.pendingDecision == nil ? "Done" : "Needs you")
             : (threadState(id) ?? .idle).title
         var out = "\"\(conversation.title)\" (\(conversation.isCoordinator ? "project chat" : id)) in \"\(state.settings.name)\"\n"
         out += "Status: \(status) · \(conversation.model.spec)\n"
