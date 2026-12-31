@@ -474,18 +474,24 @@ struct ThreadView: View {
             Button {
                 model.openThreadID = nil
             } label: {
-                HStack(spacing: 6) {
-                    ProjectIcon(name: project.state.settings.icon, size: 20, tint: ModelBadge.tint(project.state.coordinator.model))
-                    Text(project.name).font(Theme.ui(13, .medium)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                // The name only while there is room; the icon always.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        projectIcon
+                        Text(project.name).font(Theme.ui(13, .medium)).foregroundStyle(Theme.textSecondary)
+                            .lineLimit(1).fixedSize()
+                    }
+                    projectIcon
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .pointingHandCursor()
-            .help("Back to the project chat")
+            .help("Back to \(project.name)'s chat")
             .layoutPriority(-1)
             Image(systemName: "chevron.right").font(Theme.ui(9, .semibold)).foregroundStyle(Theme.textTertiary)
             Text(thread.title).font(Theme.ui(13.5, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                .help(thread.title)
             StatusLabel(state: project.threadState(threadID))
             if let parentID = thread.parentID {
                 // A delegate: one click back to the thread it works for.
@@ -532,6 +538,10 @@ struct ThreadView: View {
         .frame(height: WindowChrome.barHeight)
         .background(WindowDragArea())
         .background(Theme.chrome)
+    }
+
+    private var projectIcon: some View {
+        ProjectIcon(name: project.state.settings.icon, size: 20, tint: ModelBadge.tint(project.state.coordinator.model))
     }
 
     /// Everything else a thread offers, in words.
@@ -621,6 +631,7 @@ private struct PullRequestHeader: View {
                 MergeButton(pullRequest: pullRequest, merging: model.merging.contains(pullRequest.url)) {
                     model.mergePullRequest(pullRequest, in: threadID, project: project)
                 }
+                .fixedSize()
             }
         }
         .task(id: threadID) {
