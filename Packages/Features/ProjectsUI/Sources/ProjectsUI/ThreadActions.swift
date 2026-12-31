@@ -3,10 +3,11 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// The buttons from the project's openconvoy.json under a thread's header: Test,
-/// Lint, Run and the rest, each run in the thread's own worktree, with the
-/// output of the one picked below them. While a new worktree is being set
-/// up, it shows that instead.
+/// The actions from the project's openconvoy.json (Test, Lint, Run and the
+/// rest), as one Run menu in a thread's header. Each runs in the thread's own
+/// worktree; the output of the one picked shows in a popover under the
+/// button, so it never takes room from the chat. While a new worktree is
+/// being set up, the button says so.
 struct ThreadActionsBar: View {
     var model: ProjectsModel
     var project: ProjectHandle
@@ -17,6 +18,7 @@ struct ThreadActionsBar: View {
     @State private var settingUp = false
     /// The action whose output shows. Nil hides the output.
     @State private var shown: String?
+    @State private var hovering = false
 
     private var runner: ActionRunner { project.engine.actionRunner }
     /// The demo project draws made-up runs, for screenshots.
@@ -29,54 +31,75 @@ struct ThreadActionsBar: View {
         if project.id == "p-demo", let demo = Demo.actionRuns(thread: threadID) {
             _actions = State(initialValue: demo.actions)
             _runs = State(initialValue: demo.runs)
-            _shown = State(initialValue: demo.runs.first?.action.id)
         }
     }
 
     var body: some View {
         Group {
             if !actions.isEmpty || settingUp || !runs.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            if settingUp { setupChip }
-                            ForEach(actions) { action in
-                                ActionChip(action: action, run: latest(action), selected: shown == action.id,
-                                           start: { start(action) }, stop: { stop(action) }, show: { toggle(action) })
+                Menu {
+                    ForEach(actions) { action in
+                        if latest(action)?.isRunning == true {
+                            Button("Stop \(action.title)", systemImage: "stop.fill") { stop(action) }
+                        } else {
+                            Button(action.title, systemImage: action.symbol) { start(action) }
+                        }
+                    }
+                    if !runs.isEmpty {
+                        Section("Output") {
+                            ForEach(runs) { run in
+                                Button(run.summary) { shown = run.action.id }
                             }
                         }
-                        .padding(.vertical, 1)
                     }
-                    if let shownID = shown, let run = runs.first(where: { $0.action.id == shownID }) {
-                        ActionOutput(run: run,
-                                     send: { send(run) },
-                                     close: { shown = nil })
+                } label: {
+                    label
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .pointingHandCursor()
+                .onHover { hovering = $0 }
+                .help(settingUp ? "Setting up the worktree from openconvoy.json" : "Run a command from openconvoy.json in this thread's folder")
+                .popover(isPresented: Binding(get: { shownRun != nil }, set: { if !$0 { shown = nil } }),
+                         arrowEdge: .bottom) {
+                    if let run = shownRun {
+                        ActionOutput(run: run, send: { send(run) }, close: { shown = nil })
+                            .frame(width: 560)
+                            .padding(8)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 10)
             }
         }
         .task(id: threadID) { await watch() }
     }
 
-    private var setupChip: some View {
-        let run = runs.first { $0.action.name == "Setup" && $0.isRunning }
-        return Button {
-            shown = run?.action.id
-        } label: {
-            HStack(spacing: 6) {
+    private var shownRun: ActionRun? {
+        shown.flatMap { id in runs.first { $0.action.id == id } }
+    }
+
+    /// "Run" with how the newest run went: a spinner while one runs, a
+    /// coloured dot after.
+    private var label: some View {
+        let running = settingUp || runs.contains(where: \.isRunning)
+        return HStack(spacing: 5) {
+            if running {
                 ProgressView().controlSize(.mini)
-                Text("Setting up worktree…").font(Theme.ui(11.5, .medium))
+            } else {
+                Image(systemName: "play").font(Theme.ui(11, .semibold))
             }
-            .foregroundStyle(Theme.textSecondary)
-            .padding(.horizontal, 9)
-            .frame(height: 24)
-            .background(Capsule().fill(Theme.fill))
+            Text(settingUp ? "Setting up…" : "Run").font(Theme.ui(12, .medium))
+            if !running, let last = runs.max(by: { $0.startedAt < $1.startedAt }) {
+                Circle().fill(ActionChip.color(last)).frame(width: 6, height: 6)
+            }
+            Image(systemName: "chevron.down").font(Theme.ui(8, .bold)).foregroundStyle(Theme.textTertiary)
         }
-        .buttonStyle(.plain)
-        .pointingHandCursor()
-        .help(run.map { "Running \($0.action.command)" } ?? "Running the setup commands from openconvoy.json")
+        .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+        .padding(.horizontal, 8)
+        .frame(height: 28)
+        .background(RoundedRectangle(cornerRadius: 7).fill(hovering ? Theme.fill : Color.clear))
+        .contentShape(Rectangle())
     }
 
     private func latest(_ action: ProjectAction) -> ActionRun? {
@@ -98,10 +121,6 @@ struct ThreadActionsBar: View {
             await project.engine.stopAction(run.id)
             refresh()
         }
-    }
-
-    private func toggle(_ action: ProjectAction) {
-        shown = shown == action.id ? nil : action.id
     }
 
     /// Hands the output to the thread as the person's message, so the agent
@@ -136,9 +155,6 @@ struct ThreadActionsBar: View {
             if latestRuns != runs { runs = latestRuns }
             let isSettingUp = runner.isSettingUp(threadID)
             if isSettingUp != settingUp { settingUp = isSettingUp }
-            if shown == nil, let running = runs.first(where: { $0.isRunning && $0.action.name == "Setup" }) {
-                shown = running.action.id
-            }
             tick += 1
             let busy = settingUp || runs.contains(where: \.isRunning)
             try? await Task.sleep(nanoseconds: busy ? 400_000_000 : 1_500_000_000)
@@ -146,64 +162,8 @@ struct ThreadActionsBar: View {
     }
 }
 
-/// One action: press to run it; while it runs, a spinner and Stop; after,
-/// a dot for how it went. The chevron shows its output.
-private struct ActionChip: View {
-    var action: ProjectAction
-    var run: ActionRun?
-    var selected: Bool
-    var start: () -> Void
-    var stop: () -> Void
-    var show: () -> Void
-    @State private var hovering = false
-
-    private var running: Bool { run?.isRunning ?? false }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Button(action: running ? stop : start) {
-                HStack(spacing: 5) {
-                    if running {
-                        ProgressView().controlSize(.mini)
-                    } else {
-                        Image(systemName: action.symbol).font(Theme.ui(10.5, .semibold))
-                    }
-                    Text(action.title).font(Theme.ui(11.5, .medium)).lineLimit(1)
-                    if running {
-                        Image(systemName: "stop.fill").font(Theme.ui(8.5)).foregroundStyle(Theme.textTertiary)
-                    } else if let run {
-                        Circle().fill(Self.color(run)).frame(width: 6, height: 6)
-                    }
-                }
-                .padding(.leading, 9)
-                .padding(.trailing, run == nil ? 9 : 5)
-                .frame(height: 24)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .pointingHandCursor()
-            .help(running ? "Stop \(action.title)" : "Run \(action.command)")
-
-            if run != nil {
-                Button(action: show) {
-                    Image(systemName: selected ? "chevron.up" : "chevron.down")
-                        .font(Theme.ui(8.5, .semibold))
-                        .foregroundStyle(Theme.textTertiary)
-                        .frame(width: 18, height: 24)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .pointingHandCursor()
-                .help(selected ? "Hide output" : "Show output")
-            }
-        }
-        .foregroundStyle(Theme.textPrimary)
-        .background(Capsule().fill(selected || hovering ? Theme.fillStrong : Theme.fill))
-        .onHover { hovering = $0 }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(run?.summary ?? action.title)
-    }
-
+/// How a run went, as a colour.
+enum ActionChip {
     static func color(_ run: ActionRun) -> Color {
         if run.isRunning { return Theme.busy }
         if run.stopped { return Theme.ended }
@@ -252,7 +212,7 @@ private struct ActionOutput: View {
                             .padding(10)
                         Color.clear.frame(height: 1).id("end")
                     }
-                    .frame(height: 170)
+                    .frame(height: 260)
                     .background(Theme.surfaceSunken)
                     .onAppear { proxy.scrollTo("end", anchor: .bottom) }
                     .onChange(of: run.output.count) { _, _ in proxy.scrollTo("end", anchor: .bottom) }

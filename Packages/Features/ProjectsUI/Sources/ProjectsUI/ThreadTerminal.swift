@@ -389,28 +389,3 @@ enum TerminalPalette {
     }
 }
 
-/// The thread header's terminal button. A dot shows a shell is still running
-/// while its drawer is hidden.
-struct TerminalToggle: View {
-    var project: ProjectHandle
-    var thread: Conversation
-    private var terminals: ThreadTerminals { .shared }
-
-    var body: some View {
-        let open = terminals.isOpen(project: project.id, thread: thread.id)
-        let running = terminals.isRunning(project: project.id, thread: thread.id)
-        PanelIconButton(
-            systemName: "terminal",
-            help: AppShortcut.toggleTerminal.help(open ? "Hide terminal" : "Open a terminal in this thread's folder")
-        ) {
-            withAnimation(.easeOut(duration: 0.16)) { terminals.toggle(project: project.id, thread: thread.id) }
-        }
-        .overlay(alignment: .topTrailing) {
-            if running && !open {
-                Circle().fill(Theme.idle).frame(width: 6, height: 6).offset(x: -4, y: 4)
-                    .allowsHitTesting(false)
-            }
-        }
-        .disabled(thread.folder == nil)
-    }
-}
