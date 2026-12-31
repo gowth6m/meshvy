@@ -292,7 +292,10 @@ struct Composer<Accessory: View>: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                         measured(width, at: density)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // minWidth 0: the slot can be narrower than the controls
+                    // (which then get a denser look), never wider than its row.
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    .clipped()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                         room = width
                         refit()
