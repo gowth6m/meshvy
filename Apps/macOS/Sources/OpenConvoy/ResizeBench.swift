@@ -21,6 +21,11 @@ enum ResizeBench {
     static func run(messages: Int) {
         let model = AppModel.projects
         model.loadDemo(padded(Demo.projects(), messages: messages), busy: Demo.busy, queued: Demo.queued)
+        // A layout that never settles hangs the main thread; say so and stop
+        // rather than leave CI waiting.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 240) {
+            DevTools.fail("resize bench still running after 240s: the main thread is stuck")
+        }
         waitForWindow(model, since: CACurrentMediaTime())
     }
 

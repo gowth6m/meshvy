@@ -49,6 +49,7 @@ jobs:
           echo "clean"
 
       - name: Resize benchmark
+        timeout-minutes: 15
         run: |
           # How long one step of a window resize or a divider drag takes to
           # lay out and draw, on the demo project with long chats. Read the

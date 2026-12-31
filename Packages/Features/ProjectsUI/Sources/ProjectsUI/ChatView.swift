@@ -243,6 +243,9 @@ struct Composer<Accessory: View>: View {
     @State private var density: ComposerDensity = .regular
     @State private var widths: [ComposerDensity: CGFloat] = [:]
     @State private var room: CGFloat = 0
+    /// Density changes since the room last changed: a guard so a width that
+    /// never settles can't keep the row switching (and laying out) forever.
+    @State private var switches = 0
 
     private var isEmpty: Bool {
         draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachments.isEmpty
@@ -286,18 +289,23 @@ struct Composer<Accessory: View>: View {
                 // each measured on every layout pass, were ~90% of the time
                 // a window resize or divider drag took (`--resize-bench`).
                 // One copy is shown, at the fullest density that fits.
+                // A view per density (.id), so each width reported is
+                // known to be that density's, never a stale one's.
+                let shown = density
                 HStack(spacing: 2) { accessory }
-                    .environment(\.composerDensity, density)
+                    .environment(\.composerDensity, shown)
                     .fixedSize()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                        measured(width, at: density)
+                        measured(width, at: shown)
                     }
+                    .id(shown)
                     // minWidth 0: the slot can be narrower than the controls
                     // (which then get a denser look), never wider than its row.
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .clipped()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                         room = width
+                        switches = 0
                         refit()
                     }
                     .padding(.leading, 4)
@@ -334,8 +342,14 @@ struct Composer<Accessory: View>: View {
     /// density means their content changed (another model, another text
     /// size), so what the other densities took is no longer known.
     private func measured(_ width: CGFloat, at shown: ComposerDensity) {
-        if let known = widths[shown], abs(known - width) > 0.5 { widths = [:] }
-        widths[shown] = width
+        guard shown == density else { return }
+        if let known = widths[shown], abs(known - width) > 0.5 {
+            // Keep the denser widths: they only shrink less than this one
+            // did, so trying them again costs at most one extra look.
+            widths = [shown: width]
+        } else {
+            widths[shown] = width
+        }
         refit()
     }
 
@@ -348,7 +362,9 @@ struct Composer<Accessory: View>: View {
             guard let width = widths[candidate] else { choice = candidate; break }
             if width <= room + 0.5 { choice = candidate; break }
         }
-        if choice != density { density = choice }
+        guard choice != density, switches < 4 else { return }
+        switches += 1
+        density = choice
     }
 
     /// Return sends, as in Claude. Shift+Return (or Option+Return) is left to
