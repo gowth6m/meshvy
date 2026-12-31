@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-31
+
+- **Resizing is smooth now.** Resizing the window or dragging the sidebar or
+  threads divider was slow because the message box worked out which layout
+  of its controls (model, effort, permissions) fits by measuring three copies
+  of them on every step. It now keeps one copy and picks the layout from the
+  room it has: about 5 to 10 times less work per resize step.
+- **A resize benchmark for developers.** `OpenConvoy --resize-bench 120`
+  times window resizes and divider drags on the demo project, and CI runs it
+  on every build.
+
 ## [2.0.0] - 2026-12-30
 
 - **New logo and accent colour.** The icon is now an O linked with a C, the O
