@@ -50,7 +50,10 @@ enum ResizeBench {
         settle()
 
         // Widths a resize drag passes through: in and out again, 6pt apart.
-        let widths: [CGFloat] = Array(stride(from: 1440, through: 1000, by: -6)) + Array(stride(from: 1000, through: 1440, by: 6))
+        // `-openconvoy.benchStride 24` takes bigger, fewer steps, for a
+        // quicker run under the profiler.
+        let gap = CGFloat(UserDefaults.standard.double(forKey: "openconvoy.benchStride")).nonZero ?? 6
+        let widths: [CGFloat] = Array(stride(from: 1440, through: 1000, by: -gap)) + Array(stride(from: 1000, through: 1440, by: gap))
 
         model.openThreadID = nil
         settle()
@@ -68,11 +71,11 @@ enum ResizeBench {
         settle()
         let threadsWidth = CGFloat(UserDefaults.standard.double(forKey: "openconvoy.threadsWidth")).nonZero ?? 420
         let threadsDivider = window.frame.width - threadsWidth - 0.5
-        report("threads divider drag", drag(in: window, fromX: threadsDivider, offsets: offsets(span: 260)), window: window)
+        report("threads divider drag", drag(in: window, fromX: threadsDivider, offsets: offsets(span: 260, gap: gap * 2 / 3)), window: window)
 
         settle()
         let sidebarWidth = CGFloat(UserDefaults.standard.double(forKey: "openconvoy.sidebarWidth")).nonZero ?? 248
-        report("sidebar divider drag", drag(in: window, fromX: sidebarWidth + 0.5, offsets: offsets(span: 180).map { -$0 }),
+        report("sidebar divider drag", drag(in: window, fromX: sidebarWidth + 0.5, offsets: offsets(span: 180, gap: gap * 2 / 3).map { -$0 }),
                window: window)
 
         print("RESIZEBENCH OK")
@@ -106,8 +109,8 @@ enum ResizeBench {
     }
 
     /// Offsets a divider drag goes through: out by `span` points and back.
-    private static func offsets(span: CGFloat) -> [CGFloat] {
-        Array(stride(from: 0, through: -span, by: -4)) + Array(stride(from: -span, through: 0, by: 4))
+    private static func offsets(span: CGFloat, gap: CGFloat) -> [CGFloat] {
+        Array(stride(from: 0, through: -span, by: -gap)) + Array(stride(from: -span, through: 0, by: gap))
     }
 
     /// Presses on a divider at `fromX` (window points from the left), drags

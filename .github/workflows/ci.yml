@@ -52,21 +52,28 @@ jobs:
         run: |
           # How long one step of a window resize or a divider drag takes to
           # lay out and draw, on the demo project with long chats. Read the
-          # RESIZEBENCH lines; under 16ms a step keeps up with 60 Hz.
+          # RESIZEBENCH lines; under 16ms a step keeps up with 60 Hz. The
+          # runner has no GPU, so read them against each other, not as what
+          # a Mac feels like.
           BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
-          "$BIN" --resize-bench 120
+          echo "--- Liquid Glass"
+          "$BIN" --resize-bench 120 -openconvoy.benchStride 24
+          echo "--- frosted fallback"
+          "$BIN" --resize-bench 120 -openconvoy.benchStride 24 -openconvoy.benchFallbackGlass YES
 
       - name: Resize profile
         continue-on-error: true
+        timeout-minutes: 8
         run: |
           # The same run under Time Profiler: where the main thread's time
           # goes while resizing. Informational; never fails the build.
           BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
-          xcrun xctrace record --template 'Time Profiler' --output "$RUNNER_TEMP/resize.trace" \
-            --launch -- "$BIN" --resize-bench 120
+          xcrun xctrace record --template 'Time Profiler' --time-limit 150s --output "$RUNNER_TEMP/resize.trace" \
+            --launch -- "$BIN" --resize-bench 120 -openconvoy.benchStride 48
           xcrun xctrace export --input "$RUNNER_TEMP/resize.trace" \
             --xpath '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]' > "$RUNNER_TEMP/resize-profile.xml"
-          python3 Tools/profile-summary.py "$RUNNER_TEMP/resize-profile.xml" --top 60
+          ls -la "$RUNNER_TEMP/resize-profile.xml"
+          python3 Tools/profile-summary.py "$RUNNER_TEMP/resize-profile.xml" --top 70
 
       - name: Test
         run: |

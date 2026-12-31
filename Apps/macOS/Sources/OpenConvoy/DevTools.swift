@@ -39,8 +39,10 @@ enum DevTools {
         // Glass, so they show the frosted look macOS 14 and 15 get.
         GlassSettings.forceFallback = true
         if arguments.contains("--resize-bench") {
-            // Timed as shipped: real Liquid Glass where the system has it.
-            GlassSettings.forceFallback = false
+            // Timed as shipped, real Liquid Glass where the system has it,
+            // unless `-openconvoy.benchFallbackGlass YES` asks for the
+            // frosted look macOS 14 and 15 get.
+            GlassSettings.forceFallback = UserDefaults.standard.bool(forKey: "openconvoy.benchFallbackGlass")
             // `--resize-bench N`, never a bare flag: AppKit takes an
             // argument that is not the value of a flag as a file to open,
             // and SwiftUI then opens no window at all.
