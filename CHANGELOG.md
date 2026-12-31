@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-31
+
 - **Add GitHub repositories to a project.** Like Claude projects, pick
   repositories from your GitHub account instead of finding a checkout on
   disk: **+ ▸ Add GitHub Repositories…** in New project, or **Add ▸ GitHub
