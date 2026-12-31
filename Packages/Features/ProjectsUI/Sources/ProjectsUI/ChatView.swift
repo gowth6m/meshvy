@@ -29,7 +29,7 @@ struct ChatView: View {
                         if conversation?.messages.isEmpty ?? true {
                             EmptyChat(isCoordinator: conversationID == Conversation.coordinatorID)
                         }
-                        ForEach(conversation?.messages ?? []) { message in
+                        ForEach(BenchSwitch.isOff("messages") ? [] : conversation?.messages ?? []) { message in
                             MessageRow(model: model, project: project, conversationID: conversationID, message: message,
                                        edit: { putBack([$0]) })
                                 .id(message.id)
@@ -78,7 +78,7 @@ struct ChatView: View {
                             SlashCommandMenu(commands: slashCommands, pick: pick)
                                 .padding(.bottom, 2)
                         }
-                        composer
+                        if !BenchSwitch.isOff("composer") { composer }
                     }
                     .animation(.easeOut(duration: 0.15), value: unseen > 0)
                 }
@@ -278,10 +278,16 @@ struct Composer<Accessory: View>: View {
                 // The controls drop their words when the row is narrow, so
                 // a narrow thread column never pushes the chat past its
                 // edges: the first that fits is shown.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 2) { accessory }.environment(\.composerDensity, .regular)
-                    HStack(spacing: 2) { accessory }.environment(\.composerDensity, .compact)
-                    HStack(spacing: 2) { accessory }.environment(\.composerDensity, .tight)
+                Group {
+                    if BenchSwitch.isOff("fits") {
+                        HStack(spacing: 2) { accessory }.environment(\.composerDensity, .regular)
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 2) { accessory }.environment(\.composerDensity, .regular)
+                            HStack(spacing: 2) { accessory }.environment(\.composerDensity, .compact)
+                            HStack(spacing: 2) { accessory }.environment(\.composerDensity, .tight)
+                        }
+                    }
                 }
                 .padding(.leading, 4)
                 Spacer(minLength: 0)

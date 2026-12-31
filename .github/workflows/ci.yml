@@ -53,29 +53,16 @@ jobs:
           # How long one step of a window resize or a divider drag takes to
           # lay out and draw, on the demo project with long chats. Read the
           # RESIZEBENCH lines; under 16ms a step keeps up with 60 Hz. The
-          # runner has no GPU, so read them against each other, not as what
-          # a Mac feels like.
+          # runner has no GPU and is noisy, so compare runs with each other,
+          # not with what a Mac feels like. Each "without" run leaves one part
+          # of the window out (-openconvoy.benchOff), to see what it costs.
           BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
           echo "--- Liquid Glass"
           "$BIN" --resize-bench 120 -openconvoy.benchStride 24
-          echo "--- frosted fallback"
-          "$BIN" --resize-bench 120 -openconvoy.benchStride 24 -openconvoy.benchFallbackGlass YES
-          echo "--- frosted fallback, short demo chats"
-          "$BIN" --resize-bench 0 -openconvoy.benchStride 24 -openconvoy.benchFallbackGlass YES
-
-      - name: Resize profile
-        continue-on-error: true
-        timeout-minutes: 8
-        run: |
-          # The same run under Time Profiler: where the main thread's time
-          # goes while resizing. Informational; never fails the build.
-          BIN="$(swift build -c release --show-bin-path)/OpenConvoy"
-          xcrun xctrace record --template 'Time Profiler' --time-limit 150s --output "$RUNNER_TEMP/resize.trace" \
-            --launch -- "$BIN" --resize-bench 120 -openconvoy.benchStride 48
-          xcrun xctrace export --input "$RUNNER_TEMP/resize.trace" \
-            --xpath '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]' > "$RUNNER_TEMP/resize-profile.xml"
-          ls -la "$RUNNER_TEMP/resize-profile.xml"
-          python3 Tools/profile-summary.py "$RUNNER_TEMP/resize-profile.xml" --top 50 --ours Packages
+          for off in "" fits composer messages chat panel sidebar; do
+            echo "--- frosted fallback, without: ${off:-nothing}"
+            "$BIN" --resize-bench 120 -openconvoy.benchStride 24 -openconvoy.benchFallbackGlass YES -openconvoy.benchOff "${off:-none}"
+          done
 
       - name: Test
         run: |

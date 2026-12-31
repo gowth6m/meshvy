@@ -26,6 +26,9 @@ struct ProjectView: View {
                         header
                         Divider().overlay(Theme.hairline)
                         if project.isArchived { archivedBanner }
+                        if BenchSwitch.isOff("chat") {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
                         ChatView(
                             model: model,
                             project: project,
@@ -34,6 +37,7 @@ struct ProjectView: View {
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.canvas)
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -45,7 +49,9 @@ struct ProjectView: View {
                                   onEnd: { threadsWidth = Double($0); draggedThreadsWidth = nil })
                 }
 
-                if model.panelLayout != .hidden {
+                if model.panelLayout != .hidden, BenchSwitch.isOff("panel") {
+                    Color.clear.frame(width: width)
+                } else if model.panelLayout != .hidden {
                     OverviewPane(model: model, project: project)
                         .frame(width: model.panelLayout == .expanded ? nil : width)
                         .frame(maxWidth: model.panelLayout == .expanded ? .infinity : nil, maxHeight: .infinity)
