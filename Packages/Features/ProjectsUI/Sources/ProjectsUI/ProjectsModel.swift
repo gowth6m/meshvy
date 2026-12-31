@@ -155,7 +155,7 @@ public final class ProjectsModel {
     public var selectedProjectID: String?
     /// The page beside the sidebar. Opening a project goes back to `.project`.
     public var page: SidebarPage = .project
-    /// The thread open in the Overview pane, if any.
+    /// The thread open in the main column, in place of the project chat.
     public var openThreadID: String?
     /// Which tab the panel beside the project chat shows.
     public var panelTab: PanelTab = .threads

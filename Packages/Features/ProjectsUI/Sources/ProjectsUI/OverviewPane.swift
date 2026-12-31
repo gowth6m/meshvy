@@ -3,25 +3,20 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// Beside the project chat: the Threads and Context tabs, or the one thread
-/// you opened.
+/// Beside the project chat or the open thread: the Threads and Context
+/// tabs. A thread opens in the main column, and its row stays marked here.
 struct OverviewPane: View {
     var model: ProjectsModel
     var project: ProjectHandle
 
     var body: some View {
         VStack(spacing: 0) {
-            // In the title bar, beside the project header: the tabs stay put
-            // while a thread is open, with the thread's own row under them.
+            // In the title bar, beside the project or thread header.
             PanelHeader(model: model, project: project)
             Divider().overlay(Theme.hairline)
-            if let id = model.openThreadID, project.conversation(id) != nil {
-                ThreadView(model: model, project: project, threadID: id)
-            } else {
-                switch model.panelTab {
-                case .threads: ThreadsTab(model: model, project: project)
-                case .context: ContextTab(project: project)
-                }
+            switch model.panelTab {
+            case .threads: ThreadsTab(model: model, project: project)
+            case .context: ContextTab(project: project)
             }
         }
         .background(Theme.chrome)
@@ -35,15 +30,11 @@ private struct PanelHeader: View {
     @Environment(\.titlebarInset) private var titlebarInset
 
     var body: some View {
-        let threadOpen = model.openThreadID != nil
         HStack(spacing: 4) {
-            PanelTabButton(title: "Threads", icon: "list.bullet.rectangle",
-                           selected: model.panelTab == .threads || threadOpen) {
-                model.openThreadID = nil
+            PanelTabButton(title: "Threads", icon: "list.bullet.rectangle", selected: model.panelTab == .threads) {
                 model.panelTab = .threads
             }
-            PanelTabButton(title: "Context", icon: "book", selected: model.panelTab == .context && !threadOpen) {
-                model.openThreadID = nil
+            PanelTabButton(title: "Context", icon: "book", selected: model.panelTab == .context) {
                 model.panelTab = .context
             }
             PanelIconButton(systemName: "plus", help: AppShortcut.newThread.help("Start a thread")) {
@@ -135,6 +126,9 @@ struct PanelControls: View {
                 systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                 help: expanded ? "Show the project chat beside it" : "Expand over the chat"
             ) {
+                // The expanded list covers the main column, so it closes an
+                // open thread.
+                if !expanded { model.openThreadID = nil }
                 withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = expanded ? .split : .expanded }
             }
             PanelIconButton(systemName: "sidebar.right", help: AppShortcut.togglePanel.help("Close panel")) {
@@ -419,7 +413,8 @@ private struct ThreadRow: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 8).fill(hovering ? Theme.fill : .clear))
+            .background(RoundedRectangle(cornerRadius: 8).fill(
+                model.openThreadID == thread.id ? Theme.fillStrong : hovering ? Theme.fill : .clear))
             .contentShape(Rectangle())
         }
         .pointingHandCursor()
@@ -440,93 +435,28 @@ private struct ThreadRow: View {
     }
 }
 
-/// One thread: its header, checklist and chat.
+/// One thread, in the main column in place of the project chat: one header
+/// row (the way back, the title, its state, its pull request and its
+/// controls), the slim checklist, then the chat.
 struct ThreadView: View {
     var model: ProjectsModel
     var project: ProjectHandle
     var threadID: String
+    @Environment(\.titlebarInset) private var titlebarInset
 
     var body: some View {
         if let thread = project.conversation(threadID) {
             VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    Button {
-                        model.openThreadID = nil
-                    } label: {
-                        Image(systemName: "chevron.left")
-                    }
-                    .pointingHandCursor()
-                    .buttonStyle(.borderless)
-                    .help("All threads")
-                    Text(thread.title).font(Theme.ui(13, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                    StatusLabel(state: project.threadState(threadID))
-                    if let parentID = thread.parentID {
-                        // A delegate: one click back to the thread it works for.
-                        Button {
-                            model.openThreadID = parentID
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "arrow.turn.up.left").font(Theme.ui(9.5, .semibold))
-                                Text("Delegate of \(project.conversation(parentID)?.title ?? "a thread")")
-                                    .font(Theme.ui(11, .medium)).lineLimit(1)
-                            }
-                            .foregroundStyle(Theme.textSecondary)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .pointingHandCursor()
-                        .help("Open the thread that delegated this")
-                    }
-                    if let issue = thread.issue {
-                        IssueChip(issue: issue)
-                    }
-                    if thread.planning {
-                        PlanModeChip { model.setPlanning(false, for: threadID, in: project) }
-                    }
-                    Spacer()
-                    TerminalToggle(project: project, thread: thread)
-                    if thread.folder != nil {
-                        PanelIconButton(systemName: "plus.forwardslash.minus", help: "Review changes") {
-                            model.showChanges(of: threadID, in: project)
-                        }
-                    }
-                    Menu {
-                        Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread") {
-                            model.setResolved(threadID, thread.resolvedAt == nil, in: project)
-                        }
-                        Button(thread.planning ? "Turn Plan Mode Off" : "Turn Plan Mode On") {
-                            model.setPlanning(!thread.planning, for: threadID, in: project)
-                        }
-                        if let folder = thread.folder {
-                            Button("Reveal Folder in Finder") {
-                                NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: folder)
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .pointingHandCursor()
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-                    .help("Thread menu")
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 38)
-                .background(Theme.chrome)
+                header(thread)
                 Divider().overlay(Theme.hairline)
-
-                ThreadActionsBar(model: model, project: project, threadID: threadID)
                 if let checklist = thread.checklist {
                     ChecklistView(text: checklist, threadTitle: thread.title)
                         .id(threadID)
                         .padding(.horizontal, 14)
                         .padding(.top, 8)
-                        .padding(.bottom, 6)
-                }
-                if !thread.pullRequests.isEmpty {
-                    PullRequestsPanel(model: model, project: project, threadID: threadID, pullRequests: thread.pullRequests)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 10)
+                        .padding(.bottom, 2)
+                        .frame(maxWidth: 820)
+                        .frame(maxWidth: .infinity)
                 }
                 ThreadTerminalSplit(project: project, thread: thread) {
                     ChatView(model: model, project: project, conversationID: threadID, placeholder: "Write to this thread…")
@@ -535,6 +465,166 @@ struct ThreadView: View {
             .onReceive(NotificationCenter.default.publisher(for: .openconvoyToggleTerminal)) { _ in
                 withAnimation(.easeOut(duration: 0.16)) { ThreadTerminals.shared.toggle(project: project.id, thread: threadID) }
             }
+        }
+    }
+
+    private func header(_ thread: Conversation) -> some View {
+        HStack(spacing: 8) {
+            // The way back: the project's name, as in a path.
+            Button {
+                model.openThreadID = nil
+            } label: {
+                HStack(spacing: 6) {
+                    ProjectIcon(name: project.state.settings.icon, size: 20, tint: ModelBadge.tint(project.state.coordinator.model))
+                    Text(project.name).font(Theme.ui(13, .medium)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+            .help("Back to the project chat")
+            .layoutPriority(-1)
+            Image(systemName: "chevron.right").font(Theme.ui(9, .semibold)).foregroundStyle(Theme.textTertiary)
+            Text(thread.title).font(Theme.ui(13.5, .semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+            StatusLabel(state: project.threadState(threadID))
+            if let parentID = thread.parentID {
+                // A delegate: one click back to the thread it works for.
+                Button {
+                    model.openThreadID = parentID
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.turn.up.left").font(Theme.ui(9.5, .semibold))
+                        Text("Delegate of \(project.conversation(parentID)?.title ?? "a thread")")
+                            .font(Theme.ui(11, .medium)).lineLimit(1)
+                    }
+                    .foregroundStyle(Theme.textSecondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .pointingHandCursor()
+                .help("Open the thread that delegated this")
+            }
+            if let issue = thread.issue {
+                IssueChip(issue: issue)
+            }
+            if thread.planning {
+                PlanModeChip { model.setPlanning(false, for: threadID, in: project) }
+            }
+            Spacer(minLength: 8)
+            if !thread.pullRequests.isEmpty {
+                PullRequestHeader(model: model, project: project, threadID: threadID, pullRequests: thread.pullRequests)
+            }
+            ThreadActionsBar(model: model, project: project, threadID: threadID)
+            if thread.folder != nil {
+                PanelIconButton(systemName: "plus.forwardslash.minus", help: "Review changes") {
+                    model.showChanges(of: threadID, in: project)
+                }
+            }
+            threadMenu(thread)
+            if model.panelLayout == .hidden {
+                PanelIconButton(systemName: "sidebar.right", help: AppShortcut.togglePanel.help("Show threads and context")) {
+                    withAnimation(.easeOut(duration: 0.18)) { model.panelLayout = .split }
+                }
+            }
+        }
+        .padding(.leading, 14 + titlebarInset)
+        .padding(.trailing, 10)
+        .frame(height: WindowChrome.barHeight)
+        .background(WindowDragArea())
+        .background(Theme.chrome)
+    }
+
+    /// Everything else a thread offers, in words.
+    private func threadMenu(_ thread: Conversation) -> some View {
+        let terminals = ThreadTerminals.shared
+        let terminalOpen = terminals.isOpen(project: project.id, thread: threadID)
+        return Menu {
+            if thread.folder != nil {
+                Button(terminalOpen ? "Hide Terminal  \(AppShortcut.toggleTerminal.label)" : "Open Terminal  \(AppShortcut.toggleTerminal.label)",
+                       systemImage: "terminal") {
+                    withAnimation(.easeOut(duration: 0.16)) { terminals.toggle(project: project.id, thread: threadID) }
+                }
+            }
+            Button(thread.planning ? "Turn Plan Mode Off" : "Turn Plan Mode On", systemImage: "list.bullet.clipboard") {
+                model.setPlanning(!thread.planning, for: threadID, in: project)
+            }
+            if let folder = thread.folder {
+                Button("Reveal Folder in Finder", systemImage: "folder") {
+                    NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: folder)
+                }
+            }
+            Divider()
+            Button(thread.resolvedAt == nil ? "Resolve Thread" : "Reopen Thread",
+                   systemImage: thread.resolvedAt == nil ? "checkmark.circle" : "arrow.uturn.backward") {
+                model.setResolved(threadID, thread.resolvedAt == nil, in: project)
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .overlay(alignment: .topTrailing) {
+                    // A shell still runs in the hidden terminal.
+                    if terminals.isRunning(project: project.id, thread: threadID) && !terminalOpen {
+                        Circle().fill(Theme.idle).frame(width: 5, height: 5).offset(x: 2, y: -1)
+                    }
+                }
+        }
+        .pointingHandCursor()
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Thread menu: terminal, plan mode, Finder, resolve")
+    }
+}
+
+/// A thread's pull request in its header: a chip with its state and checks
+/// that opens the full card, and the Merge button.
+private struct PullRequestHeader: View {
+    var model: ProjectsModel
+    var project: ProjectHandle
+    var threadID: String
+    var pullRequests: [PullRequest]
+    @State private var open = false
+    @State private var hovering = false
+
+    var body: some View {
+        let pullRequest = pullRequests.last!
+        HStack(spacing: 6) {
+            Button { open.toggle() } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: PullRequestRow.icon(pullRequest.state)).font(Theme.ui(9.5, .semibold))
+                        .foregroundStyle(PullRequestBadge.color(pullRequest.state))
+                    Text(pullRequest.reference).font(Theme.ui(11.5, .semibold)).foregroundStyle(Theme.textPrimary)
+                    if pullRequest.isOpen {
+                        Circle().fill(PullRequestRow.color(pullRequest.checks)).frame(width: 6, height: 6)
+                        Text(pullRequest.checks.title).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    } else {
+                        Text(pullRequest.state.title).font(Theme.ui(11)).foregroundStyle(Theme.textSecondary)
+                    }
+                    if pullRequests.count > 1 {
+                        Text("+\(pullRequests.count - 1)").font(Theme.ui(10.5)).foregroundStyle(Theme.textTertiary)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 24)
+                .background(Capsule().fill(hovering || open ? Theme.fill : Theme.fillSubtle))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+            .onHover { hovering = $0 }
+            .fixedSize()
+            .help("\(pullRequest.host.requestTitle) \(pullRequest.reference): \(pullRequest.title)")
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                PullRequestsPanel(model: model, project: project, threadID: threadID, pullRequests: pullRequests)
+                    .frame(width: 520)
+                    .padding(8)
+            }
+            if pullRequest.isOpen {
+                MergeButton(pullRequest: pullRequest, merging: model.merging.contains(pullRequest.url)) {
+                    model.mergePullRequest(pullRequest, in: threadID, project: project)
+                }
+            }
+        }
+        .task(id: threadID) {
+            model.refreshPullRequests(in: threadID, project: project)
         }
     }
 }
@@ -597,7 +687,6 @@ struct PullRequestRow: View {
     var merge: () -> Void
     /// Opens the branch's diff in OpenConvoy, to comment on before merging.
     var viewDiff: (() -> Void)? = nil
-    @State private var confirmingMerge = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -640,30 +729,7 @@ struct PullRequestRow: View {
                 }
             }
             if pullRequest.isOpen {
-                if merging {
-                    ProgressView().controlSize(.small)
-                } else {
-                    // Merging can't be undone: it looks like the one action
-                    // here, and it asks first.
-                    Button("Merge…") { confirmingMerge = true }
-                        .buttonStyle(.borderedProminent)
-                        .tint(pullRequest.checks == .failing ? Theme.danger : Theme.accent)
-                        .controlSize(.small)
-                        .pointingHandCursor()
-                        .disabled(pullRequest.state == .draft)
-                        .help(pullRequest.state == .draft
-                              ? "Mark it ready for review on \(pullRequest.host.displayName) first"
-                              : "Squash-merge into \(pullRequest.base) on \(pullRequest.host.displayName)")
-                        .confirmationDialog("Merge \(pullRequest.reference) into \(pullRequest.base)?",
-                                            isPresented: $confirmingMerge) {
-                            Button("Squash and Merge", action: merge)
-                            Button("Cancel", role: .cancel) {}
-                        } message: {
-                            Text(pullRequest.checks == .failing
-                                 ? "Its checks failed. Merging squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName), and OpenConvoy can't undo it."
-                                 : "This squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName). OpenConvoy can't undo it.")
-                        }
-                }
+                MergeButton(pullRequest: pullRequest, merging: merging, merge: merge)
             }
         }
     }
@@ -682,6 +748,40 @@ struct PullRequestRow: View {
         case .failing: return Theme.danger
         case .pending: return Theme.busy
         case .none: return Theme.textTertiary
+        }
+    }
+}
+
+/// Merge…, which asks first: merging can't be undone, so it is the one
+/// prominent button wherever a pull request shows.
+struct MergeButton: View {
+    var pullRequest: PullRequest
+    var merging: Bool
+    var merge: () -> Void
+    @State private var confirmingMerge = false
+
+    var body: some View {
+        if merging {
+            ProgressView().controlSize(.small)
+        } else {
+            Button("Merge…") { confirmingMerge = true }
+                .buttonStyle(.borderedProminent)
+                .tint(pullRequest.checks == .failing ? Theme.danger : Theme.accent)
+                .controlSize(.small)
+                .pointingHandCursor()
+                .disabled(pullRequest.state == .draft)
+                .help(pullRequest.state == .draft
+                      ? "Mark it ready for review on \(pullRequest.host.displayName) first"
+                      : "Squash-merge into \(pullRequest.base) on \(pullRequest.host.displayName)")
+                .confirmationDialog("Merge \(pullRequest.reference) into \(pullRequest.base)?",
+                                    isPresented: $confirmingMerge) {
+                    Button("Squash and Merge", action: merge)
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(pullRequest.checks == .failing
+                         ? "Its checks failed. Merging squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName), and OpenConvoy can't undo it."
+                         : "This squashes \(pullRequest.branch) into \(pullRequest.base) on \(pullRequest.host.displayName). OpenConvoy can't undo it.")
+                }
         }
     }
 }

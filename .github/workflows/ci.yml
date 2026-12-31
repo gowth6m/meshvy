@@ -97,9 +97,9 @@ jobs:
             "$BIN" --snapshot "$RUNNER_TEMP/pull-request-$theme.png" --thread t-payments -openconvoy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/terminal-$theme.png" --thread t-payments -openconvoy.theme "$theme" -openconvoy.snapshotTerminal YES
             "$BIN" --snapshot "$RUNNER_TEMP/edit-message-$theme.png" --thread t-coupons -openconvoy.theme "$theme" -openconvoy.editMessage m-coupons-2
-            "$BIN" --snapshot "$RUNNER_TEMP/edit-message-wide-$theme.png" --thread t-coupons --panel expanded -openconvoy.theme "$theme" -openconvoy.editMessage m-coupons-2
-            "$BIN" --snapshot "$RUNNER_TEMP/turn-log-$theme.png" --thread t-payments --panel expanded -openconvoy.theme "$theme" -openconvoy.expandTurnLogs YES
-            "$BIN" --snapshot "$RUNNER_TEMP/composer-$theme.png" --thread t-payments --panel expanded -openconvoy.theme "$theme" -openconvoy.snapshotDraft "/"
+            "$BIN" --snapshot "$RUNNER_TEMP/edit-message-wide-$theme.png" --thread t-coupons --panel hidden -openconvoy.theme "$theme" -openconvoy.editMessage m-coupons-2
+            "$BIN" --snapshot "$RUNNER_TEMP/turn-log-$theme.png" --thread t-payments -openconvoy.theme "$theme" -openconvoy.expandTurnLogs YES
+            "$BIN" --snapshot "$RUNNER_TEMP/composer-$theme.png" --thread t-payments -openconvoy.theme "$theme" -openconvoy.snapshotDraft "/"
             "$BIN" --snapshot "$RUNNER_TEMP/projects-$theme.png" --page projects -openconvoy.theme "$theme"
             "$BIN" --snapshot "$RUNNER_TEMP/sidebar-closed-$theme.png" -openconvoy.theme "$theme" --sidebar-closed
             "$BIN" --snapshot "$RUNNER_TEMP/context-$theme.png" --panel context -openconvoy.theme "$theme"

@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- **Threads open in the main column.** Opening a thread puts it where the
+  project chat was, with the full width, instead of squeezing a second chat
+  into the side panel. The project's name in the thread's header leads back.
+  The side panel stays the thread list, with the open thread marked.
+- **One header row for a thread.** Its pull request is a chip (number and
+  checks) beside **Merge…**; click the chip for the full card. Test, Lint,
+  Run and the other `openconvoy.json` actions are one **Run** menu, and their
+  output opens in a popover under it. The terminal, plan mode, Reveal in
+  Finder and Resolve are in the **⋯** menu.
+
 - **A simpler screen.** A first pass at removing clutter:
   - Threads use the same four words everywhere: **Working**, **Needs you**,
     **Ready for review** and **Done**. Cards say NEEDS YOU, whatever they ask.

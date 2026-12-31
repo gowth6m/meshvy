@@ -2,7 +2,8 @@ import DesignSystem
 import ProjectKit
 import SwiftUI
 
-/// One project: the coordinator's chat on the left, its threads on the right.
+/// One project: the coordinator's chat, or the open thread, on the left; its
+/// threads on the right.
 struct ProjectView: View {
     var model: ProjectsModel
     var project: ProjectHandle
@@ -23,20 +24,28 @@ struct ProjectView: View {
             HStack(spacing: 0) {
                 if model.panelLayout != .expanded {
                     VStack(spacing: 0) {
-                        header
-                        Divider().overlay(Theme.hairline)
-                        if project.isArchived { archivedBanner }
-                        if BenchSwitch.isOff("chat") {
-                            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        if let id = model.openThreadID, project.conversation(id) != nil {
+                            // A thread takes the main column; its header leads
+                            // back to the project chat.
+                            ThreadView(model: model, project: project, threadID: id)
+                                .id(id)
+                                .background(Theme.canvas)
                         } else {
-                        ChatView(
-                            model: model,
-                            project: project,
-                            conversationID: Conversation.coordinatorID,
-                            placeholder: "Ask the coordinator…"
-                        )
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Theme.canvas)
+                            header
+                            Divider().overlay(Theme.hairline)
+                            if project.isArchived { archivedBanner }
+                            if BenchSwitch.isOff("chat") {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else {
+                                ChatView(
+                                    model: model,
+                                    project: project,
+                                    conversationID: Conversation.coordinatorID,
+                                    placeholder: "Ask the coordinator…"
+                                )
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(Theme.canvas)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -62,7 +71,8 @@ struct ProjectView: View {
             DiffSheet(model: model, request: request)
         }
         .onChange(of: model.openThreadID) { _, thread in
-            if thread != nil, model.panelLayout == .hidden { model.panelLayout = .split }
+            // The expanded list covers the main column, where a thread opens.
+            if thread != nil, model.panelLayout == .expanded { model.panelLayout = .split }
         }
     }
 
