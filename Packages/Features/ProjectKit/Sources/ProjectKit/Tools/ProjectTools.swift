@@ -1,4 +1,5 @@
 import Foundation
+import ProcessKit
 
 /// The tools every coordinator and thread uses to reach the person and each
 /// other, whatever model runs it. They mirror the tools Claude has inside a
@@ -58,7 +59,7 @@ public enum ProjectTools {
             ),
             ToolSpec(
                 name: "memory_read",
-                description: "Read a project memory file.",
+                description: "Read a project memory file. The answer ends with the file's version; pass it to memory_write as if_version so an edit made meanwhile by another thread isn't overwritten.",
                 inputSchema: Schema.object(["path": Schema.string("File name, such as decisions.md.")], required: ["path"])
             ),
             ToolSpec(
@@ -67,6 +68,7 @@ public enum ProjectTools {
                 inputSchema: Schema.object([
                     "path": Schema.string("File name, such as decisions.md."),
                     "content": Schema.string("The whole file."),
+                    "if_version": Schema.string("The version memory_read gave, when you are changing a file you read. Left out, the file is replaced whatever it holds now."),
                 ], required: ["path", "content"])
             ),
             ToolSpec(
@@ -277,11 +279,64 @@ public struct MemoryStore: Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
-    public func write(_ name: String, _ content: String) throws {
+    /// Writes a file whole. Atomic, so a crash or a reader at the same time
+    /// never sees half a file. With `ifVersion`, refuses when the file
+    /// changed since it was read, so one thread can't silently overwrite
+    /// another's edit.
+    public func write(_ name: String, _ content: String, ifVersion: String? = nil) throws {
         let url = try url(name)
         guard content.utf8.count <= 16_384 else { throw ToolInputError("Keep a memory file under 16 KB.") }
+        if let ifVersion {
+            let current = FileManager.default.contents(atPath: url.path).map { String(decoding: $0, as: UTF8.self) }
+            let now = current.map { Self.version(of: $0) } ?? Self.noFile
+            if now != ifVersion {
+                throw ToolInputError(current.map {
+                    "\(name) changed since you read it (version \(now) now). Merge your change into this and write it again with if_version \(now):\n\n\($0)"
+                } ?? "\(name) was deleted since you read it. Write it again without if_version to create it.")
+            }
+        }
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-        try Data(content.utf8).write(to: url)
+        try Data(content.utf8).write(to: url, options: .atomic)
+    }
+
+    /// A short fingerprint of a file's text, for `write(_:_:ifVersion:)`.
+    /// FNV-1a: stable across launches and platforms, unlike `hashValue`.
+    public static func version(of text: String) -> String {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in text.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x0000_0100_0000_01b3
+        }
+        return String(String(hash, radix: 16).suffix(12))
+    }
+
+    /// The version of a file that doesn't exist, so a thread can create a
+    /// file only if no other thread did first.
+    public static let noFile = "none"
+
+    /// Records the folder as it is now in its own git history, so any
+    /// earlier version of a memory file can be got back and who changed
+    /// what is kept. Does nothing where git isn't installed; a failure
+    /// never stops the write it follows.
+    public func recordHistory(_ message: String) async {
+        // One at a time across the app: two git commands in one folder at
+        // once trip over its index lock.
+        let folder = folder
+        await MemoryHistoryLine.shared.run { await Self.commit(folder: folder, message: message) }
+    }
+
+    private static func commit(folder: String, message: String) async {
+        let git = Shell.gitPath
+        guard FileManager.default.isExecutableFile(atPath: git),
+              FileManager.default.fileExists(atPath: folder) else { return }
+        if !FileManager.default.fileExists(atPath: (folder as NSString).appendingPathComponent(".git")) {
+            guard await Shell.runAsync(git, ["init", "-q"], cwd: folder, timeout: 15).ok else { return }
+        }
+        _ = await Shell.runAsync(git, ["add", "-A"], cwd: folder, timeout: 15)
+        _ = await Shell.runAsync(git, [
+            "-c", "user.name=OpenConvoy", "-c", "user.email=memory@openconvoy.invalid", "-c", "commit.gpgsign=false",
+            "commit", "-q", "--no-verify", "-m", message,
+        ], cwd: folder, timeout: 15)
     }
 
     /// The index, if there is one.
@@ -336,5 +391,21 @@ public struct MemoryStore: Sendable {
         return lines.lazy.map { $0.trimmingCharacters(in: .whitespaces) }
             .first { !$0.isEmpty }
             .map { String($0.drop { $0 == "#" }).trimmingCharacters(in: .whitespaces) } ?? ""
+    }
+}
+
+/// Runs memory history commits one after another, in the order asked.
+actor MemoryHistoryLine {
+    static let shared = MemoryHistoryLine()
+    private var last: Task<Void, Never>?
+
+    func run(_ work: @escaping @Sendable () async -> Void) async {
+        let previous = last
+        let next = Task {
+            await previous?.value
+            await work()
+        }
+        last = next
+        await next.value
     }
 }
