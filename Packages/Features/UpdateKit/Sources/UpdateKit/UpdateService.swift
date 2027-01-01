@@ -250,7 +250,7 @@ public final class UpdateService {
                     NSApp.yieldActivation(toApplicationWithBundleIdentifier: bundleID)
                 }
                 // The helper waits for this process to exit before swapping.
-                NSApp.terminate(nil)
+                Self.quitForUpdate()
             } catch {
                 state = .failed(error.localizedDescription)
             }
@@ -258,6 +258,37 @@ public final class UpdateService {
     }
 
     private static let relaunchKey = "UpdateKit.relaunchRequestedAt"
+
+    /// Quits so the helper can swap the bundle, and makes sure it happens.
+    ///
+    /// `NSApp.terminate` is a request, and the update sheet was still up when
+    /// it was made. With a sheet attached to the window the request could be
+    /// dropped, leaving the app open until the person closed the window
+    /// themselves (which is when the helper finally swapped and relaunched).
+    /// So: take every sheet down first, ask on the next turn of the run loop,
+    /// and if the app is somehow still here a few seconds later, run the
+    /// delegate's quit work and exit.
+    private static func quitForUpdate() {
+        for window in NSApp.windows {
+            while let sheet = window.attachedSheet {
+                window.endSheet(sheet)
+                sheet.orderOut(nil)
+            }
+        }
+        if NSApp.modalWindow != nil { NSApp.stopModal() }
+
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            NSApp.terminate(nil)
+            try? await Task.sleep(for: .seconds(4))
+            // Still running: terminate was refused or stalled.
+            NSApp.delegate?.applicationWillTerminate?(
+                Notification(name: NSApplication.willTerminateNotification, object: NSApp)
+            )
+            UserDefaults.standard.synchronize()
+            exit(0)
+        }
+    }
 
     /// Call once the app has finished launching. If this launch is the restart
     /// after an update, bring the app to the front; if the system will not let
@@ -479,8 +510,8 @@ public final class UpdateService {
         say "update: waiting for pid $PID to exit; installing $STAGED over $DEST"
         n=0
         while kill -0 "$PID" 2>/dev/null; do
-          if [ "$n" -ge 600 ]; then
-            say "pid $PID still running after 120s; leaving the installed app alone"
+          if [ "$n" -ge 3000 ]; then
+            say "pid $PID still running after 10 minutes; leaving the installed app alone"
             exit 1
           fi
           sleep 0.2; n=$((n+1))
