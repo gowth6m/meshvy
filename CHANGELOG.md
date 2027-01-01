@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [2.1.1] - 2027-01-01
+
+- **Install and Restart quits by itself.** After an update downloaded, the
+  app could stay open until you closed its window, and only then restart.
+  It now closes the update sheet, quits, and reopens on the new version
+  without a click. If quitting stalls, it finishes shutting down on its own
+  after a few seconds. (The update that brings this still needs one manual
+  close, since the old version does the quitting.)
+
 ## [2.1.0] - 2026-12-31
 
 - **Add GitHub repositories to a project.** Like Claude projects, pick
