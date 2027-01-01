@@ -24,11 +24,31 @@ public struct ProjectLibrary: Sendable {
 
     /// Every project that loads, oldest first. One that doesn't is skipped
     /// rather than taking the rest with it.
-    public func load() -> [ProjectState] {
+    public func load() -> [ProjectState] { loadReporting().projects }
+
+    /// A project folder whose files couldn't be read. Its files are left as
+    /// they are, and it isn't opened, so nothing overwrites them.
+    public struct LoadProblem: Hashable, Sendable {
+        public var id: String
+        public var folder: String
+        public var reason: String
+    }
+
+    /// Every project that loads, oldest first, and the folders that didn't.
+    public func loadReporting() -> (projects: [ProjectState], problems: [LoadProblem]) {
         let ids = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        return ids.filter { !$0.hasPrefix(".") }
-            .compactMap { try? store($0).load() }
-            .sorted { $0.coordinator.createdAt < $1.coordinator.createdAt }
+        var projects: [ProjectState] = []
+        var problems: [LoadProblem] = []
+        for id in ids where !id.hasPrefix(".") {
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: folder(id).path, isDirectory: &isFolder), isFolder.boolValue else { continue }
+            do {
+                projects.append(try store(id).load())
+            } catch {
+                problems.append(LoadProblem(id: id, folder: folder(id).path, reason: String(describing: error)))
+            }
+        }
+        return (projects.sorted { $0.coordinator.createdAt < $1.coordinator.createdAt }, problems.sorted { $0.id < $1.id })
     }
 
     public func save(_ state: ProjectState) throws {

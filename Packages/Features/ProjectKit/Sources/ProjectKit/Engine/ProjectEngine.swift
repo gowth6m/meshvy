@@ -78,6 +78,10 @@ public actor ProjectEngine {
     private var resumes: [String: Task<Void, Never>] = [:]
     /// When each waiting conversation runs again.
     public private(set) var resumesAt: [String: Date] = [:]
+    /// Why the last save failed; nil once a save works again. Each later
+    /// save tries again, so nothing is lost once the cause (a full disk,
+    /// say) is fixed while OpenConvoy is still open.
+    public private(set) var saveError: String?
     /// The wakes each of those turns runs with.
     private var resumeWakes: [String: [Wake]] = [:]
     /// Wakes the coordinator when scheduled tasks come due; see Schedules.swift.
@@ -1440,10 +1444,14 @@ public actor ProjectEngine {
                 return ToolOutput(files.isEmpty ? "No memory files yet." : files.joined(separator: "\n"))
 
             case "memory_read":
-                return ToolOutput(try memory.read(try input.required("path")))
+                let path: String = try input.required("path")
+                let text = try memory.read(path)
+                return ToolOutput(text + "\n\n[version \(MemoryStore.version(of: text)): pass it to memory_write as if_version]")
 
             case "memory_write":
-                try memory.write(try input.required("path"), try input.required("content"))
+                let path: String = try input.required("path")
+                try memory.write(path, try input.required("content"), ifVersion: input["if_version"]?.string)
+                await memory.recordHistory("\(conversation.isCoordinator ? "Coordinator" : conversation.title) wrote \(path)")
                 return ToolOutput("Saved.")
 
             case "list_threads":
@@ -1988,7 +1996,19 @@ public actor ProjectEngine {
         guard let store else { return }
         var saved = state
         saved.wakes = savedWakes()
-        try? store.save(saved)
+        do {
+            try store.save(saved)
+            if saveError != nil {
+                saveError = nil
+                changed(Conversation.coordinatorID)
+            }
+        } catch {
+            let reason = String(describing: error)
+            if reason != saveError {
+                saveError = reason
+                changed(Conversation.coordinatorID)
+            }
+        }
     }
 
     /// Every turn not yet finished, as `project.json` keeps it.
@@ -2026,28 +2046,6 @@ public actor ProjectEngine {
         }
         save()
         for id in Array(pending.keys) { startIfPossible(id) }
-    }
-}
-
-/// Saves a project as one JSON file.
-public struct ProjectStore: Sendable {
-    public var url: URL
-
-    public init(url: URL) {
-        self.url = url
-    }
-
-    public func save(_ state: ProjectState) throws {
-        // Dates stay in the default form, seconds as a double: ISO 8601 drops
-        // the fractions that order two messages sent in the same second.
-        let encoder = JSONEncoder()
-        let data = try encoder.encode(state)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
-    }
-
-    public func load() throws -> ProjectState {
-        return try JSONDecoder().decode(ProjectState.self, from: Data(contentsOf: url))
     }
 }
 

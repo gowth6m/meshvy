@@ -80,11 +80,21 @@ public final class ProjectHandle: Identifiable {
         if newQueued != queued { queued = newQueued }
         let newResumesAt = await engine.resumesAt
         if newResumesAt != resumesAt { resumesAt = newResumesAt }
+        let newSaveError = await engine.saveError
+        if newSaveError != saveError {
+            saveError = newSaveError
+            if let newSaveError { onSaveError?(newSaveError) }
+        }
         if before != state { onChange?(before, state, self) }
     }
 
     /// Conversations a usage limit stopped, and when each continues.
     public fileprivate(set) var resumesAt: [String: Date] = [:]
+
+    /// Why the project's last save failed, until a save works again.
+    public fileprivate(set) var saveError: String?
+    /// Called when a save starts failing.
+    var onSaveError: (@MainActor (String) -> Void)?
 
     /// The project's memory files on disk.
     public var memory: MemoryStore { engine.memoryStore }
@@ -219,8 +229,14 @@ public final class ProjectsModel {
     /// Loads saved projects, carrying over 0.13's workspaces the first time.
     public func load() {
         installedRuntimes = Set(CLIRuntimes.installed(mcp: MCPLaunch(executable: executable, socket: "")).keys)
-        var states = library.load()
-        if states.isEmpty {
+        let (loaded, problems) = library.loadReporting()
+        var states = loaded
+        if !problems.isEmpty {
+            // Not opened, so nothing overwrites what is left of them.
+            lastError = problems.map { "Could not open the project in \($0.folder): \($0.reason)" }.joined(separator: "\n")
+                + "\nIts files are left as they are."
+        }
+        if states.isEmpty && problems.isEmpty {
             let (coordinator, thread) = defaultModels()
             let support = library.directory.deletingLastPathComponent()
             states = library.migrateWorkspaces(
@@ -276,6 +292,9 @@ public final class ProjectsModel {
         }
         handle.onChange = { [weak self] before, after, handle in
             self?.notifier.changes(from: before, to: after, in: handle, model: self)
+        }
+        handle.onSaveError = { [weak self, weak handle] reason in
+            self?.lastError = "Could not save \(handle?.name ?? "the project"): \(reason). OpenConvoy tries again at each change; until then, recent changes are not on disk."
         }
         directory.add(engine, id: state.id)
         let directory = self.directory

@@ -498,6 +498,7 @@ private struct MemoryFileView: View {
             Button("Delete", role: .destructive) {
                 do {
                     try store.delete(entry.name)
+                    Task { [store, name = entry.name] in await store.recordHistory("You deleted \(name)") }
                     back()
                 } catch {
                     self.error = "Could not delete it: \(error)"
@@ -511,6 +512,7 @@ private struct MemoryFileView: View {
     private func save() {
         do {
             try store.write(entry.name, text)
+            Task { [store, name = entry.name] in await store.recordHistory("You edited \(name)") }
             saved = text
             error = nil
         } catch {

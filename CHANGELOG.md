@@ -8,6 +8,21 @@
   When OpenConvoy opens again, a turn that was cut off runs again first,
   told that it may have done part of the work already; waiting messages
   follow as usual, and a usage-limit wait is scheduled again.
+- **Faster, safer project saves.** Each conversation now has its own file
+  under the project's `conversations/` folder, and a save writes only the
+  ones that changed, so long chats no longer slow every save down. Projects
+  saved as one `project.json` by 2.1 load as before and are split at their
+  next save.
+- **Backups and visible errors.** Every project file keeps the copy it
+  replaced as `.bak`, and a damaged file is read from it. A project that
+  still can't be read is reported instead of silently missing from the
+  list, and its files are left alone. A save that fails (a full disk, say)
+  now says so; before, it failed with no sign.
+- **Memory can't lose an edit.** Memory files are written atomically.
+  `memory_read` gives a version, and `memory_write` with `if_version` is
+  refused if another thread changed the file since, with its new text to
+  merge. Every change, by agents or by you in Project settings ▸ Memory, is
+  kept in a git history inside the memory folder, with who made it.
 
 ## [2.1.0] - 2026-12-31
 
