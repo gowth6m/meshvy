@@ -283,6 +283,8 @@ public final class ProjectsModel {
         Task {
             await engine.setDirectory(directory)
             await engine.setLedger(ledger)
+            // Turns left unfinished when OpenConvoy last quit.
+            await engine.continueSavedTurns()
             await engine.startScheduler()
         }
         handle.listen()

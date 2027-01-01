@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **Quitting no longer loses waiting work.** Messages waiting for a turn,
+  the turn that was running, a failed turn's **Retry** and turns waiting for
+  a usage limit to reset are now saved in the project's `project.json`.
+  When OpenConvoy opens again, a turn that was cut off runs again first,
+  told that it may have done part of the work already; waiting messages
+  follow as usual, and a usage-limit wait is scheduled again.
+
 ## [2.1.0] - 2026-12-31
 
 - **Add GitHub repositories to a project.** Like Claude projects, pick

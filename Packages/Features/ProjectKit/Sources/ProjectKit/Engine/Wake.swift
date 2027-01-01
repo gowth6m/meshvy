@@ -1,9 +1,10 @@
 import Foundation
+import OpenConvoyCore
 
 /// The one event that starts a turn. Every runtime gets its turn input from
 /// wakes, so a Codex thread and a Claude coordinator are driven the same way.
-public struct Wake: Hashable, Sendable {
-    public enum Kind: String, Hashable, Sendable {
+public struct Wake: Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Hashable, Sendable {
         /// The person wrote in this conversation.
         case person
         /// The coordinator started this thread.
@@ -131,5 +132,51 @@ public struct Wake: Hashable, Sendable {
                 return out
             }
         }.joined(separator: "\n\n")
+    }
+}
+
+/// Turns that had not finished when the project was saved: wakes waiting for
+/// a turn, the wakes of the turn that was running, a failed turn's wakes
+/// (for Retry), and turns waiting for a usage limit to reset. Saved in
+/// `project.json`, so quitting OpenConvoy or a crash loses none of them.
+public struct WakeQueue: Codable, Hashable, Sendable {
+    /// A turn stopped by a usage limit, run again at `at`.
+    public struct Resume: Codable, Hashable, Sendable {
+        public var at: Date
+        public var wakes: [Wake]
+
+        public init(at: Date, wakes: [Wake]) {
+            self.at = at
+            self.wakes = wakes
+        }
+    }
+
+    /// By conversation id: wakes not yet picked up by a turn.
+    public var waiting: [String: [Wake]]
+    /// By conversation id: the wakes of the turn that was running.
+    public var running: [String: [Wake]]
+    /// By conversation id: the wakes of a failed turn, kept for Retry.
+    public var failed: [String: [Wake]]
+    /// By conversation id: turns waiting for a usage limit to reset.
+    public var resuming: [String: Resume]
+
+    public init(waiting: [String: [Wake]] = [:], running: [String: [Wake]] = [:],
+                failed: [String: [Wake]] = [:], resuming: [String: Resume] = [:]) {
+        self.waiting = waiting
+        self.running = running
+        self.failed = failed
+        self.resuming = resuming
+    }
+
+    public var isEmpty: Bool { waiting.isEmpty && running.isEmpty && failed.isEmpty && resuming.isEmpty }
+
+    private enum CodingKeys: String, CodingKey { case waiting, running, failed, resuming }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        waiting = c.value(.waiting, or: [:])
+        running = c.value(.running, or: [:])
+        failed = c.value(.failed, or: [:])
+        resuming = c.value(.resuming, or: [:])
     }
 }

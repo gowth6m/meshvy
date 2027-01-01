@@ -50,6 +50,11 @@ public actor ProjectEngine {
     /// Wakes waiting for a conversation's next turn.
     var pending: [String: [Wake]] = [:]
     private var running: [String: Task<Void, Never>] = [:]
+    /// The running turn's wakes, saved so a turn cut off by quitting
+    /// OpenConvoy can run again when the project next opens.
+    private var runningWakes: [String: [Wake]] = [:]
+    /// Turns cut off when the project was last closed; see `continueSavedTurns`.
+    private var interrupted: [String: [Wake]] = [:]
     /// Conversations that already answered the person this turn.
     private var replied: Set<String> = []
     /// Where attached files are copied, so every runtime can read them and
@@ -73,6 +78,8 @@ public actor ProjectEngine {
     private var resumes: [String: Task<Void, Never>] = [:]
     /// When each waiting conversation runs again.
     public private(set) var resumesAt: [String: Date] = [:]
+    /// The wakes each of those turns runs with.
+    private var resumeWakes: [String: [Wake]] = [:]
     /// Wakes the coordinator when scheduled tasks come due; see Schedules.swift.
     var scheduler: Task<Void, Never>?
     /// The calendar schedules are read in: the Mac's local time.
@@ -104,7 +111,18 @@ public actor ProjectEngine {
         self.attachmentsFolder = attachments
         // Approval cards left from a run that ended can no longer let
         // anything run.
-        self.state = Self.expiringApprovals(state, keep: [])
+        var state = Self.expiringApprovals(state, keep: [])
+        // Turns that hadn't finished when the project was last saved. They
+        // start once the app calls continueSavedTurns().
+        let saved = state.wakes
+        state.wakes = WakeQueue()
+        let exists = { (id: String) in state.conversation(id) != nil }
+        self.pending = saved.waiting.filter { exists($0.key) && !$0.value.isEmpty }
+        self.interrupted = saved.running.filter { exists($0.key) && !$0.value.isEmpty }
+        self.failedWakes = saved.failed.filter { exists($0.key) && !$0.value.isEmpty }
+        self.resumeWakes = saved.resuming.filter { exists($0.key) }.mapValues(\.wakes)
+        self.resumesAt = saved.resuming.filter { exists($0.key) }.mapValues(\.at)
+        self.state = state
         self.runtimes = runtimes
         self.memory = memory
         self.folders = folders
@@ -175,6 +193,7 @@ public actor ProjectEngine {
         note("Trying again.", in: id)
         pending[id, default: []].insert(contentsOf: wakes, at: 0)
         startIfPossible(id)
+        save()
     }
 
     public func threadState(_ id: String) -> ThreadState? {
@@ -327,6 +346,7 @@ public actor ProjectEngine {
         defer {
             rewinding.remove(id)
             startIfPossible(id)
+            save()
         }
         let checkpoint = conversation.checkpoint(for: messageID)
         var restored = false
@@ -738,6 +758,7 @@ public actor ProjectEngine {
         pending[id] = nil
         running[id]?.cancel()
         expireApprovals(in: id)
+        save()
         return withdrawn
     }
 
@@ -844,6 +865,7 @@ public actor ProjectEngine {
     private func scheduleResume(_ id: String, at date: Date, wakes: [Wake]) {
         cancelResume(id)
         resumesAt[id] = date
+        resumeWakes[id] = wakes
         let delay = max(1, date.timeIntervalSince(clock()))
         resumes[id] = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
@@ -855,18 +877,21 @@ public actor ProjectEngine {
     private func resume(_ id: String, wakes: [Wake]) {
         resumes[id] = nil
         resumesAt[id] = nil
+        resumeWakes[id] = nil
         guard state.conversation(id) != nil else { return }
         state.update(id) { $0.failed = false }
         note("Usage limits have reset. Continuing.", in: id)
         let notice = Wake(kind: .resume, at: clock(), text: "Your last turn stopped at a usage limit, which has now reset. Carry on where you left off.")
         pending[id, default: []].insert(contentsOf: wakes + [notice], at: 0)
         startIfPossible(id)
+        save()
     }
 
     private func cancelResume(_ id: String) {
         resumes[id]?.cancel()
         resumes[id] = nil
         resumesAt[id] = nil
+        resumeWakes[id] = nil
     }
 
     /// Moves a conversation to another model from its next turn. A turn
@@ -1147,6 +1172,9 @@ public actor ProjectEngine {
     func deliver(_ wake: Wake, to id: String) {
         pending[id, default: []].append(wake)
         startIfPossible(id)
+        // Saved even when the turn can't start yet (a turn is running, or
+        // too many threads are), so a quit doesn't lose the wake.
+        if pending[id]?.isEmpty == false { save() }
     }
 
     private var runningThreads: Int {
@@ -1161,16 +1189,23 @@ public actor ProjectEngine {
         pending[id] = nil
         replied.remove(id)
         failedWakes[id] = nil
+        runningWakes[id] = wakes
         turnSteps[id] = StepLog()
         turnStarts[id] = (clock(), state.conversation(id)?.messages.count ?? 0)
         running[id] = Task { await self.turn(id, wakes) }
+        save()
         changed(id)
     }
 
     private func turn(_ id: String, _ wakes: [Wake]) async {
         await checkpoint(id, wakes)
         var wakes = wakes
-        if let handoff = takeHandoff(id) { wakes.insert(handoff, at: 0) }
+        if let handoff = takeHandoff(id) {
+            wakes.insert(handoff, at: 0)
+            // handoffFrom is cleared now, so a rerun after a quit needs the
+            // summary from here.
+            runningWakes[id] = wakes
+        }
         guard let conversation = state.conversation(id) else { return finish(id) }
         let model = conversation.model
         // Threads change files; the folder before and after the turn is
@@ -1260,6 +1295,7 @@ public actor ProjectEngine {
         expireApprovals(in: id)
         logTurn(id)
         running[id] = nil
+        runningWakes[id] = nil
         currentActivity[id] = nil
         emit(.activity(id, nil))
         save()
@@ -1949,7 +1985,47 @@ public actor ProjectEngine {
     func changed(_ id: String) { emit(.changed(id)) }
 
     func save() {
-        try? store?.save(state)
+        guard let store else { return }
+        var saved = state
+        saved.wakes = savedWakes()
+        try? store.save(saved)
+    }
+
+    /// Every turn not yet finished, as `project.json` keeps it.
+    func savedWakes() -> WakeQueue {
+        let nonEmpty = { (wakes: [String: [Wake]]) in wakes.filter { !$0.value.isEmpty } }
+        // Cut-off turns not yet continued are still owed.
+        var running = interrupted
+        running.merge(runningWakes) { _, current in current }
+        var resuming: [String: WakeQueue.Resume] = [:]
+        for (id, at) in resumesAt {
+            if let wakes = resumeWakes[id] { resuming[id] = WakeQueue.Resume(at: at, wakes: wakes) }
+        }
+        return WakeQueue(waiting: nonEmpty(pending), running: nonEmpty(running),
+                         failed: nonEmpty(failedWakes), resuming: resuming)
+    }
+
+    // MARK: - After a relaunch
+
+    /// Picks up the turns that hadn't finished when the project was last
+    /// closed. A turn that was running goes again, first, with a notice
+    /// that it may have been partly done; messages that were waiting follow
+    /// as usual; a turn waiting on a usage limit is scheduled again. A
+    /// failed turn keeps its Retry. The app calls this once it opens a
+    /// project.
+    public func continueSavedTurns() {
+        let now = clock()
+        for (id, wakes) in interrupted {
+            let notice = Wake(kind: .resume, at: now, text: "OpenConvoy closed while your last turn was running, so it stopped part way. It may have done some of the work already: check what is done (files, commits, messages you posted) before doing it again, then carry on.")
+            pending[id, default: []].insert(contentsOf: wakes + [notice], at: 0)
+            note("OpenConvoy closed during this turn. Continuing.", in: id)
+        }
+        interrupted = [:]
+        for (id, at) in resumesAt where resumes[id] == nil {
+            if let wakes = resumeWakes[id] { scheduleResume(id, at: at, wakes: wakes) }
+        }
+        save()
+        for id in Array(pending.keys) { startIfPossible(id) }
     }
 }
 

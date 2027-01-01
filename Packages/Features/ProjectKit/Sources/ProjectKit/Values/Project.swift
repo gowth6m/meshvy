@@ -600,6 +600,10 @@ public struct ProjectState: Codable, Hashable, Sendable {
     public var archivedAt: Date?
     /// Prompts the coordinator is woken with on a schedule.
     public var schedules: [ScheduledTask]
+    /// Turns that had not finished when the project was saved. The engine
+    /// takes them over when it opens the project and fills this in again
+    /// each time it saves, so it is empty while a project is open.
+    public var wakes: WakeQueue
 
     public init(id: String = Identifier.make("p"), settings: ProjectSettings, threads: [Conversation] = [],
                 schedules: [ScheduledTask] = []) {
@@ -613,6 +617,7 @@ public struct ProjectState: Codable, Hashable, Sendable {
         )
         self.threads = threads
         self.schedules = schedules
+        self.wakes = WakeQueue()
     }
 
     public func conversation(_ id: String) -> Conversation? {
@@ -638,7 +643,7 @@ public struct ProjectState: Codable, Hashable, Sendable {
     /// Every conversation's token use added up.
     public var usage: Usage { threads.reduce(coordinator.usage) { $0 + $1.usage } }
 
-    private enum CodingKeys: String, CodingKey { case id, settings, coordinator, threads, archivedAt, schedules }
+    private enum CodingKeys: String, CodingKey { case id, settings, coordinator, threads, archivedAt, schedules, wakes }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -648,6 +653,7 @@ public struct ProjectState: Codable, Hashable, Sendable {
         threads = c.value(.threads, or: [])
         archivedAt = c.optional(Date.self, .archivedAt)
         schedules = c.value(.schedules, or: [])
+        wakes = c.value(.wakes, or: WakeQueue())
     }
 }
 
